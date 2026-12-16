@@ -1,0 +1,53 @@
+import SwiftUI
+
+struct InlineNameField: View {
+  let title: String
+  @Binding var text: String
+  let commit: () -> Void
+  let cancel: () -> Void
+  @FocusState private var focused: Bool
+
+  var body: some View {
+    TextField(title, text: $text)
+      .textFieldStyle(.roundedBorder)
+      .background(CommitOnOutsideClick(commit: commit))
+      .focused($focused)
+      .task {
+        await Task.yield()
+        if !Task.isCancelled { focused = true }
+      }
+      .onSubmit { commit() }
+      .onExitCommand { cancel() }
+      .onChange(of: focused) { if !focused { commit() } }
+  }
+}
+
+/// Empty sidebar space and toolbar buttons don't necessarily take keyboard focus.
+/// Finish the edit before the original click reaches its destination.
+private struct CommitOnOutsideClick: NSViewRepresentable {
+  let commit: () -> Void
+
+  func makeNSView(context: Context) -> Observer { Observer() }
+  func updateNSView(_ view: Observer, context: Context) { view.commit = commit }
+
+  final class Observer: NSView {
+    var commit: (() -> Void)?
+    private var monitor: Any?
+
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      if let monitor { NSEvent.removeMonitor(monitor) }
+      monitor = nil
+      guard let window else { return }
+      monitor = NSEvent.addLocalMonitorForEvents(
+        matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+      ) { [weak self, weak window] event in
+        guard let self, let window, event.window === window,
+          !bounds.contains(convert(event.locationInWindow, from: nil))
+        else { return event }
+        commit?()
+        return event
+      }
+    }
+  }
+}

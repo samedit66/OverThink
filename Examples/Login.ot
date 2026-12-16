@@ -1,0 +1,190 @@
+{
+  "version" : 2,
+  "diagrams" : [
+    {
+      "id" : "13142D3B-FEC6-41F0-81DB-D25A8C454AA6",
+      "name" : "Auth",
+      "nodes" : [
+        {
+          "elementId" : "802780C0-7EE6-4783-8F25-B358CB292354",
+          "pinned" : true,
+          "style" : "service",
+          "x" : 20,
+          "y" : 30
+        },
+        {
+          "elementId" : "C68DAAB7-7337-476C-A378-E59112F9479E"
+        }
+      ],
+      "relations" : [
+        "68FA6ADD-3076-4D59-861D-D48CAC20654E"
+      ],
+      "type" : "class"
+    },
+    {
+      "id" : "44386762-239C-4027-B2A7-6AA00E7D521D",
+      "name" : "Sign in",
+      "nodes" : [
+
+      ],
+      "notes" : [
+        {
+          "id" : "5B0AE8CF-5BDE-4B61-988F-5F11EAC590FE",
+          "text" : "Я заметка"
+        }
+      ],
+      "relations" : [
+
+      ],
+      "sequence" : {
+        "events" : [
+          {
+            "from" : "F83A012B-F565-4EFF-8D55-7A8BE64DDA70",
+            "id" : "7EBDB190-B068-4869-94FC-F61ABDBC94AB",
+            "kind" : "synchronous",
+            "operationId" : "3D6C37F9-4EDD-4691-AEBC-B7FE78DB6000",
+            "to" : "A9B5B13A-8814-4C6A-9605-A542B58AAD6B"
+          },
+          {
+            "branches" : [
+              {
+                "condition" : "valid",
+                "events" : [
+                  {
+                    "from" : "A9B5B13A-8814-4C6A-9605-A542B58AAD6B",
+                    "id" : "E83A012B-F565-4EFF-8D55-7A8BE64DDA70",
+                    "kind" : "reply",
+                    "text" : "success",
+                    "to" : "F83A012B-F565-4EFF-8D55-7A8BE64DDA70"
+                  }
+                ]
+              },
+              {
+                "condition" : "invalid",
+                "events" : [
+                  {
+                    "branches" : [
+                      {
+                        "condition" : "retry",
+                        "events" : [
+                          {
+                            "from" : "A9B5B13A-8814-4C6A-9605-A542B58AAD6B",
+                            "id" : "E83A012B-F565-4EFF-8D55-7A8BE64DDA72",
+                            "kind" : "reply",
+                            "text" : "denied",
+                            "to" : "F83A012B-F565-4EFF-8D55-7A8BE64DDA70"
+                          }
+                        ]
+                      }
+                    ],
+                    "id" : "E83A012B-F565-4EFF-8D55-7A8BE64DDA71",
+                    "kind" : "loop"
+                  }
+                ]
+              }
+            ],
+            "id" : "1530DA41-6220-44BB-BCE9-42510F6216E1",
+            "kind" : "alt"
+          }
+        ],
+        "numbered" : true,
+        "participants" : [
+          {
+            "id" : "F83A012B-F565-4EFF-8D55-7A8BE64DDA70",
+            "kind" : "actor",
+            "name" : "Visitor",
+            "x" : 271.07673611111113
+          },
+          {
+            "classId" : "802780C0-7EE6-4783-8F25-B358CB292354",
+            "id" : "A9B5B13A-8814-4C6A-9605-A542B58AAD6B",
+            "kind" : "participant",
+            "style" : "service",
+            "x" : 44.97282986111111
+          },
+          {
+            "id" : "03A2C014-9E5B-4A61-9EBC-016AB23C61EA",
+            "kind" : "actor",
+            "name" : "Дима",
+            "x" : 541.4878472222224
+          }
+        ]
+      },
+      "type" : "sequence"
+    }
+  ],
+  "id" : "368DBD51-E4AE-41EE-B2AE-244071BB2FE9",
+  "model" : {
+    "classes" : [
+      {
+        "id" : "802780C0-7EE6-4783-8F25-B358CB292354",
+        "kind" : "class",
+        "members" : [
+          {
+            "id" : "C2765D92-D096-476F-86E7-ADFE26852046",
+            "kind" : "attribute",
+            "name" : "user",
+            "type" : {
+              "classId" : "C68DAAB7-7337-476C-A378-E59112F9479E"
+            },
+            "visibility" : "-"
+          },
+          {
+            "id" : "3D6C37F9-4EDD-4691-AEBC-B7FE78DB6000",
+            "kind" : "operation",
+            "name" : "login",
+            "parameters" : [
+              {
+                "id" : "2CCA4AB9-1773-44FA-86FA-F28F766BD6DA",
+                "name" : "email",
+                "type" : {
+                  "text" : "String"
+                }
+              }
+            ],
+            "type" : {
+              "text" : "Bool"
+            },
+            "visibility" : "+"
+          }
+        ],
+        "name" : "LoginService",
+        "package" : "Auth",
+        "source" : {
+          "line" : 12,
+          "path" : "Sources/LoginService.swift",
+          "symbol" : "LoginService"
+        },
+        "stereotypes" : [
+          "service"
+        ]
+      },
+      {
+        "id" : "C68DAAB7-7337-476C-A378-E59112F9479E",
+        "kind" : "class",
+        "name" : "User"
+      }
+    ],
+    "relations" : [
+      {
+        "from" : "802780C0-7EE6-4783-8F25-B358CB292354",
+        "id" : "68FA6ADD-3076-4D59-861D-D48CAC20654E",
+        "kind" : "association",
+        "to" : "C68DAAB7-7337-476C-A378-E59112F9479E",
+        "toEnd" : {
+          "multiplicity" : "0..1",
+          "role" : "user"
+        }
+      }
+    ]
+  },
+  "name" : "Login",
+  "styles" : {
+    "service" : {
+      "fill" : "#F1EAFE",
+      "lineWidth" : 2,
+      "stroke" : "#6E24CC",
+      "text" : "#49217E"
+    }
+  }
+}

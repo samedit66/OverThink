@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, sans-serif" viewBox="-12.0 -32.0 545.0 238.0">
+<rect x="-12.0" y="-32.0" width="100%" height="100%" fill="white"/>
+<rect x="20.0" y="30.0" width="193.0" height="144.0" rx="6.0" fill="#F1EAFE" stroke="#6E24CC" stroke-width="2.0"/>
+<text x="88.5" y="56.0" font-weight="400" font-size="13.0" fill="#49217E">«service»</text>
+<text x="42.5" y="78.0" font-weight="700" font-size="16.0" fill="#49217E">Auth::LoginService</text>
+<polyline points="20.0,98.0 213.0,98.0" stroke="#6E24CC" stroke-width="1.0" stroke-dasharray="none" fill="none"/>
+<text x="34.0" y="122.0" font-weight="400" font-size="14.0" fill="#49217E">-user: User</text>
+<polyline points="20.0,136.0 213.0,136.0" stroke="#6E24CC" stroke-width="1.0" stroke-dasharray="none" fill="none"/>
+<text x="34.0" y="160.0" font-weight="400" font-size="14.0" fill="#49217E">+login(email: String): Bool</text>
+<rect x="325.0" y="0.0" width="176.0" height="102.0" rx="6.0" fill="#FFFFFF" stroke="#6E24CC" stroke-width="1.5"/>
+<text x="395.0" y="31.0" font-weight="700" font-size="16.0" fill="#19171E">User</text>
+<polyline points="325.0,50.0 501.0,50.0" stroke="#19171E" stroke-width="1.0" stroke-dasharray="none" fill="none"/>
+<polyline points="325.0,76.0 501.0,76.0" stroke="#19171E" stroke-width="1.0" stroke-dasharray="none" fill="none"/>
+<polyline points="213.0,102.0 269.0,102.0 269.0,51.0 325.0,51.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<text x="270.0" y="41.0" font-weight="400" font-size="12.0" fill="#19171E">user 0..1</text>
+</svg>

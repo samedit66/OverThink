@@ -1,0 +1,444 @@
+import OverThinkCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+@main
+struct OverThinkApp: App {
+  @State private var editor = Editor()
+  @NSApplicationDelegateAdaptor(Termination.self) private var termination
+  var body: some Scene {
+    Window("OverThink", id: "project") {
+      Workspace(editor: editor)
+        .dismissalConfirmationDialog(
+          localized("Save changes before closing the project?"), shouldPresent: editor.dirty
+        ) {
+          Button(localized("Save")) {
+            editor.save()
+            if !editor.dirty { NSApp.terminate(nil) }
+          }
+          Button(localized("Cancel"), role: .cancel) {}
+          Button(localized("Discard"), role: .destructive) {
+            editor.discardProject()
+            NSApp.terminate(nil)
+          }
+        }
+        .preferredColorScheme(.light)
+        .tint(Brand.violet)
+        .onOpenURL { editor.open($0) }
+        .onAppear {
+          termination.editor = editor
+          NSApplication.shared.setActivationPolicy(.regular)
+          NSApplication.shared.activate(ignoringOtherApps: true)
+          if CommandLine.arguments.count == 2, CommandLine.arguments[1].hasSuffix(".ot") {
+            editor.open(URL(fileURLWithPath: CommandLine.arguments[1]))
+          }
+        }
+        .task {
+          while !Task.isCancelled {
+            do { try await Task.sleep(for: .seconds(1)) } catch { break }
+            editor.refresh()
+          }
+        }
+    }
+    .defaultSize(width: 1120, height: 720)
+    .commands {
+      CommandMenu(localized("Diagram")) {
+        Button(localized("Next Diagram")) { editor.cycleDiagram(1) }.keyboardShortcut(
+          "]", modifiers: [.command, .shift])
+        Button(localized("Previous Diagram")) { editor.cycleDiagram(-1) }.keyboardShortcut(
+          "[", modifiers: [.command, .shift])
+        Button(localized("Select Next Element")) { editor.cycleElement(1) }.keyboardShortcut(
+          "]", modifiers: .command)
+        Button(localized("Select Previous Element")) { editor.cycleElement(-1) }.keyboardShortcut(
+          "[", modifiers: .command)
+        Divider()
+        Button(localized("Diagram Properties…")) { editor.properties = .diagram }.keyboardShortcut(
+          "i", modifiers: [.command, .shift]
+        ).disabled(editor.current == nil || editor.readOnly)
+        Button(localized("Element Properties…")) {
+          if let id = editor.selection { editor.properties = .element(id) }
+        }.keyboardShortcut("i").disabled(editor.selection == nil || editor.readOnly)
+        Button(localized("Connect…")) { editor.action = "Connect" }.keyboardShortcut("l").disabled(
+          editor.selection == nil || editor.readOnly)
+        Button(localized("Add Members…")) { editor.action = "Members" }.keyboardShortcut(
+          "m", modifiers: [.command, .shift]
+        ).disabled(editor.diagram?.type != .class || editor.selection == nil || editor.readOnly)
+        Button(localized("Zoom to Fit")) { editor.fit() }.keyboardShortcut("0")
+      }
+      CommandGroup(replacing: .newItem) {
+        Button(localized("New Project")) { editor.newProject() }.keyboardShortcut("n")
+        Button(localized("Open…")) { editor.choose() }.keyboardShortcut("o")
+        Button(localized("Command Palette…")) { editor.palette = true }.keyboardShortcut(
+          "p", modifiers: [.command, .shift])
+      }
+      CommandGroup(replacing: .saveItem) {
+        Button(localized("Close Project")) { editor.closeProject() }
+          .keyboardShortcut("w").disabled(editor.project == nil)
+        Divider()
+        Button(localized("Save")) { editor.save() }.keyboardShortcut("s")
+        Button(localized("Save a Copy…")) { editor.save(copy: true) }.keyboardShortcut(
+          "s", modifiers: [.command, .shift])
+        Button(localized("Revert to Saved")) { editor.revert() }
+        Button(localized("Recover Draft…")) { editor.recover() }
+      }
+    }
+  }
+}
+
+@MainActor @Observable
+final class Editor {
+  var welcomeQuote = Welcome.nextQuote()
+  var project: Project?
+  var current: UUID? {
+    didSet {
+      if current != oldValue {
+        selection = nil
+        connectionTool = nil
+        rebuild()
+      }
+    }
+  }
+  var selection: UUID?
+  var editingDiagram: UUID?
+  var renaming: UUID?
+  var inlineName = ""
+  var palette = false
+  var viewOnly = false
+  var preview: OverThinkCore.Preview?
+  var file: ProjectFile?
+  // History can cross a save in both directions. Keep the saved revision independent of Undo.
+  private var revision = UUID()
+  private var savedRevision: UUID?
+  var dirty: Bool { project != nil && revision != savedRevision }
+  var locked = false
+  var error: String?
+  var zoom = 1.0
+  var exportScale = 2.0
+  var exportMargin = 32.0
+  var transparent = false
+  var layoutMode = Project.LayoutMode.hybrid { didSet { placement = nil } }
+  var showExportOptions = false
+  var viewport = CGSize(width: 650, height: 600)
+  let recovery = URL.applicationSupportDirectory.appending(path: "OverThink/Drafts")
+  var draft: RecoveryDraft?
+  var abandonedOwner: String?
+  var offset = CGSize(width: 60, height: 72)
+  enum Placement {
+    case element
+    case duplicate(UUID)
+  }
+  var placement: Placement?
+  func addElement() {
+    connectionTool = nil
+    if layoutMode == .manual { placement = .element } else { action = "Element" }
+  }
+  var connectionTool: String? {
+    didSet {
+      connectionSource = nil
+      placement = nil
+    }
+  }
+  var connectionSource: UUID?
+  var connectionPrompt: String {
+    if diagram?.type == .class {
+      return localized(connectionSource == nil ? "Select source class" : "Select target class")
+    }
+    return localized(connectionSource == nil ? "Select sender" : "Select receiver")
+  }
+  var pendingKind: String?
+  var noteAnchor: UUID?
+  var pending: CGPoint?
+  var event: UUID?
+  var fragment = "opt"
+  func duplicate() {
+    guard let selection, let current else { return }
+    if layoutMode == .manual {
+      connectionTool = nil
+      placement = .duplicate(selection)
+      return
+    }
+    edit { try $0.duplicated(selection, in: current) }
+    self.selection = elements.last?.id
+    fit()
+  }
+  var action: String?
+  var properties: PropertyTarget?
+  var linkTarget: UUID?
+  var undoManager: UndoManager?
+  var diagram: Diagram? { project?.diagrams.first { $0.id == current } }
+  var elements: [(id: UUID, name: String)] {
+    guard let project, let diagram else { return [] }
+    return project.elements(in: diagram)
+  }
+  func cycleDiagram(_ step: Int) {
+    guard let items = project?.diagrams, !items.isEmpty else { return }
+    let i = items.firstIndex { $0.id == current } ?? 0
+    current = items[(i + step + items.count) % items.count].id
+  }
+  func cycleElement(_ step: Int) {
+    let items = elements
+    guard !items.isEmpty else { return }
+    let i = items.firstIndex { $0.id == selection } ?? (step == 1 ? -1 : 0)
+    selection = items[(i + step + items.count) % items.count].id
+  }
+  var selectedName: String { elements.first { $0.id == selection }?.name ?? "" }
+  var readOnly: Bool { viewOnly || locked || project?.unknownField != nil }
+  func attempt(_ body: () throws -> Void) {
+    do { try body() } catch { self.error = errorMessage(error) }
+  }
+  func rebuild() {
+    preview = nil
+    guard let diagram, let project else { return }
+    attempt {
+      preview = try OverThinkCore.Preview(project: project, diagram: diagram, palette: .editor)
+    }
+  }
+  func reset(_ value: Project?, file: ProjectFile?) {
+    clearDraft()
+    connectionTool = nil
+    self.file = file
+    project = value
+    selection = nil
+    renaming = nil
+    editingDiagram = nil
+    viewOnly = false
+    current = value?.diagrams.first?.id
+    savedRevision = revision
+    locked = file?.isLocked ?? false
+    abandonedOwner = file?.abandonedOwner
+    undoManager?.removeAllActions()
+    rebuild()
+    fit()
+  }
+  func layout(selected: Bool = false) {
+    guard layoutMode != .manual else { return }
+    let ids: Set<UUID>? = selected ? selection.map { [$0] } : nil
+    edit { try $0.laidOut(current?.uuidString, mode: layoutMode, selection: ids) }
+    fit()
+  }
+  /// Pan just enough to expose the selected frame, keeping its model position intact.
+  func reveal(_ id: UUID) {
+    guard let frame = preview?.frames[id] ?? preview?.noteFrames[id] else { return }
+    // Reserve the same margins and bottom controls as fit().
+    let width = max(100, viewport.width - 32)
+    let height = max(100, viewport.height - 76)
+    zoom = min(zoom, width / max(1, frame.width), height / max(1, frame.height))
+    offset.width = max(16 - frame.minX * zoom, min(offset.width, 16 + width - frame.maxX * zoom))
+    offset.height = max(16 - frame.minY * zoom, min(offset.height, 16 + height - frame.maxY * zoom))
+  }
+  func fit() {
+    guard let b = preview?.bounds, !b.isNull else {
+      zoom = 1
+      offset = CGSize(width: 60, height: 72)
+      return
+    }
+    zoom = min(
+      1, max(100, viewport.width - 32) / max(1, b.width),
+      max(100, viewport.height - 76) / max(1, b.height))
+    offset = CGSize(width: 16 - b.minX * zoom, height: 16 - b.minY * zoom)
+  }
+  func canReplace() -> Bool {
+    guard dirty else { return true }
+    let alert = NSAlert()
+    alert.messageText = localized("Discard unsaved changes?")
+    alert.addButton(withTitle: localized("Cancel"))
+    alert.addButton(withTitle: localized("Discard"))
+    return alert.runModal() == .alertSecondButtonReturn
+  }
+  func confirmClose() -> Bool {
+    guard dirty else { return true }
+    let alert = NSAlert()
+    alert.messageText = localized("Save changes before closing the project?")
+    alert.addButton(withTitle: localized("Save"))
+    alert.addButton(withTitle: localized("Cancel")).keyEquivalent = "\u{1b}"
+    alert.addButton(withTitle: localized("Discard")).hasDestructiveAction = true
+    switch alert.runModal() {
+    case .alertFirstButtonReturn:
+      save()
+      return !dirty
+    case .alertThirdButtonReturn: return true
+    default: return false
+    }
+  }
+  func closeProject() {
+    guard project != nil, confirmClose() else { return }
+    discardProject()
+    welcomeQuote = Welcome.nextQuote(excluding: welcomeQuote)
+  }
+  func discardProject() {
+    file?.cancel()
+    reset(nil, file: nil)
+  }
+
+  func newProject() {
+    guard canReplace() else { return }
+    attempt { reset(try Project.empty().addingDiagram("Domain", kind: .class), file: nil) }
+  }
+  func open(_ url: URL) {
+    guard canReplace() else { return }
+    attempt {
+      let session = try ProjectFile(url)
+      reset(session.project, file: session)
+    }
+  }
+  func choose() {
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [UTType(filenameExtension: "ot") ?? .json]
+    if panel.runModal() == .OK, let url = panel.url { open(url) }
+  }
+  func reclaim() {
+    guard let file, let owner = abandonedOwner else { return }
+    let prompt = NSAlert()
+    prompt.messageText = localized("Remove the abandoned lock?")
+    prompt.informativeText =
+      localized("The local writer has exited. Confirm that no other editor is using this file.")
+    prompt.addButton(withTitle: localized("Cancel"))
+    prompt.addButton(withTitle: localized("Unlock"))
+    if prompt.runModal() == .alertSecondButtonReturn {
+      attempt {
+        try file.releaseAbandonedLock(confirmedOwner: owner)
+        refresh()
+      }
+    }
+  }
+  func refresh() {
+    guard let file, !dirty, action == nil, properties == nil, renaming == nil, editingDiagram == nil
+    else { return }
+    locked = file.isLocked
+    abandonedOwner = locked ? file.abandonedOwner : nil
+    do {
+      if try file.reload() {
+        let id = current
+        reset(file.project, file: file)
+        if project?.diagrams.contains(where: { $0.id == id }) == true { current = id }
+      }
+    } catch { if self.error == nil { self.error = errorMessage(error) } }
+  }
+  func removeFromDiagram(_ id: UUID) {
+    guard let current, !readOnly else { return }
+    connectionTool = nil
+    edit { try $0.removingView(id, in: current) }
+  }
+  func apply(_ change: Project, restoring: UUID? = nil) throws {
+    guard !readOnly else { throw ProjectError(localized("Read only")) }
+    let value: Project
+    if restoring == nil, let project, let current {
+      value = try change.arrangingChanges(from: project, in: current, mode: layoutMode)
+    } else {
+      value = change
+    }
+    if let file { try file.update { _ in value } }
+    if let previous = project {
+      let previousRevision = revision
+      let previousSelection = selection
+      let previousDiagram = current
+      undoManager?.registerUndo(withTarget: self) { editor in
+        MainActor.assumeIsolated {
+          editor.attempt {
+            try editor.apply(previous, restoring: previousRevision)
+            if editor.current == previousDiagram { editor.selection = previousSelection }
+          }
+        }
+      }
+    }
+    revision = restoring ?? UUID()
+    project = value
+    if !dirty {
+      file?.cancel()
+      clearDraft()
+    } else {
+      attempt {
+        if let draft {
+          try draft.checkpoint(value)
+        } else {
+          draft = try RecoveryDraft(directory: recovery, project: value)
+        }
+      }
+    }
+    if !value.diagrams.contains(where: { $0.id == current }) { current = value.diagrams.first?.id }
+    if !elements.contains(where: { $0.id == selection }) { selection = nil }
+    rebuild()
+  }
+  func clearDraft() {
+    try? draft?.discard()
+    draft = nil
+  }
+  func recover() {
+    guard canReplace() else { return }
+    let panel = NSOpenPanel()
+    panel.directoryURL = recovery
+    panel.prompt = localized("Recover as Copy")
+    guard panel.runModal() == .OK, let url = panel.url else { return }
+    attempt {
+      let recovered = try RecoveryDraft.read(url)
+      reset(recovered, file: nil)
+      savedRevision = nil
+    }
+  }
+  func edit(_ change: (Project) throws -> Project) {
+    guard let project, !readOnly else { return }
+    attempt { try apply(change(project)) }
+  }
+  func revert() {
+    guard canReplace(), let file else { return }
+    file.cancel()
+    reset(file.project, file: file)
+    refresh()
+  }
+  func save(copy: Bool = false) {
+    guard let project else { return }
+    attempt {
+      if let file, !copy {
+        try file.save()
+        clearDraft()
+        savedRevision = revision
+      } else {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = project.name + (copy ? " Copy.ot" : ".ot")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard url.pathExtension.lowercased() == "ot" else {
+          throw ProjectError(localized("Choose a filename ending in .ot"))
+        }
+        try project.encoded().write(to: url, options: .withoutOverwriting)
+        if !copy {
+          self.file = try ProjectFile(url)
+          clearDraft()
+          savedRevision = revision
+        }
+      }
+    }
+  }
+  func export(_ format: String, selected: Bool = false, all: Bool = false) {
+    guard let diagram, let project else { return }
+    attempt {
+      let panel = NSSavePanel()
+      panel.nameFieldStringValue =
+        all ? "Diagrams" : (selected ? selectedName : diagram.name) + "." + format
+      guard panel.runModal() == .OK, let url = panel.url else { return }
+      let warnings: [String]
+      if all {
+        warnings = try project.exportAll(
+          to: url, format: format, margin: exportMargin, scale: exportScale,
+          transparent: transparent)
+      } else {
+        let result = try project.export(
+          diagram, format: format, selection: selected ? selection : nil, margin: exportMargin,
+          scale: exportScale, transparent: transparent)
+        try result.data.write(to: url, options: .withoutOverwriting)
+        warnings = result.warnings
+      }
+      if !warnings.isEmpty { error = warnings.map(diagnostic).joined(separator: "\n") }
+    }
+  }
+}
+
+@MainActor final class Termination: NSObject, NSApplicationDelegate {
+  weak var editor: Editor?
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard let editor else { return .terminateNow }
+    guard editor.confirmClose() else { return .terminateCancel }
+    editor.file?.cancel()
+    editor.clearDraft()
+    return .terminateNow
+  }
+}

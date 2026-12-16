@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "d835112d-c82d-49a4-934f-6caf401ab01e",
+  "name": "Accounts",
+  "model": {
+    "classes": [
+      {"id": "802780c0-7ee6-4783-8f25-b358cb292354", "kind": "class", "name": "LoginService"},
+      {"id": "44431355-1fa5-470c-b1d3-50d5ad32040a", "kind": "interface", "name": "UserRepository"},
+      {"id": "2fac50ce-e0a6-4710-9e3b-9653116131b2", "kind": "class", "name": "LocalStore"}
+    ],
+    "relations": [
+      {"id": "68fa6add-3076-4d59-861d-d48cac20654e", "kind": "dependency", "from": "802780c0-7ee6-4783-8f25-b358cb292354", "to": "44431355-1fa5-470c-b1d3-50d5ad32040a"},
+      {"id": "261a0433-0d8c-4955-9653-6adb6302f379", "kind": "realization", "from": "2fac50ce-e0a6-4710-9e3b-9653116131b2", "to": "44431355-1fa5-470c-b1d3-50d5ad32040a"}
+    ]
+  },
+  "diagrams": [
+    {
+      "id": "13142d3b-fec6-41f0-81db-d25a8c454aa6",
+      "type": "class",
+      "name": "Domain",
+      "nodes": [
+        {"elementId": "802780c0-7ee6-4783-8f25-b358cb292354"},
+        {"elementId": "44431355-1fa5-470c-b1d3-50d5ad32040a"},
+        {"elementId": "2fac50ce-e0a6-4710-9e3b-9653116131b2"}
+      ],
+      "relations": ["68fa6add-3076-4d59-861d-d48cac20654e", "261a0433-0d8c-4955-9653-6adb6302f379"]
+    },
+    {
+      "id": "44386762-239c-4027-b2a7-6aa00e7d521d",
+      "type": "class",
+      "name": "Storage",
+      "nodes": [
+        {"elementId": "44431355-1fa5-470c-b1d3-50d5ad32040a", "x": 20, "y": 10},
+        {"elementId": "2fac50ce-e0a6-4710-9e3b-9653116131b2", "x": 20, "y": 160}
+      ],
+      "relations": ["261a0433-0d8c-4955-9653-6adb6302f379"]
+    }
+  ]
+}

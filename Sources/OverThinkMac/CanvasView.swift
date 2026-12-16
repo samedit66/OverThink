@@ -1,0 +1,280 @@
+import OverThinkCore
+import SwiftUI
+
+struct CanvasView: NSViewRepresentable {
+  let editor: Editor
+  let preview: OverThinkCore.Preview?
+  let selection: UUID?
+  let zoom: Double
+  let offset: CGSize
+  func makeNSView(context: Context) -> Board { Board() }
+  func updateNSView(_ board: Board, context: Context) {
+    board.state = self
+    board.needsDisplay = true
+  }
+}
+
+final class Board: NSView {
+  var state: CanvasView?
+  var start: CGPoint?
+  var original: CGPoint?
+  var ghost: CGRect?
+  var dragPreview: OverThinkCore.Preview?
+  var draggedID: UUID?
+  var link = false
+  var space = false
+  var guideX: CGFloat?
+  var guideY: CGFloat?
+  var linkEnd: CGPoint?
+  var moving: UUID?
+  var dropY: CGFloat?
+  override var isFlipped: Bool { true }
+  override var acceptsFirstResponder: Bool { true }
+  override func draw(_ dirtyRect: NSRect) {
+    guard let state, let c = NSGraphicsContext.current?.cgContext else { return }
+    c.saveGState()
+    defer { c.restoreGState() }
+    c.translateBy(x: state.offset.width, y: state.offset.height)
+    c.scaleBy(x: state.zoom, y: state.zoom)
+    let preview = dragPreview ?? state.preview
+    preview?.drawScene(c)
+    c.setStrokeColor(NSColor(Brand.violet).cgColor)
+    c.setLineWidth(1 / state.zoom)
+    if let guideX {
+      c.strokeLineSegments(between: [CGPoint(x: guideX, y: -100000), CGPoint(x: guideX, y: 100000)])
+    }
+    if let guideY {
+      c.strokeLineSegments(between: [CGPoint(x: -100000, y: guideY), CGPoint(x: 100000, y: guideY)])
+    }
+    if let start, let linkEnd { c.strokeLineSegments(between: [start, linkEnd]) }
+    if let dropY, let rect = state.preview?.bounds {
+      c.strokeLineSegments(between: [
+        CGPoint(x: rect.minX, y: dropY), CGPoint(x: rect.maxX, y: dropY),
+      ])
+    }
+    if let id = draggedID ?? state.selection,
+      let frame = preview?.frames[id] ?? preview?.noteFrames[id]
+    {
+      c.setStrokeColor(NSColor(Brand.violet).cgColor)
+      c.stroke(frame.insetBy(dx: -4, dy: -4), width: 2 / state.zoom)
+    }
+  }
+  func point(_ e: NSEvent) -> CGPoint {
+    let p = convert(e.locationInWindow, from: nil)
+    guard let state else { return p }
+    return CGPoint(
+      x: (p.x - state.offset.width) / state.zoom, y: (p.y - state.offset.height) / state.zoom)
+  }
+  override func keyDown(with e: NSEvent) {
+    guard let state else { return }
+    let editor = state.editor
+    switch e.keyCode {
+    case 51, 117:
+      guard !e.isARepeat, let id = editor.selection, editor.renaming == nil,
+        e.modifierFlags.intersection([.command, .control, .option]).isEmpty
+      else { return }
+      editor.removeFromDiagram(id)
+    case 53: editor.connectionTool = nil
+    case 49: space = true
+    case 48 where !editor.elements.isEmpty:
+      editor.cycleElement(e.modifierFlags.contains(.shift) ? -1 : 1)
+    case 36:
+      if let id = editor.selection, !editor.readOnly { editor.properties = .element(id) }
+    case 123...126:
+      guard let id = editor.selection, let current = editor.current,
+        let rect = state.preview?.frames[id]
+      else { return }
+      let amount: CGFloat = e.modifierFlags.contains(.shift) ? 10 : 1
+      let dx: CGFloat = e.keyCode == 123 ? -amount : e.keyCode == 124 ? amount : 0
+      let dy: CGFloat = e.keyCode == 126 ? -amount : e.keyCode == 125 ? amount : 0
+      editor.edit {
+        try $0.positioned(id, in: current, at: CGPoint(x: rect.minX + dx, y: rect.minY + dy))
+      }
+    default: super.keyDown(with: e)
+    }
+  }
+  override func keyUp(with e: NSEvent) {
+    if e.keyCode == 49 { space = false } else { super.keyUp(with: e) }
+  }
+  override func mouseDown(with e: NSEvent) {
+    window?.makeFirstResponder(self)
+    guard let state else { return }
+    let p = point(e)
+    let hit = state.preview?.frames.first { $0.value.contains(p) }
+    let editor = state.editor
+    if !space, !editor.readOnly, let placement = editor.placement, let current = editor.current {
+      editor.placement = nil
+      switch placement {
+      case .element:
+        editor.pending = p
+        editor.action = "Element"
+      case .duplicate(let id):
+        editor.edit { try $0.duplicated(id, in: current, at: p) }
+        editor.selection = editor.elements.last?.id
+        if let copy = editor.selection { editor.reveal(copy) }
+      }
+      return
+    }
+    if !space, !editor.readOnly, let kind = editor.connectionTool {
+      guard let diagram = editor.diagram, note(at: p) == nil,
+        let id = diagram.type == .class ? hit?.key : participant(at: p)
+      else { return }
+      if let source = editor.connectionSource {
+        guard kind != "self" || source == id else {
+          NSSound.beep()
+          return
+        }
+        editor.selection = source
+        editor.connectionTool = nil
+        if diagram.type == .class {
+          editor.edit { try $0.connecting(source, id, kind: kind, label: "", in: diagram.id) }
+        } else {
+          editor.linkTarget = id
+          editor.pendingKind = kind
+          editor.action = "Connect"
+        }
+      } else {
+        editor.connectionSource = id
+        editor.selection = id
+      }
+      return
+    }
+    if !space, let note = note(at: p) {
+      editor.selection = nil
+      guard !editor.readOnly else { return }
+      if e.clickCount == 2 {
+        editor.properties = .note(note)
+      } else {
+        draggedID = note
+        start = p
+        original = state.preview?.noteFrames[note]?.origin
+      }
+      return
+    }
+    if !space { editor.selection = hit?.key }
+    guard !editor.readOnly, !space, editor.current != nil else { return }
+    if let message = state.preview?.messageFrames.first(where: { $0.value.contains(p) }) {
+      if e.clickCount == 2 { editor.properties = .event(message.key) } else { moving = message.key }
+      return
+    }
+    if e.clickCount == 2 {
+      if let hit {
+        if let section = compartment(hit.key, at: p) {
+          if let row = section.member(at: p) {
+            editor.properties = .signature(row)
+          } else {
+            editor.properties = .newMember(hit.key, section.kind)
+          }
+          return
+        }
+        editor.inlineName = editor.selectedName
+        editor.renaming = hit.key
+      } else if let id = state.preview?.relations(at: p, tolerance: 5 / state.zoom).first {
+        editor.properties = .relation(id)
+      } else {
+        editor.pending = p
+        editor.action = "Element"
+      }
+    } else if let hit {
+      link = !hit.value.insetBy(dx: 8, dy: 8).contains(p)
+      draggedID = hit.key
+      start = p
+      original = hit.value.origin
+    }
+  }
+  override func mouseDragged(with e: NSEvent) {
+    guard let state else { return }
+    if moving != nil {
+      dropY = point(e).y
+      needsDisplay = true
+      return
+    }
+    if let start, let original, let id = draggedID,
+      let frame = state.preview?.frames[id] ?? state.preview?.noteFrames[id]
+    {
+      if link {
+        linkEnd = point(e)
+        needsDisplay = true
+        return
+      }
+      let p = point(e)
+      ghost = CGRect(
+        x: original.x + p.x - start.x, y: original.y + p.y - start.y, width: frame.width,
+        height: frame.height)
+      guideX = nil
+      guideY = nil
+      for item in state.editor.elements where item.id != id {
+        guard let target = state.preview?.frames[item.id], let rect = ghost else { continue }
+        if abs(target.minX - rect.minX) < 5 / state.zoom {
+          guideX = target.minX
+          ghost?.origin.x = target.minX
+        }
+        if abs(target.minY - rect.minY) < 5 / state.zoom {
+          guideY = target.minY
+          ghost?.origin.y = target.minY
+        }
+      }
+      if let current = state.editor.current, let origin = ghost?.origin,
+        let draft = try? state.editor.project?.positioned(id, in: current, at: origin),
+        let diagram = draft.diagrams.first(where: { $0.id == current })
+      {
+        dragPreview = try? OverThinkCore.Preview(project: draft, diagram: diagram, palette: .editor)
+      }
+      needsDisplay = true
+    } else {
+      state.editor.offset.width += e.deltaX
+      state.editor.offset.height += e.deltaY
+    }
+  }
+  override func mouseUp(with e: NSEvent) {
+    defer {
+      start = nil
+      original = nil
+      ghost = nil
+      dragPreview = nil
+      draggedID = nil
+      link = false
+      linkEnd = nil
+      moving = nil
+      dropY = nil
+      guideX = nil
+      guideY = nil
+      needsDisplay = true
+    }
+    guard let state, let diagram = state.editor.current else { return }
+    if let moving, let dropY, let messages = state.preview?.messageFrames {
+      guard
+        let target = messages.min(by: { abs($0.value.midY - dropY) < abs($1.value.midY - dropY) }),
+        target.key != moving
+      else { return }
+      state.editor.edit {
+        try $0.movingEvent(
+          moving, in: diagram,
+          to: dropY < target.value.midY ? .before(target.key) : .after(target.key))
+      }
+      return
+    }
+    guard let id = draggedID else { return }
+    if link, let target = state.preview?.frames.first(where: { $0.value.contains(point(e)) }),
+      target.key != id
+    {
+      state.editor.linkTarget = target.key
+      state.editor.action = "Connect"
+    } else if let ghost {
+      state.editor.edit { try $0.positioned(id, in: diagram, at: ghost.origin) }
+      state.editor.reveal(id)
+    }
+  }
+  override func magnify(with e: NSEvent) {
+    guard let state else { return }
+    let p = point(e)
+    let zoom = min(5, max(0.1, state.zoom * (1 + e.magnification)))
+    state.editor.offset.width += p.x * (state.zoom - zoom)
+    state.editor.offset.height += p.y * (state.zoom - zoom)
+    state.editor.zoom = zoom
+  }
+  override func scrollWheel(with e: NSEvent) {
+    state?.editor.offset.width += e.scrollingDeltaX
+    state?.editor.offset.height += e.scrollingDeltaY
+  }
+}

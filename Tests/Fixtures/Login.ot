@@ -1,0 +1,56 @@
+{
+  "version": 2,
+  "id": "368dbd51-e4ae-41ee-b2ae-244071bb2fe9",
+  "name": "Login",
+  "styles": {"service": {"fill": "#F1EAFE", "stroke": "#6E24CC", "text": "#49217E", "lineWidth": 2}},
+  "model": {
+    "classes": [
+      {
+        "id": "802780c0-7ee6-4783-8f25-b358cb292354",
+        "name": "LoginService", "package": "Auth", "kind": "class", "stereotypes": ["service"],
+        "source": {"path": "Sources/LoginService.swift", "symbol": "LoginService", "line": 12},
+        "members": [
+          {"id": "c2765d92-d096-476f-86e7-adfe26852046", "kind": "attribute", "name": "user", "visibility": "-", "type": {"classId": "c68daab7-7337-476c-a378-e59112f9479e"}},
+          {"id": "3d6c37f9-4edd-4691-aebc-b7fe78db6000", "kind": "operation", "name": "login", "visibility": "+", "type": {"text": "Bool"},
+           "parameters": [{"id": "2cca4ab9-1773-44fa-86fa-f28f766bd6da", "name": "email", "type": {"text": "String"}}]}
+        ]
+      },
+      {"id": "c68daab7-7337-476c-a378-e59112f9479e", "kind": "class", "name": "User"}
+    ],
+    "relations": [
+      {"id": "68fa6add-3076-4d59-861d-d48cac20654e", "kind": "association", "from": "802780c0-7ee6-4783-8f25-b358cb292354", "to": "c68daab7-7337-476c-a378-e59112f9479e", "toEnd": {"role":"user","multiplicity":"0..1"}}
+    ]
+  },
+  "diagrams": [
+    {"id": "13142d3b-fec6-41f0-81db-d25a8c454aa6", "name": "Auth", "type": "class",
+      "nodes": [
+        {"elementId": "802780c0-7ee6-4783-8f25-b358cb292354", "x": 20, "y": 30, "pinned": true, "style": "service"},
+        {"elementId": "c68daab7-7337-476c-a378-e59112f9479e"}
+      ],
+      "relations": ["68fa6add-3076-4d59-861d-d48cac20654e"]
+    },
+    {"id": "44386762-239c-4027-b2a7-6aa00e7d521d", "name": "Sign in", "type": "sequence",
+      "nodes": [], "relations": [],
+      "sequence": {
+        "numbered": true,
+        "participants": [
+          {"id": "f83a012b-f565-4eff-8d55-7a8be64dda70", "kind": "actor", "name": "Visitor"},
+          {"id": "a9b5b13a-8814-4c6a-9605-a542b58aad6b", "kind": "participant", "classId": "802780c0-7ee6-4783-8f25-b358cb292354", "style": "service"}
+        ],
+        "events": [
+          {"id": "7ebdb190-b068-4869-94fc-f61abdbc94ab", "kind": "synchronous", "from": "f83a012b-f565-4eff-8d55-7a8be64dda70", "to": "a9b5b13a-8814-4c6a-9605-a542b58aad6b", "operationId": "3d6c37f9-4edd-4691-aebc-b7fe78db6000"},
+          {"id": "1530da41-6220-44bb-bce9-42510f6216e1", "kind": "alt", "branches": [
+            {"condition": "valid", "events": [
+              {"id": "e83a012b-f565-4eff-8d55-7a8be64dda70", "kind": "reply", "from": "a9b5b13a-8814-4c6a-9605-a542b58aad6b", "to": "f83a012b-f565-4eff-8d55-7a8be64dda70", "text": "success"}
+            ]},
+            {"condition": "invalid", "events": [
+              {"id": "e83a012b-f565-4eff-8d55-7a8be64dda71", "kind": "loop", "branches": [{"condition": "retry", "events": [
+                {"id": "e83a012b-f565-4eff-8d55-7a8be64dda72", "kind": "reply", "from": "a9b5b13a-8814-4c6a-9605-a542b58aad6b", "to": "f83a012b-f565-4eff-8d55-7a8be64dda70", "text": "denied"}
+              ]}]}
+            ]}
+          ]}
+        ]
+      }
+    }
+  ]
+}

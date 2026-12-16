@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+dest=$(mktemp -d .build/portable.XXXXXX)
+ditto -x -k .build/OverThink-1.0.zip "$dest"
+cd "$dest/OverThink-1.0"
+echo "Checking $PWD"
+codesign --verify --strict OverThink.app
+offline() {
+  sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip "*:*"))' "$@"
+}
+offline ./overthink schema | cmp - ot.schema.json
+cp Examples/Login.ot Acceptance.ot
+offline ./overthink validate Acceptance.ot --json
+offline ./overthink layout Acceptance.ot --diagram Auth
+offline ./overthink inspect Acceptance.ot --json
+for format in png pdf svg; do
+  offline ./overthink render Acceptance.ot --diagram "Sign in" --output "Flow.$format"
+done
+for format in puml mermaid; do
+  offline ./overthink export Acceptance.ot --format "$format" --all --output "$format"
+done
+if [ "${1:-}" = --window ]; then
+  offline ./OverThink.app/Contents/MacOS/OverThinkMac "$PWD/Acceptance.ot"
+fi

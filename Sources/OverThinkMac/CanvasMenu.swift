@@ -1,0 +1,123 @@
+import OverThinkCore
+import SwiftUI
+
+private final class CanvasAction: NSMenuItem {
+  let run: () -> Void
+  init(_ title: String, run: @escaping () -> Void) {
+    self.run = run
+    super.init(title: localized(title), action: #selector(invoke), keyEquivalent: "")
+    target = self
+  }
+  required init(coder: NSCoder) { fatalError("Programmatic menu item") }
+  @objc private func invoke() { run() }
+}
+
+extension Board {
+  func compartment(_ id: UUID, at point: CGPoint) -> Compartment? {
+    state?.preview?.compartments[id]?.first { $0.frame.contains(point) }
+  }
+
+  func note(at point: CGPoint) -> UUID? {
+    guard let state else { return nil }
+    return state.editor.diagram?.notes?.last {
+      state.preview?.noteFrames[$0.id]?.contains(point) == true
+    }?.id
+  }
+
+  func participant(at point: CGPoint) -> UUID? {
+    guard let preview = state?.preview else { return nil }
+    return preview.frames.first { _, frame in
+      frame.contains(point)
+        || (point.y > frame.maxY && point.y <= preview.bounds.maxY
+          && abs(point.x - frame.midX) < 10 / (state?.zoom ?? 1))
+    }?.key
+  }
+
+  override func menu(for event: NSEvent) -> NSMenu? {
+    guard let state else { return nil }
+    let editor = state.editor
+    let p = point(event)
+    let menu = NSMenu()
+    func add(_ title: String, _ action: @escaping () -> Void) {
+      menu.addItem(CanvasAction(title, run: action))
+    }
+    editor.connectionTool = nil
+    if !editor.readOnly {
+      if let id = note(at: p) {
+        add("Edit Note…") { editor.properties = .note(id) }
+      } else if let message = state.preview?.messageFrames.first(where: { $0.value.contains(p) }) {
+        add("Properties…") { editor.properties = .event(message.key) }
+        add("Move To…") {
+          editor.event = message.key
+          editor.action = "Move Event"
+        }
+      } else if let hit = state.preview?.frames.first(where: { $0.value.contains(p) }) {
+        let id = hit.key
+        editor.selection = id
+        if let section = compartment(id, at: p) {
+          add(section.kind == .operation ? "Add Method…" : "Add Field…") {
+            editor.properties = .newMember(id, section.kind)
+          }
+          if let row = section.member(at: p) {
+            add("Edit Signature…") { editor.properties = .signature(row) }
+            add("Properties…") { editor.properties = .member(row) }
+          }
+        } else {
+          add("Rename…") { editor.action = "Rename" }
+          add("Properties…") { editor.properties = .element(id) }
+        }
+        if editor.diagram?.type == .class {
+          add("Add Members…") { editor.action = "Members" }
+        }
+        add("Connect…") { editor.action = "Connect" }
+        add("Duplicate") { editor.duplicate() }
+        add("Attach Note…") {
+          editor.noteAnchor = id
+          editor.action = "Note"
+        }
+        menu.addItem(.separator())
+        add("Remove from Diagram") { editor.removeFromDiagram(id) }
+      } else if let diagram = editor.diagram, let preview = state.preview,
+        case let ids = preview.relations(at: p, tolerance: 5 / state.zoom), !ids.isEmpty
+      {
+        for id in ids {
+          let actions: NSMenu
+          if ids.count > 1,
+            let edge = editor.project?.document.model.relations.first(where: { $0.id == id })
+          {
+            let from = editor.elements.first { $0.id == edge.from }?.name ?? ""
+            let to = editor.elements.first { $0.id == edge.to }?.name ?? ""
+            let item = NSMenuItem(
+              title: from + " → " + to + " · " + localized(edge.kind.rawValue), action: nil,
+              keyEquivalent: "")
+            actions = NSMenu()
+            item.submenu = actions
+            menu.addItem(item)
+          } else {
+            actions = menu
+          }
+          actions.addItem(
+            CanvasAction("Relation Properties…") { editor.properties = .relation(id) })
+          actions.addItem(
+            CanvasAction("Remove from Diagram") {
+              editor.edit { try $0.removingRelation(id, in: diagram.id, everywhere: false) }
+            })
+          actions.addItem(
+            CanvasAction("Delete from Model…") { editor.deleteRelation(id, in: diagram.id) })
+        }
+      } else {
+        add("Add Element…") {
+          editor.pending = p
+          editor.action = "Element"
+        }
+        add("Add Note…") {
+          editor.pending = p
+          editor.action = "Note"
+        }
+      }
+      menu.addItem(.separator())
+    }
+    add("Zoom to Fit") { editor.fit() }
+    return menu
+  }
+}

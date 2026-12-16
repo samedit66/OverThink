@@ -1,0 +1,132 @@
+import Foundation
+import Testing
+
+@testable import OverThinkCore
+
+@Test func editSharedClassAndDuplicate() throws {
+  var project = try Project.empty().addingDiagram("One", kind: .class).addingDiagram(
+    "Two", kind: .class)
+  let a = project.diagrams[0].id
+  let b = project.diagrams[1].id
+  project = try project.adding("Store<T>", kind: "class", in: a, at: CGPoint(x: 18, y: 36))
+  project = try project.adding("Store<T>", kind: "class", in: b)
+  let id = try #require(project.elements(in: project.diagrams[0]).first?.id)
+  project = try project.addingMembers(
+    "- enabled: Bool = true\n+ find(id: UUID, opts: Map<Key, Value>): T", to: id)
+  project = try project.duplicated(id, in: a).renamed(id, to: "Store<T & U>")
+  #expect(project.classes.count == 2)
+  #expect(project.elements(in: project.diagrams[1]).first?.name == "Store<T & U>")
+  let svg = try Preview(project: project, diagram: project.diagrams[0]).render(format: "svg")
+  let text = String(decoding: svg, as: UTF8.self)
+  #expect(text.contains("Store&lt;T &amp; U&gt;"))
+  #expect(text.contains("opts: Map&lt;Key, Value&gt;"))
+  #expect(!text.contains("#(bounds"))
+  project = try project.removingView(id, in: b)
+  #expect(project.classes[id]?.members?.last?.parameters?.count == 2)
+  #expect(project.diagrams[1].nodeCount == 0)
+  #expect(try Project(data: project.encoded()).diagrams[0].nodes.first?.x == 18)
+}
+
+@Test func nestedEditingReflowsAndExports() throws {
+  var project = try Project.empty().addingDiagram("Flow", kind: .sequence)
+  let d = project.diagrams[0].id
+  project = try project.adding("Client", kind: "actor", in: d).adding(
+    "API", kind: "participant", in: d)
+  let participants = project.elements(in: project.diagrams[0])
+  for name in ["login", "read", "write"] {
+    project = try project.connecting(
+      participants[0].id, participants[1].id, kind: "synchronous", label: name, in: d)
+  }
+  let original = project.timeline(in: project.diagrams[0])
+  project = try project.changingEvent(original[1].id, in: d, .wrap("par", "concurrent"))
+  project = try project.changingEvent(original[0].id, in: d, .wrap("alt", "found"))
+  project = try project.changingEvent(original[2].id, in: d, .gap(32))
+  let diagram = project.diagrams[0]
+  #expect(diagram.relationCount == 3)
+  #expect(project.timeline(in: diagram).last?.depth == 2)
+  let full = try Preview(project: project, diagram: diagram)
+  let fragment = try #require(project.timeline(in: diagram).first)
+  let collapsed = try project.changingEvent(fragment.id, in: d, .toggle)
+  let short = try Preview(project: collapsed, diagram: collapsed.diagrams[0])
+  #expect(short.bounds.height < full.bounds.height)
+  for format in ["puml", "mermaid"] {
+    let output = String(
+      decoding: try project.textExport(diagram, format: format).data, as: UTF8.self)
+    #expect(output.contains("alt found"))
+    #expect(output.contains("par concurrent"))
+    #expect(output.contains("write"))
+  }
+  #expect(try project.laidOut("Flow").diagrams[0].sequence?.participants.last?.x != nil)
+}
+
+@Test func renderCanonicalExamples() throws {
+  let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent()
+  let project = try ProjectFile(root.appending(path: "Tests/Fixtures/Login.ot")).project
+  for diagram in project.diagrams {
+    let preview = try Preview(project: project, diagram: diagram)
+    let fresh = try Project(data: project.encoded())
+    let baseline = diagram.type == .class ? "Auth.svg" : "SignIn.svg"
+    let expected = try Data(contentsOf: root.appending(path: "Tests/Fixtures/" + baseline))
+    #expect(try preview.render(format: "svg") == expected)
+    let second = try Preview(project: fresh, diagram: fresh.select(diagram.name))
+    #expect(try preview.render(format: "svg") == second.render(format: "svg"))
+    #expect(try preview.render(format: "png").count > 500)
+    #expect(try preview.render(format: "pdf").count > 500)
+    #expect(preview.warnings.isEmpty)
+  }
+}
+
+@Test func batchExportNeverOverwrites() throws {
+  let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent()
+  let project = try ProjectFile(root.appending(path: "Tests/Fixtures/Login.ot")).project
+  let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: dir) }
+  #expect(try project.exportAll(to: dir, format: "svg").isEmpty)
+  #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).count == 2)
+  #expect(throws: (any Error).self) { try project.exportAll(to: dir, format: "png") }
+  let view = project.diagrams[0]
+  let single = try project.export(view, format: "svg", selection: view.nodes[1].elementId)
+  #expect(!String(decoding: single.data, as: UTF8.self).contains("LoginService"))
+}
+
+@Test func partialLayoutKeepsPinnedNodes() throws {
+  var p = try Project.empty().addingDiagram("Demo", kind: .class)
+  let d = p.diagrams[0].id
+  for name in ["A", "B", "C"] {
+    p = try p.adding(name, kind: "class", in: d, at: CGPoint(x: 100, y: 100))
+  }
+  let nodes = p.diagrams[0].nodes
+  p = try p.positioned(nodes[0].elementId, in: d, at: CGPoint(x: 100, y: 100))
+  p = try p.laidOut(nil, mode: .automatic, selection: [nodes[0].elementId, nodes[1].elementId])
+  #expect(p.diagrams[0].nodes[0].x == 100)
+  #expect(p.diagrams[0].nodes[1].x != 100)
+  #expect(p.diagrams[0].nodes[2].x == 100)
+}
+
+@Test func emptyCanvas() throws {
+  let project = try Project.empty().addingDiagram("Draft", kind: .class)
+  let preview = try Preview(project: project, diagram: project.diagrams[0])
+  #expect(preview.bounds.isNull)
+  #expect(throws: ProjectError.self) { try preview.render(format: "png") }
+}
+
+@Test func editorPalettePreservesStylesAndGeometry() throws {
+  let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent()
+  let project = try ProjectFile(root.appending(path: "Tests/Fixtures/Login.ot")).project
+  for diagram in project.diagrams {
+    let normal = try Preview(project: project, diagram: diagram)
+    let editor = try Preview(project: project, diagram: diagram, palette: .editor)
+    #expect(normal.frames == editor.frames)
+    #expect(normal.bounds == editor.bounds)
+    let svg = String(decoding: try editor.render(format: "svg"), as: UTF8.self)
+    #expect(svg.contains("#19171E"))
+    #expect(svg.contains("#6E24CC"))
+    #expect(svg.contains("#F1EAFE"))
+    #expect(svg.contains("#49217E"))
+    #expect(try normal.render(format: "svg") == editor.render(format: "svg"))
+    #expect(!svg.contains("#192942"))
+  }
+}
