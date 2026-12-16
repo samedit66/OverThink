@@ -133,6 +133,7 @@ extension Scene {
           let edgeStyle = event.style.flatMap { project.document.styles?[$0] }
           scene.messageFrames[event.id] = CGRect(
             x: min(origin, x), y: y - 28, width: max(54, abs(origin - x)), height: 36)
+          let firstShape = scene.shapes.count
           var points = [start]
           if origin == x {
             scene.shapes.append(
@@ -153,6 +154,7 @@ extension Scene {
             style: event.style.flatMap { project.document.styles?[$0] },
             solid: event.kind == .synchronous || event.kind == .self)
           if event.kind == .destroy { scene.centered("×", x, y + 7, 24, true) }
+          scene.relationShapes.append((event.id, Array(scene.shapes[firstShape...])))
           y += 58
         }
       }

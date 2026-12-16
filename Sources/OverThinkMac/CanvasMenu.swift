@@ -45,10 +45,14 @@ extension Board {
     if !editor.readOnly {
       if let id = note(at: p) {
         add("Edit Note…") { editor.properties = .note(id) }
-      } else if let message = state.preview?.messageFrames.first(where: { $0.value.contains(p) }) {
-        add("Properties…") { editor.properties = .event(message.key) }
+      } else if editor.diagram?.type == .sequence,
+        let message = state.preview?.relations(at: p, tolerance: 5 / state.zoom).first
+          ?? state.preview?.messageFrames.first(where: { $0.value.contains(p) })?.key
+      {
+
+        add("Properties…") { editor.properties = .event(message) }
         add("Move To…") {
-          editor.event = message.key
+          editor.event = message
           editor.action = "Move Event"
         }
       } else if let hit = state.preview?.frames.first(where: { $0.value.contains(p) }) {

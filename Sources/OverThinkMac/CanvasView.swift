@@ -5,6 +5,7 @@ struct CanvasView: NSViewRepresentable {
   let editor: Editor
   let preview: OverThinkCore.Preview?
   let selection: UUID?
+  let selectedConnection: UUID?
   let zoom: Double
   let offset: CGSize
   func makeNSView(context: Context) -> Board { Board() }
@@ -37,6 +38,16 @@ final class Board: NSView {
     c.translateBy(x: state.offset.width, y: state.offset.height)
     c.scaleBy(x: state.zoom, y: state.zoom)
     let preview = dragPreview ?? state.preview
+    if let id = state.selectedConnection, let points = preview?.connectionPoints(id) {
+      c.saveGState()
+      c.setStrokeColor(NSColor(Brand.violet).withAlphaComponent(0.35).cgColor)
+      c.setLineWidth(8 / state.zoom)
+      c.setLineJoin(.round)
+      c.setLineCap(.round)
+      c.addLines(between: points)
+      c.strokePath()
+      c.restoreGState()
+    }
     preview?.drawScene(c)
     c.setStrokeColor(NSColor(Brand.violet).cgColor)
     c.setLineWidth(1 / state.zoom)
@@ -70,11 +81,17 @@ final class Board: NSView {
     let editor = state.editor
     switch e.keyCode {
     case 51, 117:
-      guard !e.isARepeat, let id = editor.selection, editor.renaming == nil,
+      guard !e.isARepeat, editor.renaming == nil,
         e.modifierFlags.intersection([.command, .control, .option]).isEmpty
       else { return }
-      editor.removeFromDiagram(id)
-    case 53: editor.connectionTool = nil
+      if let id = editor.selectedConnection {
+        editor.removeConnection(id)
+      } else if let id = editor.selection {
+        editor.removeFromDiagram(id)
+      }
+    case 53:
+      editor.selectedConnection = nil
+      editor.connectionTool = nil
     case 49: space = true
     case 48 where !editor.elements.isEmpty:
       editor.cycleElement(e.modifierFlags.contains(.shift) ? -1 : 1)
@@ -151,8 +168,20 @@ final class Board: NSView {
       }
       return
     }
-    if !space { editor.selection = hit?.key }
-    guard !editor.readOnly, !space, editor.current != nil else { return }
+    guard !space else { return }
+    editor.selection = hit?.key
+    if hit == nil, let id = state.preview?.relations(at: p, tolerance: 5 / state.zoom).first {
+      editor.selectedConnection = id
+      guard !editor.readOnly else { return }
+      let message = editor.diagram?.type == .sequence
+      if e.clickCount == 2 {
+        editor.properties = message ? .event(id) : .relation(id)
+      } else if message {
+        moving = id
+      }
+      return
+    }
+    guard !editor.readOnly, editor.current != nil else { return }
     if let message = state.preview?.messageFrames.first(where: { $0.value.contains(p) }) {
       if e.clickCount == 2 { editor.properties = .event(message.key) } else { moving = message.key }
       return
@@ -169,8 +198,6 @@ final class Board: NSView {
         }
         editor.inlineName = editor.selectedName
         editor.renaming = hit.key
-      } else if let id = state.preview?.relations(at: p, tolerance: 5 / state.zoom).first {
-        editor.properties = .relation(id)
       } else {
         editor.pending = p
         editor.action = "Element"

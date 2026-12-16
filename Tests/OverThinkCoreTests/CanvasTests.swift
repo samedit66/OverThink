@@ -156,3 +156,22 @@ import Testing
     #expect(preview.relations(at: parallel, tolerance: 3) == [diagram.relations[1]])
   }
 }
+
+@Test func selectedMessageFollowsRenderedSelfCall() throws {
+  var p = try Project.empty().addingDiagram("Flow", kind: .sequence)
+  let d = p.diagrams[0].id
+  p = try p.adding("Client", kind: "participant", in: d)
+  let sender = try #require(p.elements(in: p.diagrams[0]).first?.id)
+  p = try p.connecting(sender, sender, kind: "self", label: "retry", in: d)
+  let id = try #require(p.timeline(in: p.diagrams[0]).first?.id)
+  let preview = try Preview(project: p, diagram: p.diagrams[0])
+  let points = try #require(preview.connectionPoints(id))
+  #expect(points.count == 4)
+  for point in points {
+    #expect(preview.relations(at: point, tolerance: 5) == [id])
+  }
+  let removed = try p.changingEvent(id, in: d, .remove)
+  let after = try Preview(project: removed, diagram: removed.diagrams[0])
+  #expect(after.connectionPoints(id) == nil)
+  #expect(after.frames[sender] == preview.frames[sender])
+}

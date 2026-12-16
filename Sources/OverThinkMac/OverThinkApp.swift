@@ -98,7 +98,8 @@ final class Editor {
       }
     }
   }
-  var selection: UUID?
+  var selection: UUID? { didSet { selectedConnection = nil } }
+  var selectedConnection: UUID?
   var editingDiagram: UUID?
   var renaming: UUID?
   var inlineName = ""
@@ -314,6 +315,15 @@ final class Editor {
       }
     } catch { if self.error == nil { self.error = errorMessage(error) } }
   }
+  func removeConnection(_ id: UUID) {
+    guard let diagram, preview?.connectionPoints(id) != nil else { return }
+    edit { project in
+      if diagram.type == .sequence {
+        return try project.changingEvent(id, in: diagram.id, .remove)
+      }
+      return try project.removingRelation(id, in: diagram.id, everywhere: false)
+    }
+  }
   func removeFromDiagram(_ id: UUID) {
     guard let current, !readOnly else { return }
     connectionTool = nil
@@ -331,12 +341,16 @@ final class Editor {
     if let previous = project {
       let previousRevision = revision
       let previousSelection = selection
+      let previousConnection = selectedConnection
       let previousDiagram = current
       undoManager?.registerUndo(withTarget: self) { editor in
         MainActor.assumeIsolated {
           editor.attempt {
             try editor.apply(previous, restoring: previousRevision)
-            if editor.current == previousDiagram { editor.selection = previousSelection }
+            if editor.current == previousDiagram {
+              editor.selection = previousSelection
+              editor.selectedConnection = previousConnection
+            }
           }
         }
       }
@@ -356,8 +370,11 @@ final class Editor {
       }
     }
     if !value.diagrams.contains(where: { $0.id == current }) { current = value.diagrams.first?.id }
-    if !elements.contains(where: { $0.id == selection }) { selection = nil }
+    if let selection, !elements.contains(where: { $0.id == selection }) { self.selection = nil }
     rebuild()
+    if let selectedConnection, preview?.connectionPoints(selectedConnection) == nil {
+      self.selectedConnection = nil
+    }
   }
   func clearDraft() {
     try? draft?.discard()

@@ -28,7 +28,7 @@ public struct Preview {
   // Test the same paths, arrowheads and labels that are drawn, in front-to-back order.
   package func relations(at point: CGPoint, tolerance: CGFloat) -> [UUID] {
     scene.relationShapes.reversed().compactMap { relation in
-      let hit = scene.shapes[relation.range].contains { shape in
+      let hit = relation.shapes.contains { shape in
         guard case .path(let points, _, _, let fill, let width) = shape else {
           return shape.frame.contains(point)
         }
@@ -47,6 +47,14 @@ public struct Preview {
       }
       return hit ? relation.id : nil
     }
+  }
+
+  package func connectionPoints(_ id: UUID) -> [CGPoint]? {
+    guard let connection = scene.relationShapes.first(where: { $0.id == id }) else { return nil }
+    for shape in connection.shapes {
+      if case .path(let points, _, _, _, _) = shape { return points }
+    }
+    return nil
   }
 
   public var messageFrames: [UUID: CGRect] { scene.messageFrames }

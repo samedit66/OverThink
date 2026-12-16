@@ -162,7 +162,7 @@ extension Scene {
           shapes.append(label)
         }
       }
-      relationShapes.append((id, firstShape..<shapes.count))
+      relationShapes.append((id, Array(shapes[firstShape...])))
     }
     return boxes
   }

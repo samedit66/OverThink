@@ -35,7 +35,8 @@ struct Workspace: View {
         Welcome(editor: editor)
       } else {
         CanvasView(
-          editor: editor, preview: editor.preview, selection: editor.selection, zoom: editor.zoom,
+          editor: editor, preview: editor.preview, selection: editor.selection,
+          selectedConnection: editor.selectedConnection, zoom: editor.zoom,
           offset: editor.offset
         )
         .background(.white)

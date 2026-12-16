@@ -109,7 +109,7 @@ struct Scene {
   var shapes: [Shape] = []
   var compartments: [UUID: [Compartment]] = [:]
   var noteFrames: [UUID: CGRect] = [:]
-  var relationShapes: [(id: UUID, range: Range<Int>)] = []
+  var relationShapes: [(id: UUID, shapes: [Shape])] = []
   var messageFrames: [UUID: CGRect] = [:]
   var frames: [UUID: CGRect] = [:]
   var warnings: [String] = []
