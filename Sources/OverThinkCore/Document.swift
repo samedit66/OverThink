@@ -2,7 +2,7 @@ import Foundation
 
 package struct Document: Codable {
   private struct Header: Decodable { let version: Int }
-  static let currentVersion = 2
+  static let currentVersion = 3
   package var version: Int
   package let id: UUID
   package var name: String
@@ -22,6 +22,14 @@ package struct Document: Codable {
       guard document.diagrams.allSatisfy({ $0.type == .class }) else {
         throw ProjectError("Sequence diagrams require version 2")
       }
+      document.version = currentVersion
+    }
+    if version < 3 {
+      guard document.model.subjects == nil, document.model.links == nil,
+        document.diagrams.allSatisfy({
+          $0.type != .useCase && $0.containers == nil && $0.nodes.allSatisfy { $0.container == nil }
+        })
+      else { throw ProjectError("Use cases and containers require version 3") }
       document.version = currentVersion
     }
     let input = try JSONSerialization.jsonObject(with: data)

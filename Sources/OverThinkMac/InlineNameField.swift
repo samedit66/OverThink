@@ -24,7 +24,7 @@ struct InlineNameField: View {
 
 /// Empty sidebar space and toolbar buttons don't necessarily take keyboard focus.
 /// Finish the edit before the original click reaches its destination.
-private struct CommitOnOutsideClick: NSViewRepresentable {
+struct CommitOnOutsideClick: NSViewRepresentable {
   let commit: () -> Void
 
   func makeNSView(context: Context) -> Observer { Observer() }

@@ -12,6 +12,8 @@ public struct Project {
   public var diagrams: [Diagram] { document.diagrams }
   let classes: [UUID: Classifier]
   let relations: [UUID: Relation]
+  package let subjects: [UUID: Subject]
+  package let links: [UUID: UseLink]
 
   public init(data: Data) throws {
     let (doc, unknown) = try Document.read(data)
@@ -25,6 +27,8 @@ public struct Project {
     self.unknownField = unknownField
     classes = validator.classes
     relations = validator.relations
+    subjects = validator.subjects
+    links = validator.links
   }
 
   public func encoded() throws -> Data {
@@ -36,6 +40,16 @@ public struct Project {
 
   public func renamed(_ id: UUID, to name: String) throws -> Project {
     var copy = document
+    if var item = subjects[id] {
+      item.name = name
+      return try updating(item)
+    }
+    for view in diagrams {
+      if var box = view.containers?.first(where: { $0.id == id }) {
+        box.name = name
+        return try framing(box, in: view.id)
+      }
+    }
     if copy.id == id {
       copy.name = name
     } else if let i = copy.diagrams.firstIndex(where: { $0.id == id }) {
@@ -105,8 +119,7 @@ extension Project {
     var layout = diagram
     if mode == .automatic { layout.nodes = connectedOrder(diagram) }
     let preview = try Preview(project: self, diagram: layout)
-    let positions = Dictionary(
-      uniqueKeysWithValues: preview.boxes.map { ($0.item.id, $0.rect.origin) })
+    let positions = preview.frames.mapValues(\.origin)
     var copy = document
     guard let index = copy.diagrams.firstIndex(where: { $0.id == diagram.id }) else {
       throw ProjectError("Missing diagram")

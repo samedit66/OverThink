@@ -6,6 +6,8 @@ struct Validator {
   var classes = [UUID: Classifier]()
   var relations = [UUID: Relation]()
   var operations = [UUID: UUID]()
+  var subjects = [UUID: Subject]()
+  var links = [UUID: UseLink]()
 
   func require(_ valid: Bool, _ message: @autoclosure () -> String) throws {
     if !valid { throw ProjectError(message()) }
@@ -41,6 +43,7 @@ struct Validator {
 
   mutating func validate(_ doc: Document) throws {
     try register(doc.id, doc.name)
+    try validateSubjects(doc)
     for (name, value) in styles {
       try require(!name.isEmpty && (value.lineWidth ?? 1) > 0, "Invalid style \(name)")
       for color in [value.fill, value.stroke, value.text].compactMap({ $0 }) {
@@ -80,6 +83,13 @@ struct Validator {
     }
     for diagram in doc.diagrams {
       try register(diagram.id, diagram.name)
+      for box in diagram.containers ?? [] {
+        try register(box.id, box.name)
+        try require(
+          diagram.type != .sequence && box.width >= 100 && box.height >= 60
+            && [box.x, box.y, box.width, box.height].allSatisfy { abs($0) < 1e9 },
+          "Invalid container")
+      }
       for note in diagram.notes ?? [] {
         try register(note.id, note.text)
         try style(note.style)
@@ -97,30 +107,48 @@ struct Validator {
             && diagram.routes == nil, "Mixed diagram types")
         try validate(sequence)
       } else {
-        try require(diagram.type == .class, "Missing sequence data")
-        try validateClassDiagram(diagram)
+        try require(diagram.type != .sequence, "Missing sequence data")
+        try validateGraphDiagram(diagram)
       }
     }
   }
 
-  func validateClassDiagram(_ diagram: Diagram) throws {
+  func validateGraphDiagram(_ diagram: Diagram) throws {
     var visible = Set<String>()
     for node in diagram.nodes {
-      guard let item = classes[node.elementId] else {
-        throw ProjectError("Unknown class \(node.elementId)")
+      if let owner = node.container {
+        try require(
+          diagram.containers?.contains { $0.id == owner } == true
+            && subjects[node.elementId]?.actor != true, "Invalid container reference")
+      }
+      if diagram.type == .useCase {
+        try require(
+          subjects[node.elementId] != nil && visible.insert(node.elementId.uuidString).inserted,
+          "Invalid use case node")
+      } else {
+        guard let item = classes[node.elementId] else {
+          throw ProjectError("Unknown class \(node.elementId)")
+        }
+        try require(
+          visible.insert(item.name).inserted, "Duplicate class \(item.name) in \(diagram.name)")
       }
       try require(
-        visible.insert(item.name).inserted, "Duplicate class \(item.name) in \(diagram.name)")
-      try require(
-        (node.x == nil) == (node.y == nil) && (node.width ?? 1) > 0 && (node.height ?? 1) > 0
+        abs(node.x ?? 0) < 1e9 && abs(node.y ?? 0) < 1e9 && (node.x == nil) == (node.y == nil)
+          && (node.width ?? 1) > 0 && (node.height ?? 1) > 0
           && (node.pinned != true || node.x != nil), "Invalid geometry for \(node.elementId)")
       try style(node.style)
-      let members = Set((item.members ?? []).map(\.id))
+      let members = Set((classes[node.elementId]?.members ?? []).map(\.id))
       try require(Set(node.hiddenMembers ?? []).isSubset(of: members), "Unknown hidden member")
     }
     let shown = Set(diagram.nodes.map(\.elementId))
     var edges = Set<UUID>()
     for id in diagram.relations {
+      if diagram.type == .useCase {
+        guard edges.insert(id).inserted, let link = links[id], shown.contains(link.from),
+          shown.contains(link.to)
+        else { throw ProjectError("Invalid use case link") }
+        continue
+      }
       guard edges.insert(id).inserted, let edge = relations[id], shown.contains(edge.from),
         shown.contains(edge.to)
       else {

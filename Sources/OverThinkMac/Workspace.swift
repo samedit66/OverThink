@@ -4,7 +4,7 @@ import SwiftUI
 struct Workspace: View {
   @Bindable var editor: Editor
   @Environment(\.undoManager) var undo
-  @State var showInspector = false
+  @State var showInspector = true
   @State private var columns: NavigationSplitViewVisibility = .detailOnly
 
   private func finishRename(_ id: UUID) {
@@ -40,9 +40,39 @@ struct Workspace: View {
           offset: editor.offset
         )
         .background(.white)
+        .dropDestination(for: String.self) { values, p in
+          guard let value = values.first, value.hasPrefix("overthink-tool:"), !editor.readOnly
+          else { return false }
+          editor.begin(
+            String(value.dropFirst("overthink-tool:".count)),
+            at: CGPoint(
+              x: (p.x - editor.offset.width) / editor.zoom,
+              y: (p.y - editor.offset.height) / editor.zoom))
+          return true
+        }
+        .overlay(alignment: .topLeading) {
+          if let creation = editor.creation {
+            let x =
+              creation.point.map { $0.x * editor.zoom + editor.offset.width } ?? editor.viewport
+              .width / 2 - 90
+            let y =
+              creation.point.map { $0.y * editor.zoom + editor.offset.height } ?? editor.viewport
+              .height / 2
+            InlineNameField(
+              title: localized(creation.kind), text: $editor.inlineName,
+              commit: editor.finishCreation, cancel: { editor.creation = nil }
+            )
+            .frame(width: 180).offset(
+              x: max(0, min(editor.viewport.width - 182, x)),
+              y: max(0, min(editor.viewport.height - 35, y)))
+          }
+        }
 
         .overlay(alignment: .topLeading) {
-          if let id = editor.renaming, let rect = editor.preview?.frames[id] {
+          if let id = editor.renaming,
+            let rect = editor.preview?.frames[id]
+              ?? editor.diagram?.containers?.first(where: { $0.id == id })?.rect
+          {
             InlineNameField(
               title: localized("Name"), text: $editor.inlineName,
               commit: { finishRename(id) }, cancel: { editor.renaming = nil }
@@ -212,36 +242,40 @@ struct Workspace: View {
 struct EditForm: View {
   let editor: Editor
   @State private var text = ""
-  @State private var kind = ""
+  @State private var kind: String
   @State private var target: UUID?
   @State private var operation: UUID?
   @State private var failure: String?
   @State private var destination: EventDestination = .end
   @FocusState private var focused: Bool
-  var kinds: [String] {
-    let seq = editor.diagram?.type == .sequence
+  let kinds: [String]
+  init(editor: Editor) {
+    self.editor = editor
+    let list: [String]
     switch editor.action {
-    case "Diagram": return ["class", "sequence"]
-    case "Element":
-      return seq
-        ? ["participant", "actor", "boundary", "control", "entity", "database", "queue"]
-        : ["class", "interface", "abstract", "enumeration"]
-    case "Connect":
-      return seq
-        ? [
-          "synchronous", "asynchronous", "reply", "self", "create", "destroy", "activate",
-          "deactivate", "note",
-        ]
-        : Relation.Kind.allCases.map(\.rawValue)
-    default: return []
+    case "Diagram": list = ["class", "sequence", "useCase"]
+    case "Element": list = editor.elementKinds
+    case "Connect": list = editor.connectionKinds
+    default: list = []
     }
+    kinds = list
+    _kind = State(
+      initialValue: editor.pendingKind.flatMap { list.contains($0) ? $0 : nil } ?? list.first ?? "")
+    _target = State(
+      initialValue: editor.action == "Note"
+        ? editor.noteAnchor
+        : (editor.linkTarget ?? editor.elements.first(where: { $0.id != editor.selection })?.id
+          ?? editor.selection))
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       Text(localized(editor.action ?? "")).font(.title2.bold())
       if !kinds.isEmpty {
         Picker(localized("Kind"), selection: $kind) {
-          ForEach(kinds, id: \.self) { Text(localized($0)).tag($0) }
+          ForEach(kinds, id: \.self) {
+            Text(localized(editor.action == "Diagram" && $0 == "useCase" ? "Use Case Diagram" : $0))
+              .tag($0)
+          }
         }
       }
       if editor.action == "Connect" {
@@ -292,7 +326,6 @@ struct EditForm: View {
         Button(localized("Apply")) { submit() }.keyboardShortcut(.defaultAction)
       }
     }.padding(24).frame(width: 420).onAppear {
-      kind = editor.pendingKind ?? kinds.first ?? ""
       if editor.action == "Rename" { text = editor.selectedName }
       target =
         editor.linkTarget ?? editor.elements.first(where: { $0.id != editor.selection })?.id
@@ -305,7 +338,7 @@ struct EditForm: View {
     guard let project = editor.project else { return }
     do {
       if editor.action == "Diagram" {
-        let next = try project.addingDiagram(text, kind: kind == "class" ? .class : .sequence)
+        let next = try project.addingDiagram(text, kind: Diagram.Kind(rawValue: kind) ?? .class)
         try editor.apply(next)
         editor.current = next.diagrams.last?.id
       } else if let diagram = editor.current {
@@ -323,7 +356,9 @@ struct EditForm: View {
             project.adding(
               text, kind: kind, in: diagram, at: editor.layoutMode == .manual ? editor.pending : nil
             ))
-          editor.selection = editor.elements.last?.id
+          editor.selection =
+            ["system", "package"].contains(kind)
+            ? editor.diagram?.containers?.last?.id : editor.elements.last?.id
           if editor.layoutMode == .manual, let id = editor.selection {
             editor.reveal(id)
           } else {
@@ -410,10 +445,7 @@ private struct ConnectionMenu: View {
 
   var body: some View {
     let title = localized(sequence ? "Message" : "Relation")
-    let kinds =
-      sequence
-      ? ["synchronous", "asynchronous", "reply", "self", "create", "destroy"]
-      : Relation.Kind.allCases.map(\.rawValue)
+    let kinds = editor.connectionKinds
     Menu(title, systemImage: sequence ? "arrow.right.to.line" : "arrow.left.and.right") {
       ForEach(kinds, id: \.self) { kind in
         Button(localized(kind)) {

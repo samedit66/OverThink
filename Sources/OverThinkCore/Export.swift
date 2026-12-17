@@ -9,10 +9,14 @@ extension Project {
   ) {
     var view = diagram
     if let selection {
-      guard elements(in: diagram).contains(where: { $0.id == selection }) else {
+      guard
+        diagram.containers?.contains(where: { $0.id == selection }) == true
+          || elements(in: diagram).contains(where: { $0.id == selection })
+      else {
         throw ProjectError("Unknown selection")
       }
-      view.nodes.removeAll { $0.elementId != selection }
+      view.containers?.removeAll { $0.id != selection }
+      view.nodes.removeAll { $0.elementId != selection && $0.container != selection }
       view.relations.removeAll()
       view.routes = nil
       view.notes = nil

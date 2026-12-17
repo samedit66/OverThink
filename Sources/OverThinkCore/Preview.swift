@@ -12,6 +12,7 @@ public struct Preview {
   private var scene = Scene()
   private var drawing: [(frame: CGRect, line: CTLine?)] = []
   package var compartments: [UUID: [Compartment]] { scene.compartments }
+  package var containerFrames: [UUID: CGRect] { scene.containerFrames }
   package var noteFrames: [UUID: CGRect] { scene.noteFrames }
   package func reanchoring(_ note: Note, to target: UUID?) -> Note {
     var result = note
@@ -71,7 +72,12 @@ public struct Preview {
     if let sequence = diagram.sequence {
       scene.sequence(sequence, project)
     } else {
-      boxes = try scene.classes(diagram, project)
+      if diagram.type == .useCase {
+        scene.useCases(diagram, project)
+      } else {
+        boxes = try scene.classes(diagram, project)
+      }
+      scene.backgrounds(diagram)
     }
     for note in diagram.notes ?? [] {
       let anchor = note.anchorId.flatMap { scene.frames[$0] }

@@ -30,9 +30,9 @@ check 0 render "$tmp/input.ot" --diagram Storage --output "$tmp/storage.pdf"
 test -s "$tmp/storage.pdf"
 cmp Examples/Domain.ot "$tmp/input.ot"
 
-"$cli" schema | plutil -extract properties.version.const raw - | grep -qx 2
+"$cli" schema | plutil -extract properties.version.const raw - | grep -qx 3
 check 0 layout "$tmp/input.ot" --diagram Domain
-test "$(plutil -extract version raw "$tmp/input.ot")" = 2
+test "$(plutil -extract version raw "$tmp/input.ot")" = 3
 cp Examples/Login.ot "$tmp/input.ot"
 check 0 inspect "$tmp/input.ot"
 test "$(plutil -extract diagrams.1.relations raw "$tmp/result.json")" = 3

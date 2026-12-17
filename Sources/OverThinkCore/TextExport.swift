@@ -18,7 +18,44 @@ extension Project {
       ).replacingOccurrences(of: ";", with: ",")
     }
     func key(_ id: UUID) -> String { "E" + id.uuidString.replacingOccurrences(of: "-", with: "") }
-    if let sequence = diagram.sequence {
+    if diagram.type == .useCase {
+      if mermaid {
+        lines = ["flowchart LR"]
+        warnings.append("Use cases approximated as a flowchart.")
+      }
+      warnings.append("Scenario descriptions, extension points and linked diagrams omitted.")
+      for group in [nil] + (diagram.containers ?? []).map(Optional.some) {
+        if let group {
+          lines.append(
+            mermaid
+              ? "subgraph \(key(group.id))[\"\(safe(group.name))\"]"
+              : "rectangle \"\(safe(group.name))\" {")
+        }
+        for node in diagram.nodes where node.container == group?.id {
+          guard let item = subjects[node.elementId] else { continue }
+          let name = safe(item.name)
+          let id = key(item.id)
+          if mermaid {
+            lines.append(item.actor ? "\(id)[\"\(name)\"]" : "\(id)([\"\(name)\"])")
+          } else {
+            lines.append((item.actor ? "actor" : "usecase") + " \"\(name)\" as \(id)")
+          }
+        }
+        if group != nil { lines.append(mermaid ? "end" : "}") }
+      }
+      for id in diagram.relations {
+        guard let link = links[id] else { continue }
+        let op: String
+        switch link.kind {
+        case .association: op = mermaid ? "---" : "--"
+        case .generalization: op = mermaid ? "-->|generalization|" : "--|>"
+        default: op = mermaid ? "-. \(link.kind.rawValue) .->" : "..>"
+        }
+        let label =
+          !mermaid && [.extend, .include].contains(link.kind) ? " : <<\(link.kind.rawValue)>>" : ""
+        lines.append("\(key(link.from)) \(op) \(key(link.to))\(label)")
+      }
+    } else if let sequence = diagram.sequence {
       for p in sequence.participants {
         let kind = mermaid && p.kind != .actor ? "participant" : p.kind.rawValue
         let name = safe(participantName(p))
@@ -58,29 +95,40 @@ extension Project {
       }
       appendEvents(sequence.events)
     } else {
-      for node in diagram.nodes {
-        guard let item = classes[node.elementId] else { continue }
-        let id = key(item.id)
-        let name = safe(item.name)
-        let kind = item.kind == .enumeration ? "enum" : item.kind.rawValue
-        let declaration = mermaid ? "class \(id)[\"\(name)\"]" : "\(kind) \"\(name)\" as \(id)"
-        var body: [String] = []
-        if mermaid && item.kind != .class { body.append("  <<\(item.kind.rawValue)>>") }
-        for member in item.members ?? [] {
-          if node.hiddenMembers?.contains(member.id) == true { continue }
-          if member.kind == .operation ? node.hideOperations == true : node.hideAttributes == true {
-            continue
+      for group in [nil] + (diagram.containers ?? []).map(Optional.some) {
+        if let group {
+          if mermaid {
+            warnings.append("Package omitted: " + group.name)
+          } else {
+            lines.append("package \"\(safe(group.name))\" {")
           }
-          body.append("  " + safe(signature(member)))
         }
-        if body.isEmpty {
-          lines.append(declaration)
-        } else {
-          lines += [declaration + " {"] + body + ["}"]
+        for node in diagram.nodes where node.container == group?.id {
+          guard let item = classes[node.elementId] else { continue }
+          let id = key(item.id)
+          let name = safe(item.name)
+          let kind = item.kind == .enumeration ? "enum" : item.kind.rawValue
+          let declaration = mermaid ? "class \(id)[\"\(name)\"]" : "\(kind) \"\(name)\" as \(id)"
+          var body: [String] = []
+          if mermaid && item.kind != .class { body.append("  <<\(item.kind.rawValue)>>") }
+          for member in item.members ?? [] {
+            if node.hiddenMembers?.contains(member.id) == true { continue }
+            if member.kind == .operation ? node.hideOperations == true : node.hideAttributes == true
+            {
+              continue
+            }
+            body.append("  " + safe(signature(member)))
+          }
+          if body.isEmpty {
+            lines.append(declaration)
+          } else {
+            lines += [declaration + " {"] + body + ["}"]
+          }
+          if (item.package != nil && node.container == nil) || item.stereotypes != nil {
+            warnings.append("Package or stereotypes omitted: \(item.name)")
+          }
         }
-        if item.package != nil || item.stereotypes != nil {
-          warnings.append("Package or stereotypes omitted: \(item.name)")
-        }
+        if group != nil && !mermaid { lines.append("}") }
       }
       for id in diagram.relations {
         guard let edge = relations[id] else { continue }

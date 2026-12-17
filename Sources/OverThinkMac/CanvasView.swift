@@ -17,6 +17,20 @@ struct CanvasView: NSViewRepresentable {
 
 final class Board: NSView {
   var state: CanvasView?
+  var sizing: Container?
+  var drawingKind: String?
+  var hoverPoint: CGPoint?
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
+    addTrackingArea(
+      NSTrackingArea(
+        rect: .zero, options: [.activeInKeyWindow, .mouseMoved, .inVisibleRect], owner: self))
+  }
+  override func mouseMoved(with event: NSEvent) {
+    hoverPoint = point(event)
+    if state?.editor.placement != nil { needsDisplay = true }
+  }
   var start: CGPoint?
   var original: CGPoint?
   var ghost: CGRect?
@@ -51,6 +65,24 @@ final class Board: NSView {
     preview?.drawScene(c)
     c.setStrokeColor(NSColor(Brand.violet).cgColor)
     c.setLineWidth(1 / state.zoom)
+    if case .tool(let kind) = state.editor.placement, let hoverPoint {
+      let r = CGRect(origin: hoverPoint, size: CGSize(width: 176, height: 90))
+      c.setFillColor(NSColor(Brand.violet).withAlphaComponent(0.12).cgColor)
+      if kind == "useCase" { c.fillEllipse(in: r) } else { c.fill(r) }
+    }
+    if let ghost, sizing != nil || drawingKind != nil { c.stroke(ghost) }
+    if let id = state.selection, let bounds = preview?.containerFrames[id] {
+      c.stroke(bounds)
+      c.setFillColor(NSColor(Brand.violet).cgColor)
+      c.fill(CGRect(x: bounds.maxX - 5, y: bounds.maxY - 5, width: 10, height: 10))
+    }
+    if let kind = state.editor.connectionTool, state.editor.diagram?.type == .useCase, let preview {
+      for (id, rect) in preview.frames
+      where !state.editor.accepts(id, kind: kind) && id != state.editor.connectionSource {
+        c.setFillColor(NSColor.white.withAlphaComponent(0.65).cgColor)
+        c.fill(rect)
+      }
+    }
     if let guideX {
       c.strokeLineSegments(between: [CGPoint(x: guideX, y: -100000), CGPoint(x: guideX, y: 100000)])
     }
@@ -90,6 +122,8 @@ final class Board: NSView {
         editor.removeFromDiagram(id)
       }
     case 53:
+      editor.selection = nil
+      editor.creation = nil
       editor.selectedConnection = nil
       editor.connectionTool = nil
     case 49: space = true
@@ -122,6 +156,13 @@ final class Board: NSView {
     if !space, !editor.readOnly, let placement = editor.placement, let current = editor.current {
       editor.placement = nil
       switch placement {
+      case .tool(let kind):
+        if ["system", "package"].contains(kind) {
+          drawingKind = kind
+          start = p
+        } else {
+          editor.begin(kind, at: p)
+        }
       case .element:
         editor.pending = p
         editor.action = "Element"
@@ -134,8 +175,12 @@ final class Board: NSView {
     }
     if !space, !editor.readOnly, let kind = editor.connectionTool {
       guard let diagram = editor.diagram, note(at: p) == nil,
-        let id = diagram.type == .class ? hit?.key : participant(at: p)
+        let id = diagram.type != .sequence ? hit?.key : participant(at: p)
       else { return }
+      guard editor.accepts(id, kind: kind) else {
+        NSSound.beep()
+        return
+      }
       if let source = editor.connectionSource {
         guard kind != "self" || source == id else {
           NSSound.beep()
@@ -143,7 +188,7 @@ final class Board: NSView {
         }
         editor.selection = source
         editor.connectionTool = nil
-        if diagram.type == .class {
+        if diagram.type != .sequence {
           editor.edit { try $0.connecting(source, id, kind: kind, label: "", in: diagram.id) }
         } else {
           editor.linkTarget = id
@@ -159,6 +204,7 @@ final class Board: NSView {
     if !space, let note = note(at: p) {
       editor.selection = nil
       guard !editor.readOnly else { return }
+      editor.selectedNote = note
       if e.clickCount == 2 {
         editor.properties = .note(note)
       } else {
@@ -179,6 +225,28 @@ final class Board: NSView {
       } else if message {
         moving = id
       }
+      return
+    }
+    if hit == nil,
+      var box = editor.diagram?.containers?.last(where: { item in
+        let r = state.preview?.containerFrames[item.id] ?? item.rect
+        return r.insetBy(dx: -6, dy: -6).contains(p)
+          && (p.y < item.y + 32 || !r.insetBy(dx: 10, dy: 10).contains(p))
+      })
+    {
+      if let rect = state.preview?.containerFrames[box.id] {
+        box.width = rect.width
+        box.height = rect.height
+      }
+      editor.selection = box.id
+      guard !editor.readOnly else { return }
+      if e.clickCount == 2 {
+        editor.inlineName = box.name
+        editor.renaming = box.id
+        return
+      }
+      start = p
+      sizing = box
       return
     }
     guard !editor.readOnly, editor.current != nil else { return }
@@ -211,6 +279,24 @@ final class Board: NSView {
   }
   override func mouseDragged(with e: NSEvent) {
     guard let state else { return }
+    if let start, drawingKind != nil || sizing != nil {
+      let p = point(e)
+      if let box = sizing {
+        var rect = box.rect
+        if start.x > rect.maxX - 14 && start.y > rect.maxY - 14 {
+          rect.size = CGSize(width: max(100, p.x - box.x), height: max(60, p.y - box.y))
+        } else {
+          rect = rect.offsetBy(dx: p.x - start.x, dy: p.y - start.y)
+        }
+        ghost = rect
+      } else {
+        ghost = CGRect(
+          x: min(start.x, p.x), y: min(start.y, p.y), width: abs(p.x - start.x),
+          height: abs(p.y - start.y))
+      }
+      needsDisplay = true
+      return
+    }
     if moving != nil {
       dropY = point(e).y
       needsDisplay = true
@@ -255,6 +341,8 @@ final class Board: NSView {
   }
   override func mouseUp(with e: NSEvent) {
     defer {
+      sizing = nil
+      drawingKind = nil
       start = nil
       original = nil
       ghost = nil
@@ -269,6 +357,19 @@ final class Board: NSView {
       needsDisplay = true
     }
     guard let state, let diagram = state.editor.current else { return }
+    if let drawingKind, let start {
+      let rect = ghost.flatMap { $0.width >= 100 && $0.height >= 60 ? $0 : nil }
+      state.editor.begin(drawingKind, at: rect?.origin ?? start, size: rect?.size)
+      return
+    }
+    if var box = sizing, let ghost {
+      box.x = ghost.minX
+      box.y = ghost.minY
+      box.width = ghost.width
+      box.height = ghost.height
+      state.editor.edit { try $0.framing(box, in: diagram) }
+      return
+    }
     if let moving, let dropY, let messages = state.preview?.messageFrames {
       guard
         let target = messages.min(by: { abs($0.value.midY - dropY) < abs($1.value.midY - dropY) }),

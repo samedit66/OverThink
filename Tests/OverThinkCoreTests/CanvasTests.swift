@@ -43,7 +43,7 @@ import Testing
     p = try p.positioned(sticky, in: id, at: CGPoint(x: 250, y: 12))
     p = try p.positioned(owner, in: id, at: CGPoint(x: 70, y: 50))
     let preview = try Preview(project: p, diagram: p.diagrams[0])
-    let point = CGPoint(x: 320, y: kind == .class ? 62 : 12)
+    let point = CGPoint(x: 320, y: kind == .sequence ? 12 : 62)
     #expect(preview.noteFrames[sticky]?.origin == point)
     #expect(preview.noteFrames[floating]?.origin == CGPoint(x: 0, y: 212))
     #expect(String(decoding: try preview.render(format: "svg"), as: UTF8.self).contains("#FFF2B0"))

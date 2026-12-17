@@ -36,14 +36,46 @@ extension Project {
     if let sequence = diagram.sequence {
       return sequence.participants.map { ($0.id, participantName($0)) }
     }
+    if diagram.type == .useCase {
+      return diagram.nodes.compactMap { node in subjects[node.elementId].map { ($0.id, $0.name) } }
+    }
     return diagram.nodes.compactMap { node in classes[node.elementId].map { ($0.id, $0.name) } }
   }
 
   public func adding(_ name: String, kind: String, in diagram: UUID, at point: CGPoint? = nil)
     throws -> Project
   {
-    try modifying(diagram) { view, model in
-      if view.type == .sequence {
+    if ["system", "package"].contains(kind) {
+      let view = try select(diagram.uuidString)
+      guard kind == (view.type == .class ? "package" : "system") else {
+        throw ProjectError("Invalid container")
+      }
+      let preview = try Preview(project: self, diagram: view)
+      let origin = point ?? CGPoint(x: preview.bounds.isNull ? 0 : preview.bounds.maxX + 60, y: 0)
+      return try framing(
+        Container(id: UUID(), name: name, x: origin.x, y: origin.y, width: 520, height: 340),
+        in: diagram)
+    }
+    return try modifying(diagram) { view, model in
+      let bounds =
+        view.containers == nil ? [:] : try Preview(project: self, diagram: view).containerFrames
+      let owner = view.containers?.last { box in
+        point.map { (bounds[box.id] ?? box.rect).contains($0) } ?? false
+      }
+      if view.type == .useCase {
+        guard ["actor", "useCase"].contains(kind) else {
+          throw ProjectError("Invalid use case kind")
+        }
+        let actor = kind == "actor"
+        let item =
+          model.subjects?.first { $0.name == name && $0.actor == actor }
+          ?? Subject(id: UUID(), name: name, actor: actor)
+        if subjects[item.id] == nil { model.subjects = (model.subjects ?? []) + [item] }
+        view.nodes.append(
+          Node(
+            container: actor ? nil : owner?.id, elementId: item.id, x: point.map { Double($0.x) },
+            y: point.map { Double($0.y) }))
+      } else if view.type == .sequence {
         guard let kind = SequenceDiagram.Participant.Kind(rawValue: kind) else {
           throw ProjectError("Invalid participant kind")
         }
@@ -60,15 +92,19 @@ extension Project {
         let matches = model.classes.filter { $0.name == name }
         guard matches.count < 2 else { throw ProjectError("Ambiguous class name") }
         let id = matches.first?.id ?? UUID()
+        if let owner, let i = model.classes.firstIndex(where: { $0.id == id }) {
+          model.classes[i].package = owner.name
+        }
         if matches.isEmpty {
           model.classes.append(
             Classifier(
-              id: id, name: name, kind: kind, package: nil, stereotypes: nil, members: nil,
+              id: id, name: name, kind: kind, package: owner?.name, stereotypes: nil, members: nil,
               source: nil))
         }
         view.nodes.append(
           Node(
-            elementId: id, x: point.map { Double($0.x) }, y: point.map { Double($0.y) }, width: nil,
+            container: owner?.id, elementId: id, x: point.map { Double($0.x) },
+            y: point.map { Double($0.y) }, width: nil,
             height: nil, pinned: nil, hideAttributes: nil, hideOperations: nil, hiddenMembers: nil,
             style: nil))
       }
@@ -78,7 +114,14 @@ extension Project {
   public func positioned(
     _ element: UUID, in diagram: UUID, at position: CGPoint, pinned: Bool = true
   ) throws -> Project {
-    try modifying(diagram) { view, _ in
+    if var box = diagrams.first(where: { $0.id == diagram })?.containers?.first(where: {
+      $0.id == element
+    }) {
+      box.x = position.x
+      box.y = position.y
+      return try framing(box, in: diagram)
+    }
+    return try modifying(diagram) { view, model in
       if let i = view.notes?.firstIndex(where: { $0.id == element }) {
         let anchor = view.notes?[i].anchorId
         let origin =
@@ -87,6 +130,16 @@ extension Project {
         view.notes?[i].x = position.x - origin.x
         view.notes?[i].y = position.y - origin.y
       } else if let i = view.nodes.firstIndex(where: { $0.elementId == element }) {
+        let containers = view.containers ?? []
+        let bounds =
+          containers.isEmpty ? [:] : try Preview(project: self, diagram: view).containerFrames
+        let owner = containers.last { (bounds[$0.id] ?? $0.rect).contains(position) }
+        if subjects[element]?.actor != true && view.nodes[i].container != owner?.id {
+          view.nodes[i].container = owner?.id
+          if let j = model.classes.firstIndex(where: { $0.id == element }) {
+            model.classes[j].package = owner?.name
+          }
+        }
         view.nodes[i].x = position.x
         view.nodes[i].y = position.y
         view.nodes[i].pinned = pinned
@@ -124,6 +177,16 @@ extension Project {
         }
         try view.sequence?.events.insertEvents(items, at: destination)
       } else {
+        if view.type == .useCase {
+          guard let k = UseLink.Kind(rawValue: kind) else { throw ProjectError("Invalid link") }
+          let link =
+            model.links?.first { $0.kind == k && $0.from == from && $0.to == to }
+            ?? UseLink(
+              id: UUID(), kind: k, from: from, to: to, condition: label.isEmpty ? nil : label)
+          if links[link.id] == nil { model.links = (model.links ?? []) + [link] }
+          view.relations.append(link.id)
+          return
+        }
         guard let kind = Relation.Kind(rawValue: kind) else {
           throw ProjectError("Invalid relation kind")
         }
@@ -138,6 +201,13 @@ extension Project {
 
   public func removingView(_ element: UUID, in diagram: UUID) throws -> Project {
     try modifying(diagram) { view, model in
+      if view.containers?.contains(where: { $0.id == element }) == true {
+        view.containers?.removeAll { $0.id == element }
+        for i in view.nodes.indices where view.nodes[i].container == element {
+          view.nodes[i].container = nil
+        }
+        return
+      }
       try detachNotes(from: element, in: &view)
       if view.type == .sequence {
         if view.sequence?.orderedEvents.contains(where: { $0.from == element || $0.to == element })
@@ -149,7 +219,9 @@ extension Project {
       } else {
         view.nodes.removeAll { $0.elementId == element }
         let ids = Set(model.relations.filter { $0.from == element || $0.to == element }.map(\.id))
-        view.relations.removeAll { ids.contains($0) }
+        view.relations.removeAll {
+          ids.contains($0) || links[$0]?.from == element || links[$0]?.to == element
+        }
         view.routes?.removeAll { ids.contains($0.relationId) }
       }
     }
@@ -237,6 +309,9 @@ extension Project {
     var copy = document
     copy.diagrams.removeAll { $0.id == id }
 
+    for i in (copy.model.subjects ?? []).indices {
+      copy.model.subjects?[i].sequences?.removeAll { $0 == id }
+    }
     // Only guard classes losing their last view. The shared model stays intact.
     let shown = Set(diagram.nodes.map(\.elementId))
     let last = shown.subtracting(copy.diagrams.flatMap { $0.nodes.map(\.elementId) })

@@ -1,0 +1,161 @@
+import Foundation
+
+package struct Subject: Codable, Sendable {
+  package let id: UUID
+  package var name: String
+  package var actor: Bool
+  package var rectangle, abstract: Bool?
+  package var details, preconditions, main, alternatives, postconditions: String?
+  package var points: [String]?
+  package var sequences: [UUID]?
+}
+
+package struct UseLink: Codable, Sendable {
+  package enum Kind: String, Codable, Sendable, CaseIterable {
+    case association, include, extend, generalization
+  }
+  package let id: UUID
+  package var kind: Kind
+  package var from, to: UUID
+  package static func allows(_ kind: Kind, from a: Subject, to b: Subject) -> Bool {
+    guard a.id != b.id else { return false }
+    switch kind {
+    case .association: return a.actor != b.actor
+    case .include, .extend: return !a.actor && !b.actor
+    case .generalization: return a.actor == b.actor
+    }
+  }
+  package var condition, point: String?
+  package var showCondition: Bool?
+}
+
+package struct Container: Codable, Sendable {
+  package let id: UUID
+  package var name: String
+  package var x, y, width, height: Double
+  package init(id: UUID, name: String, x: Double, y: Double, width: Double, height: Double) {
+    self.id = id
+    self.name = name
+    self.x = x
+    self.y = y
+    self.width = width
+    self.height = height
+  }
+  package var rect: CGRect { CGRect(x: x, y: y, width: width, height: height) }
+}
+
+extension Validator {
+  mutating func validateSubjects(_ doc: Document) throws {
+    let sequences = Set(doc.diagrams.filter { $0.type == .sequence }.map(\.id))
+    for item in doc.model.subjects ?? [] {
+      try register(item.id, item.name)
+      subjects[item.id] = item
+      try require(
+        !item.actor || (item.points == nil && item.sequences == nil),
+        "Actors cannot own extension points or scenarios")
+      let points = item.points ?? []
+      try require(
+        Set(points).count == points.count && points.allSatisfy { !$0.isEmpty },
+        "Invalid extension points")
+      try require(Set(item.sequences ?? []).isSubset(of: sequences), "Unknown linked sequence")
+    }
+    for edge in doc.model.links ?? [] {
+      try register(edge.id)
+      guard let a = subjects[edge.from], let b = subjects[edge.to], a.id != b.id else {
+        throw ProjectError("Invalid use case endpoints")
+      }
+      links[edge.id] = edge
+      try require(UseLink.allows(edge.kind, from: a, to: b), "Invalid use case endpoints")
+      if let point = edge.point {
+        try require(
+          edge.kind == .extend && b.points?.contains(point) == true, "Unknown extension point")
+      }
+    }
+    for kind in [UseLink.Kind.include, .generalization] {
+      var graph = [UUID: [UUID]]()
+      for edge in doc.model.links ?? [] where edge.kind == kind {
+        graph[edge.from, default: []].append(edge.to)
+      }
+      var done = Set<UUID>()
+      var visiting = Set<UUID>()
+      func visit(_ id: UUID) throws {
+        if done.contains(id) { return }
+        guard visiting.insert(id).inserted else { throw ProjectError("Cyclic " + kind.rawValue) }
+        for next in graph[id] ?? [] { try visit(next) }
+        visiting.remove(id)
+        done.insert(id)
+      }
+      for id in graph.keys { try visit(id) }
+    }
+  }
+}
+
+extension Project {
+  package func updating(_ item: Subject) throws -> Project {
+    var copy = document
+    guard let i = copy.model.subjects?.firstIndex(where: { $0.id == item.id }) else {
+      throw ProjectError("Unknown element")
+    }
+    copy.model.subjects?[i] = item
+    return try Project(document: copy, unknownField: unknownField)
+  }
+  package func updating(_ link: UseLink) throws -> Project {
+    var copy = document
+    guard let i = copy.model.links?.firstIndex(where: { $0.id == link.id }) else {
+      throw ProjectError("Unknown link")
+    }
+    copy.model.links?[i] = link
+    return try Project(document: copy, unknownField: unknownField)
+  }
+  package func framing(_ box: Container, in diagram: UUID) throws -> Project {
+    try modifying(diagram) { view, model in
+      let preview = try Preview(project: self, diagram: view)
+      if let i = view.containers?.firstIndex(where: { $0.id == box.id }),
+        let old = view.containers?[i]
+      {
+        for j in view.nodes.indices where view.nodes[j].container == box.id {
+          if box.x != old.x || box.y != old.y, let r = preview.frames[view.nodes[j].elementId] {
+            view.nodes[j].x = r.minX + box.x - old.x
+            view.nodes[j].y = r.minY + box.y - old.y
+          }
+          if old.name != box.name,
+            let k = model.classes.firstIndex(where: { $0.id == view.nodes[j].elementId })
+          {
+            model.classes[k].package = box.name
+          }
+        }
+        view.containers?[i] = box
+      } else {
+        view.containers = (view.containers ?? []) + [box]
+        for j in view.nodes.indices where view.nodes[j].container == nil {
+          let id = view.nodes[j].elementId
+          guard let r = preview.frames[id], box.rect.contains(CGPoint(x: r.midX, y: r.midY)),
+            subjects[id]?.actor != true
+          else { continue }
+          view.nodes[j].container = box.id
+          if let k = model.classes.firstIndex(where: { $0.id == id }) {
+            model.classes[k].package = box.name
+          }
+        }
+      }
+    }
+  }
+}
+
+extension Project {
+  package func addingSequence(for item: Subject) throws -> Project {
+    var value = try addingDiagram(item.name, kind: .sequence)
+    guard let id = value.diagrams.last?.id else { throw ProjectError("Unknown diagram") }
+    var linked = item
+    linked.sequences = (item.sequences ?? []) + [id]
+    var seen = Set<UUID>()
+    for edge in document.model.links ?? []
+    where edge.kind == .association && (edge.from == item.id || edge.to == item.id) {
+      let actor = edge.from == item.id ? edge.to : edge.from
+      if seen.insert(actor).inserted, let name = subjects[actor]?.name {
+        value = try value.adding(name, kind: "actor", in: id)
+      }
+    }
+    return try value.updating(linked)
+  }
+}

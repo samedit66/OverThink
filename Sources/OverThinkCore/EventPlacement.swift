@@ -78,7 +78,10 @@ extension Project {
       copy.diagrams[i].relations.removeAll { $0 == id }
       copy.diagrams[i].routes?.removeAll { $0.relationId == id }
     }
-    if everywhere { copy.model.relations.removeAll { $0.id == id } }
+    if everywhere {
+      copy.model.links?.removeAll { $0.id == id }
+      copy.model.relations.removeAll { $0.id == id }
+    }
     return try Project(document: copy, unknownField: unknownField)
   }
 }

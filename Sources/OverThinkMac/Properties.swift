@@ -237,6 +237,17 @@ struct RelationForm: View {
 
 struct Properties: View {
   let editor: Editor
+  let embedded: Bool
+  let revision: UUID
+  @State private var changed = false
+  private func tracked<T>(_ binding: Binding<T>) -> Binding<T> {
+    Binding(
+      get: { binding.wrappedValue },
+      set: { value in
+        binding.wrappedValue = value
+        changed = true
+      })
+  }
   let target: PropertyTarget
   let index: Int
   @State private var draft: OverThinkCore.Document
@@ -247,7 +258,10 @@ struct Properties: View {
   @State private var failure: String?
   @Environment(\.dismiss) private var dismiss
 
-  init(editor: Editor, project: Project, index: Int, target: PropertyTarget) {
+  init(editor: Editor, project: Project, index: Int, target: PropertyTarget, embedded: Bool = false)
+  {
+    self.embedded = embedded
+    revision = editor.revision
     self.editor = editor
     self.index = index
     self.target = target
@@ -268,20 +282,32 @@ struct Properties: View {
     }
   }
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Text(target.title).font(.title2.bold()).padding()
-      Form { fields }.formStyle(.grouped)
-      if let failure { Text(failure).foregroundStyle(.red).padding(.horizontal) }
-      HStack {
-        Spacer()
-        Button(localized("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
-        Button(localized("Apply")) { apply() }.keyboardShortcut(.defaultAction)
-      }.padding()
-    }.frame(width: 490, height: 550)
+    if embedded {
+      VStack(alignment: .leading, spacing: 9) {
+        fields
+        if let failure { Text(failure).foregroundStyle(.red) }
+        Button(localized("Apply")) { apply() }.buttonStyle(.borderedProminent).disabled(!changed)
+      }.background(
+        CommitOnOutsideClick {
+          if changed && !editor.readOnly && revision == editor.revision { apply() }
+        })
+    } else {
+      VStack(alignment: .leading, spacing: 0) {
+        Text(target.title).font(.title2.bold()).padding()
+        Form { fields }.formStyle(.grouped)
+        if let failure { Text(failure).foregroundStyle(.red).padding(.horizontal) }
+        HStack {
+          Spacer()
+          Button(localized("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+          Button(localized("Apply")) { apply() }.keyboardShortcut(.defaultAction)
+        }.padding()
+      }.frame(width: 490, height: 550)
+    }
   }
   var styles: [String] { editor.project?.styleNames ?? [] }
   @ViewBuilder var fields: some View {
-    let diagram = $draft.diagrams[index]
+    let document = tracked($draft)
+    let diagram = document.diagrams[index]
     let classes = draft.model.classes
     switch target {
     case .diagram:
@@ -294,11 +320,36 @@ struct Properties: View {
           localized("Add a reply to new synchronous messages"), isOn: seq.autoReply.fallback(false))
       }
     case .element(let id):
-      if let i = classes.firstIndex(where: { $0.id == id }),
+      if let list = Binding(document.model.subjects),
+        let i = list.wrappedValue.firstIndex(where: { $0.id == id })
+      {
+        SubjectFields(item: list[i], diagrams: draft.diagrams)
+        if let j = diagram.wrappedValue.nodes.firstIndex(where: { $0.elementId == id }) {
+          if !list[i].wrappedValue.actor {
+            Picker(localized("system"), selection: diagram.nodes[j].container) {
+              Text(localized("None")).tag(UUID?.none)
+              ForEach(diagram.wrappedValue.containers ?? [], id: \.id) {
+                Text($0.name).tag(Optional($0.id))
+              }
+            }.onChange(of: diagram.nodes[j].wrappedValue.container) {
+              diagram.nodes[j].x.wrappedValue = nil
+              diagram.nodes[j].y.wrappedValue = nil
+              diagram.nodes[j].pinned.wrappedValue = nil
+            }
+          }
+          StylePicker(names: styles, value: diagram.nodes[j].style)
+        }
+      } else if let boxes = Binding(diagram.containers),
+        let i = boxes.wrappedValue.firstIndex(where: { $0.id == id })
+      {
+        TextField(localized("Name"), text: boxes[i].name)
+        TextField(localized("Width"), value: boxes[i].width, format: .number)
+        TextField(localized("Height"), value: boxes[i].height, format: .number)
+      } else if let i = classes.firstIndex(where: { $0.id == id }),
         let j = diagram.wrappedValue.nodes.firstIndex(where: { $0.elementId == id })
       {
         ClassForm(
-          item: $draft.model.classes[i], node: diagram.nodes[j], styles: styles,
+          item: document.model.classes[i], node: diagram.nodes[j], styles: styles,
           frame: editor.preview?.frames[id])
       } else if let seq = Binding(diagram.sequence),
         let j = seq.wrappedValue.participants.firstIndex(where: { $0.id == id })
@@ -317,17 +368,21 @@ struct Properties: View {
       Text(localized("One signature per line, for example +find(id: UUID): User")).font(.caption)
     case .member(let id):
       if let i = classes.firstIndex(where: { $0.members?.contains { $0.id == id } == true }),
-        let members = Binding($draft.model.classes[i].members),
+        let members = Binding(document.model.classes[i].members),
         let j = members.wrappedValue.firstIndex(where: { $0.id == id })
       {
         MemberForm(item: members[j], classes: classes)
       }
     case .relation(let id):
-      if let i = draft.model.relations.firstIndex(where: { $0.id == id }),
-        let binding = Binding($route)
+      if let list = Binding(document.model.links),
+        let i = list.wrappedValue.firstIndex(where: { $0.id == id })
+      {
+        LinkFields(link: list[i], subjects: draft.model.subjects ?? [])
+      } else if let i = draft.model.relations.firstIndex(where: { $0.id == id }),
+        let binding = Binding(tracked($route))
       {
         RelationForm(
-          edge: $draft.model.relations[i], route: binding, classes: classes, styles: styles)
+          edge: document.model.relations[i], route: binding, classes: classes, styles: styles)
       }
     case .note(let id):
       if let notes = Binding(diagram.notes),
@@ -359,7 +414,7 @@ struct Properties: View {
         }
       }
     case .event:
-      if let binding = Binding($event), let sequence = diagram.wrappedValue.sequence {
+      if let binding = Binding(tracked($event)), let sequence = diagram.wrappedValue.sequence {
         EventForm(item: binding, sequence: sequence, classes: classes, styles: styles)
       }
     case .style(let name):
@@ -400,10 +455,24 @@ struct Properties: View {
           copy.diagrams[index].routes = routes + [route]
         }
       }
+      if case .element(let id) = target,
+        let i = copy.model.subjects?.firstIndex(where: { $0.id == id })
+      {
+        let cleaned = copy.model.subjects?[i].points?.filter { !$0.isEmpty }
+        copy.model.subjects?[i].points = cleaned
+      }
       var result = try Project(document: copy)
+      if case .element(let id) = target,
+        let box = copy.diagrams[index].containers?.first(where: { $0.id == id }),
+        let project = editor.project
+      {
+        result = try project.framing(box, in: copy.diagrams[index].id)
+      }
       if let event { result = try result.updatingEvent(event, in: copy.diagrams[index].id) }
+      guard revision == editor.revision else { return }
       try editor.apply(result)
-      dismiss()
+      changed = false
+      if !embedded { dismiss() }
     } catch { failure = errorMessage(error) }
   }
 }

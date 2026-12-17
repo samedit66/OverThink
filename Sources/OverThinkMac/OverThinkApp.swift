@@ -87,20 +87,28 @@ struct OverThinkApp: App {
 
 @MainActor @Observable
 final class Editor {
-  var welcomeQuote = Welcome.nextQuote()
+  var welcomeQuote = WelcomeQuote.next()
   var project: Project?
   var current: UUID? {
     didSet {
       if current != oldValue {
+        creation = nil
         selection = nil
         connectionTool = nil
         rebuild()
       }
     }
   }
-  var selection: UUID? { didSet { selectedConnection = nil } }
+  var selection: UUID? {
+    didSet {
+      selectedConnection = nil
+      selectedNote = nil
+    }
+  }
   var selectedConnection: UUID?
   var editingDiagram: UUID?
+  var creation: Creation?
+  var selectedNote: UUID?
   var renaming: UUID?
   var inlineName = ""
   var palette = false
@@ -108,7 +116,7 @@ final class Editor {
   var preview: OverThinkCore.Preview?
   var file: ProjectFile?
   // History can cross a save in both directions. Keep the saved revision independent of Undo.
-  private var revision = UUID()
+  private(set) var revision = UUID()
   private var savedRevision: UUID?
   var dirty: Bool { project != nil && revision != savedRevision }
   var locked = false
@@ -125,6 +133,7 @@ final class Editor {
   var abandonedOwner: String?
   var offset = CGSize(width: 60, height: 72)
   enum Placement {
+    case tool(String)
     case element
     case duplicate(UUID)
   }
@@ -141,6 +150,9 @@ final class Editor {
   }
   var connectionSource: UUID?
   var connectionPrompt: String {
+    if diagram?.type == .useCase {
+      return localized(connectionSource == nil ? "Select source" : "Select target")
+    }
     if diagram?.type == .class {
       return localized(connectionSource == nil ? "Select source class" : "Select target class")
     }
@@ -182,7 +194,11 @@ final class Editor {
     let i = items.firstIndex { $0.id == selection } ?? (step == 1 ? -1 : 0)
     selection = items[(i + step + items.count) % items.count].id
   }
-  var selectedName: String { elements.first { $0.id == selection }?.name ?? "" }
+  var selectedName: String {
+    diagram?.containers?.first(where: { $0.id == selection })?.name ?? elements.first {
+      $0.id == selection
+    }?.name ?? ""
+  }
   var readOnly: Bool { viewOnly || locked || project?.unknownField != nil }
   func attempt(_ body: () throws -> Void) {
     do { try body() } catch { self.error = errorMessage(error) }
@@ -219,7 +235,8 @@ final class Editor {
   }
   /// Pan just enough to expose the selected frame, keeping its model position intact.
   func reveal(_ id: UUID) {
-    guard let frame = preview?.frames[id] ?? preview?.noteFrames[id] else { return }
+    guard let frame = preview?.frames[id] ?? preview?.noteFrames[id] ?? preview?.containerFrames[id]
+    else { return }
     // Reserve the same margins and bottom controls as fit().
     let width = max(100, viewport.width - 32)
     let height = max(100, viewport.height - 76)
@@ -264,7 +281,7 @@ final class Editor {
   func closeProject() {
     guard project != nil, confirmClose() else { return }
     discardProject()
-    welcomeQuote = Welcome.nextQuote(excluding: welcomeQuote)
+    welcomeQuote = WelcomeQuote.next(excluding: welcomeQuote)
   }
   func discardProject() {
     file?.cancel()
@@ -370,7 +387,11 @@ final class Editor {
       }
     }
     if !value.diagrams.contains(where: { $0.id == current }) { current = value.diagrams.first?.id }
-    if let selection, !elements.contains(where: { $0.id == selection }) { self.selection = nil }
+    if let selection, diagram?.containers?.contains(where: { $0.id == selection }) != true,
+      !elements.contains(where: { $0.id == selection })
+    {
+      self.selection = nil
+    }
     rebuild()
     if let selectedConnection, preview?.connectionPoints(selectedConnection) == nil {
       self.selectedConnection = nil

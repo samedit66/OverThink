@@ -21,7 +21,8 @@ package struct Compartment {
 extension Scene {
   mutating func classes(_ diagram: Diagram, _ project: Project) throws -> [Box] {
     var boxes: [Box] = []
-    var x = 0.0
+    let startX = diagram.containers?.map(\.rect.maxX).max().map { $0 + 96 } ?? 0
+    var x = startX
     var y = 0.0
     var rowHeight = 0.0
     let columns = max(3, Int(ceil(sqrt(Double(diagram.nodes.count)))))
@@ -40,7 +41,8 @@ extension Scene {
       if node.hideOperations != true {
         sections.append((.operation, members.filter { $0.kind == .operation }))
       }
-      let title = item.package.map { $0 + "::" + item.name } ?? item.name
+      let title =
+        node.container != nil ? item.name : item.package.map { $0 + "::" + item.name } ?? item.name
       let width = max(
         node.width ?? 176, measure(title, 16, true) + 40, measure(caption, 13) + 40,
         (sections.flatMap { $0.rows }.map { measure(project.signature($0)) }.max() ?? 0) + 32)
@@ -52,7 +54,9 @@ extension Scene {
       guard [rect.minX, rect.maxX, rect.minY, rect.maxY].allSatisfy({ abs($0) < 1e9 }) else {
         throw ProjectError("Invalid frame")
       }
-      if node.x == nil {
+      if node.x == nil, let owner = diagram.containers?.first(where: { $0.id == node.container }) {
+        rect.origin = freeOrigin(rect, inside: owner)
+      } else if node.x == nil {
         var occupiedColumns = column
         var rowBottom = y + rowHeight
         while let other = boxes.first(where: { $0.rect.insetBy(dx: -90, dy: -60).intersects(rect) })
@@ -61,7 +65,7 @@ extension Scene {
           rowBottom = max(rowBottom, other.rect.maxY)
           if occupiedColumns >= columns {
             y = rowBottom + 96
-            rect.origin = CGPoint(x: 0, y: y)
+            rect.origin = CGPoint(x: startX, y: y)
             occupiedColumns = 0
             rowHeight = 0
           } else {
@@ -72,7 +76,7 @@ extension Scene {
         rowHeight = max(rowHeight, height)
         column = occupiedColumns + 1
         if column >= columns {
-          x = 0
+          x = startX
           y += rowHeight + 96
           rowHeight = 0
           column = 0

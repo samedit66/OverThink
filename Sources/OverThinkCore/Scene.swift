@@ -40,6 +40,7 @@ private func color(_ hex: String) -> CGColor {
 }
 
 enum Shape {
+  case ellipse(CGRect, String, String)
   case box(
     CGRect, fill: String? = "#FFFFFF", stroke: String = ink, width: Double = 1.5, radius: Double = 6
   )
@@ -49,6 +50,7 @@ enum Shape {
 
   var frame: CGRect {
     switch self {
+    case .ellipse(let r, _, _): return r
     case .box(let rect, _, _, _, _): return rect
     case .path(let points, _, _, _, _):
       return points.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
@@ -61,6 +63,12 @@ enum Shape {
     c.saveGState()
     defer { c.restoreGState() }
     switch self {
+    case .ellipse(let r, let fill, let stroke):
+      c.setFillColor(color(fill))
+      c.fillEllipse(in: r)
+      c.setStrokeColor(color(stroke))
+      c.setLineWidth(1.5)
+      c.strokeEllipse(in: r)
     case .box(let r, let fill, let stroke, let width, let radius):
       c.addPath(CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil))
       c.setStrokeColor(color(stroke))
@@ -86,6 +94,9 @@ enum Shape {
   }
   var svg: String {
     switch self {
+    case .ellipse(let r, let fill, let stroke):
+      return
+        #"<ellipse cx="\#(r.midX)" cy="\#(r.midY)" rx="\#(r.width/2)" ry="\#(r.height/2)" fill="\#(fill)" stroke="\#(stroke)" stroke-width="1.5"/>"#
     case .box(let r, let fill, let stroke, let width, let radius):
       return
         #"<rect x="\#(r.minX)" y="\#(r.minY)" width="\#(r.width)" height="\#(r.height)" rx="\#(radius)" fill="\#(fill ?? "none")" stroke="\#(stroke)" stroke-width="\#(width)"/>"#
@@ -108,6 +119,7 @@ struct Scene {
   var palette: Preview.Palette = .document
   var shapes: [Shape] = []
   var compartments: [UUID: [Compartment]] = [:]
+  var containerFrames: [UUID: CGRect] = [:]
   var noteFrames: [UUID: CGRect] = [:]
   var relationShapes: [(id: UUID, shapes: [Shape])] = []
   var messageFrames: [UUID: CGRect] = [:]

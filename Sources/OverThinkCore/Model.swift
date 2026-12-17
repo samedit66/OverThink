@@ -70,11 +70,14 @@ package struct Relation: Codable, Sendable {
 }
 
 package struct Model: Codable, Sendable {
+  package var subjects: [Subject]?
+  package var links: [UseLink]?
   package var classes: [Classifier]
   package var relations: [Relation]
 }
 
 package struct Node: Codable, Sendable {
+  package var container: UUID?
   package let elementId: UUID
   package var x, y, width, height: Double?
   package var pinned, hideAttributes, hideOperations: Bool?
@@ -148,7 +151,8 @@ package struct SequenceDiagram: Codable, Sendable {
 }
 
 public struct Diagram: Codable, Sendable {
-  public enum Kind: String, Codable, Sendable, CaseIterable { case `class`, sequence }
+  package var containers: [Container]?
+  public enum Kind: String, Codable, Sendable, CaseIterable { case `class`, sequence, useCase }
   public let id: UUID
   public var name: String
   public let type: Kind

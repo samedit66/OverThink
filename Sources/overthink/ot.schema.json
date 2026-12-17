@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "OverThink project v2",
+  "title": "OverThink project v3",
   "type": "object",
   "required": [
     "version",
@@ -12,7 +12,7 @@
   "additionalProperties": false,
   "properties": {
     "version": {
-      "const": 2
+      "const": 3
     },
     "id": {
       "type": "string",
@@ -41,6 +41,18 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/relation"
+          }
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/subject"
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/useLink"
           }
         }
       }
@@ -361,6 +373,11 @@
         },
         "style": {
           "type": "string"
+        },
+        "container": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
         }
       },
       "dependentRequired": {
@@ -548,7 +565,8 @@
         "type": {
           "enum": [
             "class",
-            "sequence"
+            "sequence",
+            "useCase"
           ]
         },
         "nodes": {
@@ -643,6 +661,12 @@
         },
         "sequence": {
           "$ref": "#/$defs/sequence"
+        },
+        "containers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/container"
+          }
         }
       },
       "if": {
@@ -675,6 +699,145 @@
           "required": [
             "sequence"
           ]
+        }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "actor"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actor": {
+          "type": "boolean"
+        },
+        "abstract": {
+          "type": "boolean"
+        },
+        "rectangle": {
+          "type": "boolean"
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sequences": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+          }
+        },
+        "details": {
+          "type": "string"
+        },
+        "preconditions": {
+          "type": "string"
+        },
+        "main": {
+          "type": "string"
+        },
+        "alternatives": {
+          "type": "string"
+        },
+        "postconditions": {
+          "type": "string"
+        }
+      }
+    },
+    "useLink": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "from",
+        "to"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+        },
+        "kind": {
+          "enum": [
+            "association",
+            "include",
+            "extend",
+            "generalization"
+          ]
+        },
+        "condition": {
+          "type": "string"
+        },
+        "point": {
+          "type": "string"
+        },
+        "showCondition": {
+          "type": "boolean"
+        },
+        "from": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+        },
+        "to": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+        }
+      }
+    },
+    "container": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 100
+        },
+        "height": {
+          "type": "number",
+          "minimum": 60
         }
       }
     }

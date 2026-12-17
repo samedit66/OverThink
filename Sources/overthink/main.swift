@@ -7,6 +7,10 @@ let usage = """
          overthink export FILE [--diagram ID] --format puml|mermaid --output PATH [--json]
          overthink export FILE --all --format png|pdf|svg|puml|mermaid --output NEW_DIRECTORY [--json]
          overthink validate FILE [--json]
+         overthink add-diagram FILE --kind class|sequence|useCase --name NAME
+         overthink add FILE --diagram ID --kind KIND --name NAME [--x X --y Y]
+         overthink connect FILE --diagram ID --kind KIND --from UUID --to UUID [--label TEXT]
+         overthink rename FILE --id UUID --name NAME
          overthink inspect FILE [--json]
          overthink layout FILE [--diagram ID] [--mode hybrid|automatic|manual] [--selection UUID,UUID] [--json]
          overthink render FILE [--diagram ID] --output NEW.png|NEW.pdf|NEW.svg [--scale N] [--margin N] [--transparent] [--json]
@@ -17,6 +21,11 @@ struct Summary: Encodable {
   let name: String
   let type: Diagram.Kind
   let nodes, relations: Int
+  struct Element: Encodable {
+    let id: UUID
+    let name: String
+  }
+  let elements: [Element]
 }
 
 struct Response: Encodable {
@@ -39,6 +48,8 @@ func run(_ args: [String]) throws -> Response {
   guard args.count >= 2 else { throw ProjectError(usage) }
   let command = args[0]
   let allowed: [String: Set<String>] = [
+    "add-diagram": ["--kind", "--name"], "add": ["--diagram", "--kind", "--name", "--x", "--y"],
+    "connect": ["--diagram", "--kind", "--from", "--to", "--label"], "rename": ["--id", "--name"],
     "validate": [], "inspect": [], "open": [], "layout": ["--diagram", "--mode", "--selection"],
     "export": ["--diagram", "--output", "--format", "--all", "--selection"],
     "render": ["--diagram", "--output", "--scale", "--margin", "--transparent"],
@@ -82,6 +93,41 @@ func run(_ args: [String]) throws -> Response {
     guard process.terminationStatus == 0 else {
       throw ProjectError("Run sh scripts/package.sh after a release build")
     }
+  case "add-diagram", "add", "connect", "rename":
+    func required(_ key: String) throws -> String {
+      guard let value = options[key] else { throw ProjectError("Missing " + key) }
+      return value
+    }
+    func uuid(_ key: String) throws -> UUID {
+      guard let id = UUID(uuidString: try required(key)) else {
+        throw ProjectError("Expected UUID")
+      }
+      return id
+    }
+    try file.update { current in
+      if command == "rename" { return try current.renamed(uuid("--id"), to: required("--name")) }
+      let kind = try required("--kind")
+      if command == "add-diagram" {
+        guard let type = Diagram.Kind(rawValue: kind) else {
+          throw ProjectError("Invalid diagram kind")
+        }
+        return try current.addingDiagram(required("--name"), kind: type)
+      }
+      let id = try current.select(required("--diagram")).id
+      if command == "connect" {
+        return try current.connecting(
+          uuid("--from"), uuid("--to"), kind: kind, label: options["--label"] ?? "", in: id)
+      }
+      var point: CGPoint?
+      if options["--x"] != nil || options["--y"] != nil {
+        guard let x = Double(try required("--x")), let y = Double(try required("--y")), x.isFinite,
+          y.isFinite
+        else { throw ProjectError("Invalid position") }
+        point = CGPoint(x: x, y: y)
+      }
+      return try current.adding(required("--name"), kind: kind, in: id, at: point)
+    }
+    try file.save()
   case "layout":
     guard let mode = Project.LayoutMode(rawValue: options["--mode"] ?? "hybrid") else {
       throw ProjectError(usage)
@@ -143,7 +189,8 @@ func run(_ args: [String]) throws -> Response {
     if command == "inspect" {
       response.diagrams = project.diagrams.map {
         Summary(
-          id: $0.id, name: $0.name, type: $0.type, nodes: $0.nodeCount, relations: $0.relationCount)
+          id: $0.id, name: $0.name, type: $0.type, nodes: $0.nodeCount, relations: $0.relationCount,
+          elements: project.elements(in: $0).map { Summary.Element(id: $0.id, name: $0.name) })
       }
     }
   }

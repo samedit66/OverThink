@@ -22,7 +22,7 @@ struct DiagramRow: View {
         Label(
           diagram.name,
           systemImage: diagram.type == .class
-            ? "square.stack.3d.up" : "arrow.left.arrow.right"
+            ? "square.stack.3d.up" : diagram.type == .useCase ? "oval" : "arrow.left.arrow.right"
         )
         .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
         .padding(8).contentShape(Rectangle())

@@ -172,3 +172,52 @@ extension Project {
     return result
   }
 }
+
+extension Project {
+  package func replacingMembers(_ text: String, of owner: UUID, operations: Bool) throws -> Project
+  {
+    guard let index = document.model.classes.firstIndex(where: { $0.id == owner }) else {
+      throw ProjectError("Unknown class")
+    }
+    let original = classes[owner]?.members ?? []
+    var unused = original.filter { ($0.kind == .operation) == operations }
+    var lines: [(String, Member)] = []
+    for (i, line) in text.components(separatedBy: .newlines).enumerated() {
+      let value = line.trimmingCharacters(in: .whitespaces)
+      if value.isEmpty { continue }
+      guard let parsed = try? Member.parse(value), (parsed.kind == .operation) == operations else {
+        throw ProjectError("Invalid signature on line \(i+1): \(value)")
+      }
+      lines.append((value, parsed))
+    }
+    var result = lines.map { $0.1 }
+    var unmatched = Set(lines.indices)
+    // Reserve untouched overloads before resolving edits or renames.
+    for pass in 0...2 {
+      for i in lines.indices where unmatched.contains(i) {
+        let match = unused.firstIndex { old in
+          switch pass {
+          case 0: return signature(old) == lines[i].0
+          case 1: return old.name == lines[i].1.name
+          default: return unused.count == unmatched.count
+          }
+        }
+        if let match {
+          let old = unused.remove(at: match)
+          result[i] = pass == 0 ? old : try editingSignature(lines[i].0, of: old)
+          unmatched.remove(i)
+        }
+      }
+    }
+    var project = self
+    for old in unused { project = try project.removingMember(old.id, of: owner) }
+    var copy = project.document
+    var iterator = result.makeIterator()
+    var merged = original.compactMap {
+      ($0.kind == .operation) == operations ? iterator.next() : $0
+    }
+    while let next = iterator.next() { merged.append(next) }
+    copy.model.classes[index].members = merged
+    return try Project(document: copy, unknownField: unknownField)
+  }
+}
