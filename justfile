@@ -1,22 +1,44 @@
 default:
     @just --list
 
-# Собрать приложение и ZIP
+setup:
+    @sh scripts/setup.sh
+
 build:
     sh scripts/build.sh
 
-# Установить приложение и CLI для текущего пользователя
 install:
     sh scripts/install.sh
 
-# Установить приложение и CLI для всех пользователей Mac
 install-system:
     sh scripts/install.sh --system
 
-# Проверить код, сборку, архив и установку
-check: build
-    swift test
+reinstall: install
+
+reinstall-system: install-system
+
+uninstall:
+    sh scripts/uninstall.sh
+
+uninstall-system:
+    sh scripts/uninstall.sh --system
+
+format:
+    xcrun swift-format format --in-place --recursive Package.swift Sources Tests
+
+lint:
     xcrun swift-format lint --strict --recursive Package.swift Sources Tests
+
+test:
+    swift test
+
+check: lint test build
     sh Tests/cli.sh
     sh scripts/check-package.sh
     sh scripts/check-install.sh
+
+clean:
+    rm -rf .build
+
+release version:
+    @sh scripts/release.sh {{quote(version)}}

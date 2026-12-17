@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+git diff --cached --name-only --diff-filter=ACMR -z -- '*.swift' > "$tmp/files"
+while IFS= read -r -d '' path; do
+  mode=$(git ls-files -s -- ":(literal)$path" | cut -d' ' -f1)
+  case "$mode" in 100644|100755) ;; *) continue ;; esac
+  git show ":$path" > "$tmp/before"
+  xcrun swift-format format --configuration .swift-format - < "$tmp/before" > "$tmp/after"
+  xcrun swift-format lint --configuration .swift-format --strict - < "$tmp/after"
+  if ! cmp -s "$tmp/before" "$tmp/after"; then
+    blob=$(git hash-object -w "$tmp/after")
+    git update-index --cacheinfo "$mode" "$blob" "$path"
+    if [ -f "$path" ] && [ ! -L "$path" ] && cmp -s "$tmp/before" "$path"; then
+      cat "$tmp/after" > "$path"
+    fi
+    echo "swift-format: $path"
+  fi
+done < "$tmp/files"

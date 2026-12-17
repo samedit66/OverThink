@@ -1,9 +1,11 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+version=$(sh scripts/version.sh)
+archive="OverThink-$version-macos-arm64.zip"
 dest=$(mktemp -d .build/portable.XXXXXX)
-ditto -x -k .build/OverThink-1.0.zip "$dest"
-cd "$dest/OverThink-1.0"
+ditto -x -k ".build/$archive" "$dest"
+cd "$dest/OverThink"
 echo "Checking $PWD"
 codesign --verify --strict OverThink.app
 offline() {

@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/refs"
+while read -r ref oid remote old; do
+  case "$oid" in *[!0]*) ;; *) continue ;; esac
+  commit=$(git rev-parse --verify "$oid^{commit}")
+  dir="$tmp/$commit"
+  if [ -d "$dir" ]; then continue; fi
+  mkdir "$dir"
+  git archive -o "$tmp/tree.tar" "$commit"
+  tar -xf "$tmp/tree.tar" -C "$dir"
+  (cd "$dir" && just lint test) < /dev/null
+done < "$tmp/refs"

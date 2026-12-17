@@ -1,17 +1,23 @@
 # OverThink 1.0
 
-Локальный редактор диаграмм классов, последовательностей и вариантов использования для разработчиков и AI-агентов. Поддерживаемая среда — macOS 26+ на Apple Silicon без сетевых сервисов. Для сборки нужны Xcode и Swift 6.2+. Репозиторий открывается в Xcode через Package.swift. Сторонних зависимостей нет.
+Локальный редактор диаграмм классов, последовательностей и вариантов использования для разработчиков и AI-агентов. Поддерживаемая среда — macOS 26+ на Apple Silicon без сетевых сервисов. Репозиторий открывается в Xcode через Package.swift. Сторонних зависимостей нет.
 
-![Редактор диаграммы классов с выделенным классом SelectionStore и открытым инспектором](docs/images/class-editor.png)
+## Скачать приложение
 
-## Быстрый старт
+В [GitHub Releases](https://github.com/samedit66/OverThink/releases/latest) выберите `OverThink-<версия>-macos-arm64.zip` в разделе Assets. Распакуйте ZIP и перетащите OverThink.app в «Программы». Для удаления закройте приложение и переместите его в корзину.
 
-Для сборки нужны macOS 26 или новее на Apple Silicon и Xcode с Swift 6.2 или новее. Откройте Xcode один раз, чтобы завершить установку компонентов.
+Если нужен и CLI, вместо перетаскивания выполните `sh install.sh` из распакованного каталога OverThink. Для обновления закройте приложение и повторите установку из нового ZIP. Для удаления выполните `sh uninstall.sh`. Для установки и удаления у всех пользователей добавьте `--system`. Xcode и just для ZIP не нужны.
+
+Подпись ad hoc, без нотариального заверения Apple. Если macOS блокирует первый запуск, проверьте источник загрузки и следуйте [инструкции Apple](https://support.apple.com/ru-ru/102445) только для доверенной копии.
+
+## Сборка из исходников
+
+Нужны macOS 26+ на Apple Silicon, Git, [just](https://just.systems/) (`brew install just`) и Xcode со Swift 6.4+. Откройте Xcode один раз для установки компонентов.
 
 ```sh
 git clone https://github.com/samedit66/OverThink.git
 cd OverThink
-sh scripts/install.sh
+just install
 open "$HOME/Applications/OverThink.app"
 ```
 
@@ -25,19 +31,19 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ![Стартовый экран OverThink с логотипом, цитатой и кнопками создания и открытия проекта](docs/images/welcome.png)
 
-### Варианты установки и сборки
+### Управление установкой из исходников
 
-| Действие | Shell | Если установлен just |
+| Действие | Для себя | Для всех пользователей |
 |---|---|---|
-| Собрать приложение и ZIP без установки | `sh scripts/build.sh` | `just build` |
-| Собрать и установить для себя | `sh scripts/install.sh` | `just install` |
-| Собрать и установить для всех пользователей Mac | `sh scripts/install.sh --system` | `just install-system` |
+| Установка | `just install` | `just install-system` |
+| Повторная установка | `just reinstall` | `just reinstall-system` |
+| Удаление | `just uninstall` | `just uninstall-system` |
 
-Для установки в `/Applications` и `/usr/local/bin` скрипт вызывает sudo только после сборки. Запускайте сборку от обычного пользователя. Для обновления закройте OverThink, выполните `git pull --ff-only` и повторите выбранную команду установки. Установщик откажется заменять чужую программу или ссылку с тем же именем.
+Закройте приложение перед заменой или удалением. Для обновления выполните `git pull --ff-only` и повторите установку. Системные команды используют sudo для работы с `/Applications` и `/usr/local/bin`. Проекты, настройки и черновики сохраняются.
 
-Сборка создаёт `.build/OverThink.app` и `.build/OverThink-1.0.zip`. Из распакованного архива запустите `sh install.sh` или `sh install.sh --system` без Xcode. Для переносного запуска откройте OverThink.app или выполните `./overthink open Examples/Login.ot` из каталога архива. Рядом с переносным CLI оставьте OverThink_overthink.bundle. Подпись ad hoc, без нотариального заверения Apple.
+`just build` создаёт `.build/OverThink.app` и ZIP без установки. Для переносного запуска CLI из ZIP оставьте `./overthink` рядом с OverThink_overthink.bundle.
 
-Для удаления переместите установленное приложение в корзину и удалите соответствующую ссылку `overthink` из каталога bin. Файлы проектов хранятся отдельно.
+![Редактор диаграммы классов с выделенным классом SelectionStore и открытым инспектором](docs/images/class-editor.png)
 
 [Login.ot](Examples/Login.ot) — пример общей модели для Auth и Sign in. [Domain.ot](Examples/Domain.ot) — старый формат v1. Для экспериментов с записью сделайте копию.
 
@@ -95,19 +101,15 @@ OverThink использует светлую тему. Русский или а
 - Экспортируются PNG, SVG, PDF, PlantUML и Mermaid. Для PNG пределы составляют 32 млн пикселей и 32 000 пикселей по стороне. Для длинных последовательностей удобнее SVG. Текстовые форматы упрощают нотацию и оформление. [Решение по Astah](docs/architecture.md#astah) исключает .asta из 1.0.
 - Блокировка действует для редакторов, соблюдающих протокол. Неизвестные поля открываются в режиме чтения. Черновик хранится отдельно от оригинала.
 
-## Проверка
+## Разработка и релизы
 
-Выполните `just check` или запустите команды из корня репозитория.
+После клонирования выполните `just setup` для подключения Git-хуков. Перед коммитом swift-format форматирует и проверяет подготовленные Swift-файлы. При частичном добавлении файла рабочая копия сохраняется без изменений. Перед push для каждой отправляемой версии в отдельном временном каталоге выполняются `just lint` и `just test`.
 
-```sh
-swift test
-swift build -c release
-sh Tests/cli.sh
-sh scripts/package.sh
-sh scripts/check-package.sh
-sh scripts/check-install.sh
-xcrun swift-format lint --strict --recursive Package.swift Sources Tests
-```
+- `just format` форматирует весь Swift-код, включая локальные изменения.
+- `just check` запускает линтер, тесты, release-сборку, проверки CLI, ZIP и установки.
+- `just clean` удаляет каталог `.build` вместе с локальными сборками.
+
+GitHub Actions выполняет `just check` при push в ветку и для pull request. Для выпуска укажите версию вида `1.0.0` в [VERSION](VERSION), закоммитьте и отправьте изменения в main. Из чистой main выполните `just release 1.0.0` с той же версией. Команда создаёт и отправляет тег `v1.0.0`. После успешных проверок GitHub Actions публикует ZIP и SHA-256 в Releases. Если push тега не удался, после устранения причины повторите `git push origin refs/tags/v1.0.0` для того же коммита.
 
 ## Спецификация v1.0
 

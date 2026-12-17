@@ -1,12 +1,17 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+version=$(sh scripts/version.sh)
+archive="OverThink-$version-macos-arm64.zip"
 stage=$(mktemp -d .build/package.XXXXXX)
 trap 'rm -rf "$stage"' EXIT
 app="$stage/OverThink.app"
 mkdir -p "$app/Contents/MacOS"
 plutil -lint App/Info.plist
+test "$(uname -m)" = arm64
 cp App/Info.plist "$app/Contents/"
+plutil -insert CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
+plutil -insert CFBundleVersion -string "$version" "$app/Contents/Info.plist"
 cp .build/release/OverThinkMac "$app/Contents/MacOS/"
 cp .build/release/overthink "$app/Contents/MacOS/"
 resources="$app/Contents/Resources"
@@ -27,20 +32,21 @@ iconutil -c icns "$icons" -o "$resources/OverThink.icns"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 # A relocatable local distribution. The CLI and its resource bundle travel together.
-dest="$stage/OverThink-1.0"
+dest="$stage/OverThink"
 mkdir -p "$dest"
 ditto "$app" "$dest/OverThink.app"
 cp scripts/install-app.sh "$dest/install.sh"
+cp scripts/uninstall.sh "$dest/"
 ditto .build/release/OverThink_overthink.bundle "$dest/OverThink_overthink.bundle"
 cp .build/release/overthink "$dest/"
 mkdir "$dest/Examples"
 cp Examples/Domain.ot Examples/Login.ot Examples/Notes.ot Examples/Shop.ot "$dest/Examples/"
 ditto skills/overthink "$dest/skills/overthink"
 ditto docs "$dest/docs"
-cp README.md AGENTS.md Sources/overthink/ot.schema.json "$dest/"
+cp VERSION README.md AGENTS.md Sources/overthink/ot.schema.json "$dest/"
 sed -i '' 's|Sources/overthink/ot.schema.json|ot.schema.json|g' "$dest/README.md" "$dest/docs/document-format.md"
-ditto -c -k --keepParent "$dest" "$stage/OverThink-1.0.zip"
+ditto -c -k --keepParent "$dest" "$stage/$archive"
 if [ -e .build/OverThink.app ]; then mv .build/OverThink.app "$stage/previous.app"; fi
 mv "$app" .build/OverThink.app
 cp scripts/install-app.sh .build/install.sh
-mv "$stage/OverThink-1.0.zip" .build/
+mv "$stage/$archive" .build/

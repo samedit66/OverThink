@@ -7,8 +7,6 @@
   <key>CFBundleExecutable</key><string>OverThinkMac</string>
   <key>CFBundleIdentifier</key><string>local.overthink.editor</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleVersion</key><string>1</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>CFBundleDocumentTypes</key>
