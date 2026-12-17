@@ -40,10 +40,12 @@ struct CommitOnOutsideClick: NSViewRepresentable {
       monitor = nil
       guard let window else { return }
       monitor = NSEvent.addLocalMonitorForEvents(
-        matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown]
       ) { [weak self, weak window] event in
         guard let self, let window, event.window === window,
-          !bounds.contains(convert(event.locationInWindow, from: nil))
+          event.type == .keyDown
+            ? (event.modifierFlags.contains(.command) && event.charactersIgnoringModifiers == "s")
+            : !bounds.contains(convert(event.locationInWindow, from: nil))
         else { return event }
         commit?()
         return event

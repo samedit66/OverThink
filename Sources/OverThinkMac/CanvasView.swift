@@ -17,6 +17,7 @@ struct CanvasView: NSViewRepresentable {
 
 final class Board: NSView {
   var state: CanvasView?
+  var arrowDrag: ArrowDrag?
   var sizing: Container?
   var drawingKind: String?
   var hoverPoint: CGPoint?
@@ -63,6 +64,7 @@ final class Board: NSView {
       c.restoreGState()
     }
     preview?.drawScene(c)
+    if let preview { drawHandles(c, preview: preview, state: state) }
     c.setStrokeColor(NSColor(Brand.violet).cgColor)
     c.setLineWidth(1 / state.zoom)
     if case .tool(let kind) = state.editor.placement, let hoverPoint {
@@ -122,6 +124,11 @@ final class Board: NSView {
         editor.removeFromDiagram(id)
       }
     case 53:
+      arrowDrag = nil
+      dragPreview = nil
+      moving = nil
+      dropY = nil
+      needsDisplay = true
       editor.selection = nil
       editor.creation = nil
       editor.selectedConnection = nil
@@ -215,16 +222,17 @@ final class Board: NSView {
       return
     }
     guard !space else { return }
+    if !editor.readOnly, let id = state.selectedConnection,
+      let h = state.preview?.arrowHandle(id, at: p, tolerance: 8 / state.zoom)
+    {
+      arrowDown(id, at: p, double: e.clickCount == 2, state: state, handle: h)
+      return
+    }
     editor.selection = hit?.key
     if hit == nil, let id = state.preview?.relations(at: p, tolerance: 5 / state.zoom).first {
       editor.selectedConnection = id
       guard !editor.readOnly else { return }
-      let message = editor.diagram?.type == .sequence
-      if e.clickCount == 2 {
-        editor.properties = message ? .event(id) : .relation(id)
-      } else if message {
-        moving = id
-      }
+      arrowDown(id, at: p, double: e.clickCount == 2, state: state)
       return
     }
     if hit == nil,
@@ -279,6 +287,10 @@ final class Board: NSView {
   }
   override func mouseDragged(with e: NSEvent) {
     guard let state else { return }
+    if let arrowDrag {
+      arrowMoved(arrowDrag, event: e, state: state)
+      return
+    }
     if let start, drawingKind != nil || sizing != nil {
       let p = point(e)
       if let box = sizing {
@@ -341,6 +353,7 @@ final class Board: NSView {
   }
   override func mouseUp(with e: NSEvent) {
     defer {
+      arrowDrag = nil
       sizing = nil
       drawingKind = nil
       start = nil
@@ -357,6 +370,15 @@ final class Board: NSView {
       needsDisplay = true
     }
     guard let state, let diagram = state.editor.current else { return }
+    if let drag = arrowDrag, let p = drag.point, let preview = state.preview,
+      let view = state.editor.diagram
+    {
+      state.editor.edit {
+        try $0.editArrow(
+          drag.id, in: view, preview: preview, handle: drag.handle, start: drag.start, point: p)
+      }
+      return
+    }
     if let drawingKind, let start {
       let rect = ghost.flatMap { $0.width >= 100 && $0.height >= 60 ? $0 : nil }
       state.editor.begin(drawingKind, at: rect?.origin ?? start, size: rect?.size)

@@ -6,56 +6,27 @@ struct SelectionMenu: View {
   let project: Project
   let diagram: Diagram
   let element: UUID
-  @State private var member: UUID?
-  @State private var name = ""
-  @State private var fill = OverThinkCore.Preview.Palette.editor.fill
-  @State private var editStyle = false
   var body: some View {
-    Button(localized("Properties…")) { editor.properties = .element(element) }
-    Menu(localized("Style")) {
-      Button(localized("Default")) {
-        editor.edit { try $0.styled(element, in: diagram.id, style: nil) }
+    if diagram.containers?.contains(where: { $0.id == element }) != true {
+      Button(localized("Duplicate")) { editor.duplicate() }.keyboardShortcut("d")
+      Button(localized("Connect…")) { editor.action = "Connect" }
+      Button(localized("Attach Note…")) {
+        editor.noteAnchor = element
+        editor.action = "Note"
       }
-      ForEach(project.styleNames, id: \.self) { style in
-        Button(style) { editor.edit { try $0.styled(element, in: diagram.id, style: style) } }
-      }
-      Button(localized("New Style…")) {
-        name = ""
-        editStyle = true
-      }
-    }.alert(localized("New Style"), isPresented: $editStyle) {
-      TextField(localized("Name"), text: $name)
-      TextField("#RRGGBB", text: $fill)
-      Button(localized("Create")) {
-        editor.edit {
-          try $0.addingStyle(name, fill: fill).styled(element, in: diagram.id, style: name)
-        }
-      }
-      Button(localized("Cancel"), role: .cancel) {}
     }
-    if diagram.type == .class {
-      ForEach(project.members(of: element), id: \.id) { item in
-        Menu(item.signature) {
-          Button(localized("Properties…")) { editor.properties = .member(item.id) }
-          Button(localized("Rename…")) {
-            name = item.name
-            member = item.id
-          }
-          Button(localized("Hide / Show")) {
-            editor.edit { try $0.toggleMember(item.id, of: element, in: diagram.id) }
-          }
-          Button(localized("Delete from Model…"), role: .destructive) {
-            if confirm(
-              String(
-                format: localized(
-                  "Delete %@ from all diagrams? Linked messages will become plain text."), item.name
-              ))
-            {
-              editor.edit { try $0.removingMember(item.id, of: element) }
-            }
-          }
+    if let value = diagram.appearance(element) {
+      Button(localized("Save as style…")) {
+        if let base = editor.project?.appearanceBase(for: element, in: diagram) {
+          editor.createStyle(value.local.over(base), assign: element)
         }
       }
+    }
+    Divider()
+    Button(localized("Remove from Diagram"), role: .destructive) {
+      editor.removeFromDiagram(element)
+    }
+    if diagram.type == .class && diagram.nodes.contains(where: { $0.elementId == element }) {
       Button(localized("Delete Class from Model…"), role: .destructive) {
         let counts = project.deletionCounts(element)
         if confirm(
@@ -66,15 +37,6 @@ struct SelectionMenu: View {
         {
           editor.edit { try $0.removingClass(element) }
         }
-      }
-      .alert(
-        localized("Rename Member"),
-        isPresented: Binding(get: { member != nil }, set: { if !$0 { member = nil } }),
-        presenting: member
-      ) { id in
-        TextField(localized("Name"), text: $name)
-        Button(localized("Rename")) { editor.edit { try $0.renamed(id, to: name) } }
-        Button(localized("Cancel"), role: .cancel) {}
       }
     }
   }
@@ -94,13 +56,6 @@ struct DiagramMenu: View {
   let diagram: Diagram
   var body: some View {
     Button(localized("Properties…")) { editor.properties = .diagram }
-    if !project.styleNames.isEmpty {
-      Menu(localized("Edit Style")) {
-        ForEach(project.styleNames, id: \.self) { name in
-          Button(name) { editor.properties = .style(name) }
-        }
-      }
-    }
     ForEach(diagram.notes ?? [], id: \.id) { note in
       Button(localized("Note") + " · " + note.text) { editor.properties = .note(note.id) }
     }

@@ -1,0 +1,502 @@
+{
+  "version": 3,
+  "id": "D93BE955-EA59-4980-8133-812D8EA47599",
+  "name": "Arrows",
+  "model": {
+    "classes": [
+      {
+        "id": "0296D4A1-4B8B-42FD-9077-B70FACDAA511",
+        "name": "OrderService",
+        "kind": "class",
+        "details": "Пример оформления класса OrderService",
+        "stereotypes": [
+          "service"
+        ],
+        "members": [
+          {
+            "id": "6546CB1B-59FB-4E17-9971-A82D34887DC9",
+            "kind": "attribute",
+            "visibility": "-",
+            "name": "orderId",
+            "type": {
+              "text": "UUID"
+            }
+          },
+          {
+            "id": "D6007FF0-2D30-4157-85DC-862D6E9C8B06",
+            "kind": "operation",
+            "visibility": "+",
+            "name": "confirm",
+            "type": {
+              "text": "Bool"
+            }
+          }
+        ]
+      },
+      {
+        "id": "9E794377-C9C5-434A-92C9-16B24B3C9731",
+        "name": "PaymentService",
+        "kind": "class",
+        "details": "Пример оформления класса PaymentService",
+        "stereotypes": [
+          "service"
+        ],
+        "members": [
+          {
+            "id": "D3DF0895-D17A-4E5D-B2F8-F15B03BFF950",
+            "kind": "attribute",
+            "visibility": "-",
+            "name": "paymentId",
+            "type": {
+              "text": "UUID"
+            }
+          },
+          {
+            "id": "9A69B7E6-0376-49AF-B55C-036040B1D36B",
+            "kind": "operation",
+            "visibility": "+",
+            "name": "charge",
+            "type": {
+              "text": "Bool"
+            }
+          }
+        ]
+      },
+      {
+        "id": "B9F7AC33-FF53-4A7B-9994-5C2EDE439611",
+        "name": "Gateway",
+        "kind": "class",
+        "members": []
+      },
+      {
+        "id": "C8DB8F67-86CB-4744-81B2-A36806988638",
+        "name": "Audit",
+        "kind": "class",
+        "members": []
+      }
+    ],
+    "relations": [
+      {
+        "id": "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37",
+        "kind": "dependency",
+        "to": "9E794377-C9C5-434A-92C9-16B24B3C9731",
+        "from": "0296D4A1-4B8B-42FD-9077-B70FACDAA511"
+      },
+      {
+        "id": "21A124D6-32F1-461D-8ADA-1AF75112DF78",
+        "from": "B9F7AC33-FF53-4A7B-9994-5C2EDE439611",
+        "to": "C8DB8F67-86CB-4744-81B2-A36806988638",
+        "kind": "directedAssociation"
+      }
+    ]
+  },
+  "diagrams": [
+    {
+      "id": "AE041415-F6F4-4DBC-8C1C-1F03B89C77C0",
+      "name": "Charge",
+      "type": "class",
+      "nodes": [
+        {
+          "elementId": "0296D4A1-4B8B-42FD-9077-B70FACDAA511",
+          "x": 0,
+          "y": 0,
+          "style": "Service"
+        },
+        {
+          "elementId": "9E794377-C9C5-434A-92C9-16B24B3C9731",
+          "x": 490,
+          "y": 0,
+          "style": "Service",
+          "overrides": {
+            "fill": "#E4F6EA"
+          }
+        }
+      ],
+      "relations": [
+        "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37"
+      ],
+      "routes": [
+        {
+          "relationId": "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37",
+          "points": [],
+          "style": "Charge",
+          "source": {
+            "side": "right",
+            "fraction": 0.5
+          },
+          "target": {
+            "side": "left",
+            "fraction": 0.5
+          },
+          "label": {
+            "title": "Оплата заказа",
+            "offset": -18,
+            "background": true,
+            "size": 14
+          }
+        }
+      ]
+    },
+    {
+      "id": "85215FEB-7504-4DFD-BF9E-D5AD0B4389C7",
+      "name": "Rounded",
+      "type": "class",
+      "nodes": [
+        {
+          "elementId": "0296D4A1-4B8B-42FD-9077-B70FACDAA511",
+          "x": 0,
+          "y": 0,
+          "style": "Service"
+        },
+        {
+          "elementId": "9E794377-C9C5-434A-92C9-16B24B3C9731",
+          "x": 490,
+          "y": 180,
+          "style": "Service",
+          "overrides": {
+            "fill": "#E4F6EA"
+          }
+        }
+      ],
+      "relations": [
+        "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37"
+      ],
+      "routes": [
+        {
+          "relationId": "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37",
+          "points": [],
+          "style": "Rounded",
+          "source": {
+            "side": "right",
+            "fraction": 0.5
+          },
+          "target": {
+            "side": "left",
+            "fraction": 0.5
+          },
+          "label": {
+            "title": "Запрос",
+            "offset": -18,
+            "background": true,
+            "size": 14,
+            "position": 0.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "190C53D6-DC78-49BF-A99F-D93E8D3C17CE",
+      "name": "Curve",
+      "type": "class",
+      "nodes": [
+        {
+          "elementId": "0296D4A1-4B8B-42FD-9077-B70FACDAA511",
+          "x": 0,
+          "y": 0,
+          "style": "Service"
+        },
+        {
+          "elementId": "9E794377-C9C5-434A-92C9-16B24B3C9731",
+          "x": 490,
+          "y": 0,
+          "style": "Service",
+          "overrides": {
+            "fill": "#E4F6EA"
+          }
+        }
+      ],
+      "relations": [
+        "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37"
+      ],
+      "routes": [
+        {
+          "relationId": "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37",
+          "points": [
+            {
+              "x": 270,
+              "y": -85
+            },
+            {
+              "x": 380,
+              "y": 230
+            }
+          ],
+          "style": "Curve",
+          "source": {
+            "side": "right",
+            "fraction": 0.5
+          },
+          "target": {
+            "side": "left",
+            "fraction": 0.5
+          },
+          "label": {
+            "title": "Ответ",
+            "offset": -18,
+            "background": true,
+            "size": 14,
+            "aligned": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "26141E94-9354-498B-896A-96B56308D192",
+      "name": "Bridge",
+      "type": "class",
+      "nodes": [
+        {
+          "elementId": "0296D4A1-4B8B-42FD-9077-B70FACDAA511",
+          "x": 0,
+          "y": 0,
+          "style": "Service"
+        },
+        {
+          "elementId": "9E794377-C9C5-434A-92C9-16B24B3C9731",
+          "x": 490,
+          "y": 0,
+          "style": "Service",
+          "overrides": {
+            "fill": "#E4F6EA"
+          }
+        },
+        {
+          "elementId": "B9F7AC33-FF53-4A7B-9994-5C2EDE439611",
+          "x": 245,
+          "y": -105,
+          "style": "Service"
+        },
+        {
+          "elementId": "C8DB8F67-86CB-4744-81B2-A36806988638",
+          "x": 245,
+          "y": 195,
+          "style": "Service"
+        }
+      ],
+      "relations": [
+        "21A124D6-32F1-461D-8ADA-1AF75112DF78",
+        "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37"
+      ],
+      "routes": [
+        {
+          "relationId": "21A124D6-32F1-461D-8ADA-1AF75112DF78",
+          "points": [],
+          "overrides": {
+            "stroke": "#6550BC",
+            "lineWidth": 2,
+            "arrow": {
+              "routing": "straight"
+            }
+          }
+        },
+        {
+          "relationId": "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37",
+          "points": [],
+          "style": "Bridge",
+          "source": {
+            "side": "right",
+            "fraction": 0.5
+          },
+          "target": {
+            "side": "left",
+            "fraction": 0.5
+          }
+        }
+      ],
+      "crossings": "bridge"
+    },
+    {
+      "id": "7A0609FC-EA7E-4FA2-93C7-21F896F2CB0E",
+      "name": "Gap",
+      "type": "class",
+      "nodes": [
+        {
+          "elementId": "0296D4A1-4B8B-42FD-9077-B70FACDAA511",
+          "x": 0,
+          "y": 0,
+          "style": "Service"
+        },
+        {
+          "elementId": "9E794377-C9C5-434A-92C9-16B24B3C9731",
+          "x": 490,
+          "y": 0,
+          "style": "Service",
+          "overrides": {
+            "fill": "#E4F6EA"
+          }
+        },
+        {
+          "elementId": "B9F7AC33-FF53-4A7B-9994-5C2EDE439611",
+          "x": 245,
+          "y": -105,
+          "style": "Service"
+        },
+        {
+          "elementId": "C8DB8F67-86CB-4744-81B2-A36806988638",
+          "x": 245,
+          "y": 195,
+          "style": "Service"
+        }
+      ],
+      "relations": [
+        "21A124D6-32F1-461D-8ADA-1AF75112DF78",
+        "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37"
+      ],
+      "routes": [
+        {
+          "relationId": "21A124D6-32F1-461D-8ADA-1AF75112DF78",
+          "points": [],
+          "overrides": {
+            "stroke": "#6550BC",
+            "lineWidth": 2,
+            "arrow": {
+              "routing": "straight"
+            }
+          }
+        },
+        {
+          "relationId": "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37",
+          "points": [],
+          "style": "Gap",
+          "source": {
+            "side": "right",
+            "fraction": 0.5
+          },
+          "target": {
+            "side": "left",
+            "fraction": 0.5
+          }
+        }
+      ],
+      "crossings": "gap"
+    },
+    {
+      "id": "8E2EC575-C938-494E-B14D-851C6E0FE5AA",
+      "name": "Services",
+      "type": "class",
+      "nodes": [
+        {
+          "elementId": "0296D4A1-4B8B-42FD-9077-B70FACDAA511",
+          "x": 0,
+          "y": 0,
+          "style": "Service"
+        },
+        {
+          "elementId": "9E794377-C9C5-434A-92C9-16B24B3C9731",
+          "x": 320,
+          "y": 0,
+          "style": "Service",
+          "overrides": {
+            "fill": "#E4F6EA"
+          }
+        }
+      ],
+      "relations": [
+        "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37"
+      ],
+      "routes": [
+        {
+          "relationId": "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37",
+          "points": [],
+          "overrides": {
+            "stroke": "#475569",
+            "lineWidth": 2
+          }
+        }
+      ]
+    }
+  ],
+  "styles": {
+    "Service": {
+      "fill": "#E5F0FF",
+      "stroke": "#3478C8",
+      "text": "#172F54",
+      "lineWidth": 2
+    },
+    "Charge": {
+      "stroke": "#087E72",
+      "text": "#087E72",
+      "lineWidth": 2.5,
+      "arrow": {
+        "free": true,
+        "routing": "straight",
+        "start": "circle",
+        "end": "filled",
+        "pattern": "dashDot",
+        "length": 15,
+        "width": 14,
+        "dash": 9,
+        "spacing": 4,
+        "radius": 18
+      }
+    },
+    "Rounded": {
+      "stroke": "#6550BC",
+      "text": "#6550BC",
+      "lineWidth": 2.5,
+      "arrow": {
+        "free": true,
+        "routing": "rounded",
+        "start": "diamond",
+        "end": "open",
+        "pattern": "solid",
+        "length": 15,
+        "width": 14,
+        "dash": 9,
+        "spacing": 4,
+        "radius": 18
+      }
+    },
+    "Curve": {
+      "stroke": "#BF4A21",
+      "text": "#BF4A21",
+      "lineWidth": 2.5,
+      "arrow": {
+        "free": true,
+        "routing": "bezier",
+        "start": "dot",
+        "end": "triangle",
+        "pattern": "dashed",
+        "length": 15,
+        "width": 14,
+        "dash": 9,
+        "spacing": 4,
+        "radius": 18
+      }
+    },
+    "Bridge": {
+      "stroke": "#087E72",
+      "text": "#087E72",
+      "lineWidth": 2.5,
+      "arrow": {
+        "free": true,
+        "routing": "straight",
+        "start": "circle",
+        "end": "filled",
+        "pattern": "solid",
+        "length": 15,
+        "width": 14,
+        "dash": 9,
+        "spacing": 4,
+        "radius": 18
+      }
+    },
+    "Gap": {
+      "stroke": "#087E72",
+      "text": "#087E72",
+      "lineWidth": 2.5,
+      "arrow": {
+        "free": true,
+        "routing": "straight",
+        "start": "circle",
+        "end": "filled",
+        "pattern": "solid",
+        "length": 15,
+        "width": 14,
+        "dash": 9,
+        "spacing": 4,
+        "radius": 18
+      }
+    }
+  }
+}

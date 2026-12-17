@@ -4,45 +4,53 @@ import SwiftUI
 struct SubjectFields: View {
   @Binding var item: Subject
   let diagrams: [Diagram]
+  var metadata: Bool? = nil
   var body: some View {
-    TextField(localized("Name"), text: $item.name)
-    Toggle(localized("Abstract"), isOn: $item.abstract.fallback(false))
-    TextField(localized("Description"), text: $item.details.optionalText, axis: .vertical)
-      .lineLimit(2...6)
-    if item.actor {
-      Toggle(localized("Rectangle"), isOn: $item.rectangle.fallback(false))
-    } else {
-      TextField(
-        localized("Extension points"),
-        text: Binding(
-          get: { item.points?.joined(separator: "\n") ?? "" },
-          set: { item.points = $0.components(separatedBy: "\n") }), axis: .vertical)
-      DisclosureGroup(localized("Scenario")) {
+    if metadata != true {
+      TextField(localized("Name"), text: $item.name)
+      Toggle(localized("Abstract"), isOn: $item.abstract.fallback(false))
+      if item.actor {
+        Toggle(localized("Rectangle"), isOn: $item.rectangle.fallback(false))
+      } else {
         TextField(
-          localized("Preconditions"), text: $item.preconditions.optionalText, axis: .vertical)
-        TextField(localized("Main scenario"), text: $item.main.optionalText, axis: .vertical)
-        TextField(localized("Alternatives"), text: $item.alternatives.optionalText, axis: .vertical)
-        TextField(
-          localized("Postconditions"), text: $item.postconditions.optionalText, axis: .vertical)
+          localized("Extension points"),
+          text: Binding(
+            get: { item.points?.joined(separator: "\n") ?? "" },
+            set: { item.points = $0.components(separatedBy: "\n") }), axis: .vertical)
       }
-      DisclosureGroup(localized("Linked sequences")) {
-        ForEach(diagrams.filter { $0.type == .sequence }, id: \.id) { diagram in
-          Toggle(
-            diagram.name,
-            isOn: Binding(
-              get: { item.sequences?.contains(diagram.id) == true },
-              set: { on in
-                var ids = item.sequences ?? []
-                ids.removeAll { $0 == diagram.id }
-                if on { ids.append(diagram.id) }
-                item.sequences = ids
-              }))
+    }
+    if metadata != false {
+      TextField(localized("Description"), text: $item.details.optionalText, axis: .vertical)
+        .lineLimit(2...6)
+      if !item.actor {
+        DisclosureGroup(localized("Scenario")) {
+          TextField(
+            localized("Preconditions"), text: $item.preconditions.optionalText, axis: .vertical)
+          TextField(localized("Main scenario"), text: $item.main.optionalText, axis: .vertical)
+          TextField(
+            localized("Alternatives"), text: $item.alternatives.optionalText, axis: .vertical)
+          TextField(
+            localized("Postconditions"), text: $item.postconditions.optionalText, axis: .vertical)
+        }
+        DisclosureGroup(localized("Linked sequences")) {
+          ForEach(diagrams.filter { $0.type == .sequence }, id: \.id) { diagram in
+            Toggle(
+              diagram.name,
+              isOn: Binding(
+                get: { item.sequences?.contains(diagram.id) == true },
+                set: { on in
+                  var ids = item.sequences ?? []
+                  ids.removeAll { $0 == diagram.id }
+                  if on { ids.append(diagram.id) }
+                  item.sequences = ids
+                }))
+          }
         }
       }
     }
   }
-}
 
+}
 struct LinkFields: View {
   @Binding var link: UseLink
   let subjects: [Subject]
@@ -53,12 +61,6 @@ struct LinkFields: View {
     }
     let target = subjects.first { $0.id == link.to }
     Text((subjects.first { $0.id == link.from }?.name ?? "") + " → " + (target?.name ?? ""))
-    Button(localized("Reverse")) {
-      let from = link.from
-      link.from = link.to
-      link.to = from
-      link.point = nil
-    }
     if link.kind == .extend {
       TextField(localized("Condition"), text: $link.condition.optionalText)
       Toggle(localized("Show condition"), isOn: $link.showCondition.fallback(true))
@@ -77,6 +79,7 @@ struct MemberEditor: View {
   @State var text: String
   @State var failure: String?
   @FocusState var focused: Bool
+  let projectMembers: [Member]
   let original: String
   let revision: UUID
   init(editor: Editor, project: Project, item: Classifier, operations: Bool) {
@@ -84,7 +87,8 @@ struct MemberEditor: View {
     revision = editor.revision
     owner = item.id
     self.operations = operations
-    original = (item.members ?? []).filter { ($0.kind == .operation) == operations }.map(
+    projectMembers = (item.members ?? []).filter { ($0.kind == .operation) == operations }
+    original = projectMembers.map(
       project.signature
     ).joined(separator: "\n")
     _text = State(initialValue: original)
@@ -93,6 +97,29 @@ struct MemberEditor: View {
     HStack {
       Text(localized(operations ? "Operations" : "Attributes")).font(.headline)
       Spacer()
+      if let diagram = editor.diagram,
+        let node = diagram.nodes.first(where: { $0.elementId == owner })
+      {
+        let hidden = (operations ? node.hideOperations : node.hideAttributes) == true
+        Button {
+          editor.edit { try $0.togglingSection(owner, in: diagram.id, operations: operations) }
+        } label: {
+          Image(systemName: hidden ? "eye.slash" : "eye")
+        }.buttonStyle(.plain).help(localized("Hide / Show"))
+        Menu {
+          ForEach(projectMembers, id: \.id) { member in
+            Menu(member.name) {
+              Button(localized("Properties…")) { editor.properties = .member(member.id) }
+              Button(localized("Hide / Show")) {
+                editor.edit { try $0.toggleMember(member.id, of: owner, in: diagram.id) }
+              }
+            }
+          }
+        } label: {
+          Image(systemName: "ellipsis")
+        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().disabled(
+          projectMembers.isEmpty)
+      }
       if text != original { Button(localized("Apply")) { save() } }
       Button {
         editor.properties = .newMember(owner, operations ? .operation : .attribute)

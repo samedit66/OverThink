@@ -19,7 +19,22 @@ struct Validator {
       !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "Empty name for \(id)")
   }
 
-  func style(_ key: String?) throws {
+  func checkStyle(_ value: Style, _ name: String) throws {
+    try require(!name.isEmpty && (value.lineWidth ?? 1) > 0, "Invalid style \(name)")
+    if let arrow = value.arrow {
+      try require(
+        [arrow.width, arrow.length, arrow.dash, arrow.spacing].allSatisfy {
+          (0.1...512).contains($0 ?? 1)
+        } && (0...512).contains(arrow.radius ?? 0), "Invalid arrow dimensions")
+    }
+    for color in [
+      value.fill, value.stroke, value.text, value.arrow?.headFill, value.arrow?.headStroke,
+    ].compactMap({ $0 }) {
+      try require(color.wholeMatch(of: /#[a-fA-F0-9]{6}/) != nil, "Invalid color \(color)")
+    }
+  }
+  func style(_ key: String?, _ local: Style?) throws {
+    if let local { try checkStyle(local, "local") }
     if let key { try require(styles[key] != nil, "Unknown style \(key)") }
   }
 
@@ -44,12 +59,7 @@ struct Validator {
   mutating func validate(_ doc: Document) throws {
     try register(doc.id, doc.name)
     try validateSubjects(doc)
-    for (name, value) in styles {
-      try require(!name.isEmpty && (value.lineWidth ?? 1) > 0, "Invalid style \(name)")
-      for color in [value.fill, value.stroke, value.text].compactMap({ $0 }) {
-        try require(color.wholeMatch(of: /#[a-fA-F0-9]{6}/) != nil, "Invalid color \(color)")
-      }
-    }
+    for (name, value) in styles { try checkStyle(value, name) }
     var names: [String: Set<String>] = [:]
     for item in doc.model.classes {
       try register(item.id, item.name)
@@ -85,6 +95,7 @@ struct Validator {
       try register(diagram.id, diagram.name)
       for box in diagram.containers ?? [] {
         try register(box.id, box.name)
+        try style(box.style, box.overrides)
         try require(
           diagram.type != .sequence && box.width >= 100 && box.height >= 60
             && [box.x, box.y, box.width, box.height].allSatisfy { abs($0) < 1e9 },
@@ -92,7 +103,7 @@ struct Validator {
       }
       for note in diagram.notes ?? [] {
         try register(note.id, note.text)
-        try style(note.style)
+        try style(note.style, note.overrides)
         if let anchor = note.anchorId {
           try require(
             diagram.nodes.contains { $0.elementId == anchor }
@@ -136,7 +147,7 @@ struct Validator {
         abs(node.x ?? 0) < 1e9 && abs(node.y ?? 0) < 1e9 && (node.x == nil) == (node.y == nil)
           && (node.width ?? 1) > 0 && (node.height ?? 1) > 0
           && (node.pinned != true || node.x != nil), "Invalid geometry for \(node.elementId)")
-      try style(node.style)
+      try style(node.style, node.overrides)
       let members = Set((classes[node.elementId]?.members ?? []).map(\.id))
       try require(Set(node.hiddenMembers ?? []).isSubset(of: members), "Unknown hidden member")
     }
@@ -157,7 +168,12 @@ struct Validator {
     }
     for route in diagram.routes ?? [] {
       try require(edges.remove(route.relationId) != nil, "Invalid or duplicate route")
-      try style(route.style)
+      try validateLabel(route.label)
+      try require(
+        [route.source, route.target].allSatisfy { (0...1).contains($0?.fraction ?? 0.5) }
+          && route.points.allSatisfy { abs($0.x) < 1e9 && abs($0.y) < 1e9 },
+        "Invalid route geometry")
+      try style(route.style, route.overrides)
     }
   }
 
@@ -166,7 +182,7 @@ struct Validator {
     for p in sequence.participants {
       try register(p.id, p.name ?? classes[p.classId ?? p.id]?.name ?? "")
       if let id = p.classId { try require(classes[id] != nil, "Unknown participant class \(id)") }
-      try style(p.style)
+      try style(p.style, p.overrides)
       participants[p.id] = p
     }
     try validate(sequence.events, participants)
@@ -177,7 +193,8 @@ struct Validator {
   ) throws {
     for event in events {
       try register(event.id)
-      try style(event.style)
+      try validateLabel(event.label)
+      try style(event.style, event.overrides)
       try require((event.gap ?? 0) >= 0, "Negative gap")
       switch event.kind {
       case .alt, .par, .opt, .loop:

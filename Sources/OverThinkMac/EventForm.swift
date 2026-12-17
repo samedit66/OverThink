@@ -5,7 +5,7 @@ struct EventForm: View {
   @Binding var item: SequenceDiagram.Event
   let sequence: SequenceDiagram
   let classes: [Classifier]
-  let styles: [String]
+  let styles: [String]?
   var kinds: [SequenceDiagram.Event.Kind] {
     if item.branches != nil { return [.alt, .opt, .loop, .par] }
     if item.from == nil { return [.activate, .deactivate, .note] }
@@ -39,7 +39,7 @@ struct EventForm: View {
       TextField(localized("Text"), text: $item.text.optionalText)
     }
     TextField(localized("Extra gap"), value: $item.gap, format: .number)
-    StylePicker(names: styles, value: $item.style)
+    if let styles { StylePicker(names: styles, value: $item.style) }
   }
   func participant(_ name: String, _ binding: Binding<UUID?>) -> some View {
     Picker(localized(name), selection: binding) {

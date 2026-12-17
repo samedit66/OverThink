@@ -11,6 +11,6 @@
 <text x="395.0" y="31.0" font-weight="700" font-size="16.0" fill="#19171E">User</text>
 <polyline points="325.0,50.0 501.0,50.0" stroke="#19171E" stroke-width="1.0" stroke-dasharray="none" fill="none"/>
 <polyline points="325.0,76.0 501.0,76.0" stroke="#19171E" stroke-width="1.0" stroke-dasharray="none" fill="none"/>
-<polyline points="213.0,102.0 269.0,102.0 269.0,51.0 325.0,51.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="213.0,102.0 262.0,102.0 263.33,101.93 264.52,101.72 265.57,101.37 266.48,100.88 267.25,100.25 267.88,99.48 268.37,98.57 268.72,97.52000000000001 268.93,96.33 269.0,95.0 269.0,58.0 269.07,56.669999999999995 269.28,55.480000000000004 269.63,54.43 270.12,53.52 270.75,52.75 271.52,52.12 272.43,51.63 273.48,51.28 274.67,51.07 276.0,51.0 325.0,51.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
 <text x="270.0" y="41.0" font-weight="400" font-size="12.0" fill="#19171E">user 0..1</text>
 </svg>

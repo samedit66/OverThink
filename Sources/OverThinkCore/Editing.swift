@@ -222,7 +222,7 @@ extension Project {
         view.relations.removeAll {
           ids.contains($0) || links[$0]?.from == element || links[$0]?.to == element
         }
-        view.routes?.removeAll { ids.contains($0.relationId) }
+        view.routes?.removeAll { !view.relations.contains($0.relationId) }
       }
     }
   }

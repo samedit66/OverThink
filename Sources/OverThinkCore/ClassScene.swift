@@ -29,7 +29,7 @@ extension Scene {
     var column = 0
     for node in diagram.nodes.sorted(by: { $0.x != nil && $1.x == nil }) {
       guard let item = project.classes[node.elementId] else { throw ProjectError("Unknown class") }
-      let style = node.style.flatMap { project.document.styles?[$0] }
+      let style = node.resolved(project)
       var captions = item.stereotypes ?? []
       if item.kind != .class { captions.insert(item.kind.rawValue, at: 0) }
       let caption = captions.map { "«\($0)»" }.joined(separator: " ")
@@ -131,7 +131,12 @@ extension Scene {
       guard let edge = project.relations[id], let a = frames[edge.from], let b = frames[edge.to]
       else { continue }
       let route = diagram.routes?.first { $0.relationId == id }
-      let points = connector(a, b, route?.points ?? [], id, lines)
+      let edgeStyle = route?.resolved(project)
+      let fallback = connector(a, b, route?.points ?? [], id, lines)
+      let geometry = ArrowGeometry(
+        a, b, route: route, style: edgeStyle, fallback: fallback, lane: lane(edge.from, edge.to))
+      vertices[id] = geometry.vertices
+      let points = geometry.path
       let segments = segments(points)
       if segments.contains(where: { r in lines.contains { crosses(r, $0) } }) {
         warnings.append("Route intersection: \(id)")
@@ -141,7 +146,10 @@ extension Scene {
       }
       lines += segments
       let firstShape = shapes.count
-      arrow(points, edge.kind, style: route?.style.flatMap { project.document.styles?[$0] })
+      arrow(points, edge.kind, id: id, style: edgeStyle, crossings: diagram.crossings ?? .normal)
+      caption(
+        route?.label?.title ?? "", id: id, options: route?.label,
+        color: edgeStyle?.text ?? palette.foreground)
       for (end, p, q) in [
         (edge.fromEnd, points[0], points[1]),
         (edge.toEnd, points[points.count - 1], points[points.count - 2]),
@@ -154,7 +162,9 @@ extension Scene {
             CGPoint(x: tx, y: ty), CGPoint(x: tx, y: p.y + 22), CGPoint(x: tx, y: p.y - 28),
             CGPoint(x: tx, y: p.y + 40),
           ]
-          let candidates = positions.map { Shape.text(text, $0, size: 12, ink: palette.foreground) }
+          let candidates = positions.map {
+            Shape.text(text, $0, size: 12, ink: edgeStyle?.text ?? palette.foreground)
+          }
           let chosen = candidates.first { shape in
             let rect = shape.frame.insetBy(dx: -1, dy: -1)
             return !frames.values.contains(where: rect.intersects)

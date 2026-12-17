@@ -4,6 +4,7 @@ import SwiftUI
 struct Workspace: View {
   @Bindable var editor: Editor
   @Environment(\.undoManager) var undo
+  @AppStorage("showArrowBar") var showArrowBar = true
   @State var showInspector = true
   @State private var columns: NavigationSplitViewVisibility = .detailOnly
 
@@ -16,20 +17,31 @@ struct Workspace: View {
 
   var body: some View {
     NavigationSplitView(columnVisibility: $columns) {
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: 4) {
-          Text(localized("Diagrams")).font(.caption.bold()).foregroundStyle(.secondary).padding(
-            .leading, 8)
-          ForEach(editor.project?.diagrams ?? [], id: \.id) { diagram in
-            DiagramRow(editor: editor, diagram: diagram)
+      VStack(spacing: 0) {
+        Picker("", selection: $editor.stylesTab) {
+          Text(localized("Diagrams")).tag(false)
+          Text(localized("Styles")).tag(true)
+        }.labelsHidden().pickerStyle(.segmented).padding(12)
+        ScrollView {
+          if editor.stylesTab {
+            StyleLibrary(editor: editor)
+          } else {
+            LazyVStack(alignment: .leading, spacing: 4) {
+              ForEach(editor.project?.diagrams ?? [], id: \.id) { diagram in
+                DiagramRow(editor: editor, diagram: diagram)
+              }
+            }.padding(.horizontal, 12)
           }
-        }.padding(12)
-      }
-      .navigationSplitViewColumnWidth(min: 170, ideal: 210)
-      .safeAreaInset(edge: .bottom) {
-        Button(localized("Add Diagram"), systemImage: "plus") { editor.action = "Diagram" }
-          .disabled(editor.project == nil || editor.readOnly).padding()
-      }
+        }
+        if !editor.stylesTab {
+          Button(localized("Add Diagram"), systemImage: "plus") { editor.action = "Diagram" }
+            .disabled(editor.project == nil || editor.readOnly).padding()
+        }
+      }.navigationSplitViewColumnWidth(min: 190, ideal: 225)
+        .onChange(of: editor.stylesTab) { if editor.stylesTab { columns = .all } }
+        .onChange(of: editor.editingStyle) {
+          if editor.editingStyle != nil { showInspector = true }
+        }
     } detail: {
       if editor.diagram == nil {
         Welcome(editor: editor)
@@ -40,6 +52,24 @@ struct Workspace: View {
           offset: editor.offset
         )
         .background(.white)
+        .overlay(alignment: .topLeading) {
+          if showArrowBar, !editor.readOnly, let id = editor.selectedConnection,
+            let view = editor.diagram, let appearance = view.appearance(id),
+            let points = editor.preview?.connectionPoints(id), !points.isEmpty
+          {
+            let a = points[(points.count - 1) / 2]
+            let b = points[points.count / 2]
+            let p = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+            ArrowBar(editor: editor, id: id, diagram: view, value: appearance)
+              .offset(
+                x: max(
+                  8, min(editor.viewport.width - 238, p.x * editor.zoom + editor.offset.width - 115)
+                ),
+                y: max(
+                  8,
+                  min(editor.viewport.height - 100, p.y * editor.zoom + editor.offset.height - 65)))
+          }
+        }
         .dropDestination(for: String.self) { values, p in
           guard let value = values.first, value.hasPrefix("overthink-tool:"), !editor.readOnly
           else { return false }
@@ -147,6 +177,7 @@ struct Workspace: View {
           .keyboardShortcut("k")
           .disabled(editor.current == nil || editor.readOnly)
         Menu(localized("Layout"), systemImage: "rectangle.3.group") {
+          Toggle(localized("Quick arrow bar"), isOn: $showArrowBar)
           Picker(localized("Mode"), selection: $editor.layoutMode) {
             Text(localized("Hybrid")).tag(Project.LayoutMode.hybrid)
             Text(localized("Automatic")).tag(Project.LayoutMode.automatic)

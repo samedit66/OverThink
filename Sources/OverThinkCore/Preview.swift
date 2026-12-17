@@ -30,7 +30,7 @@ public struct Preview {
   package func relations(at point: CGPoint, tolerance: CGFloat) -> [UUID] {
     scene.relationShapes.reversed().compactMap { relation in
       let hit = relation.shapes.contains { shape in
-        guard case .path(let points, _, _, let fill, let width) = shape else {
+        guard case .path(let points, _, _, let fill, let width, _) = shape else {
           return shape.frame.contains(point)
         }
         let radius = width / 2 + tolerance
@@ -51,12 +51,10 @@ public struct Preview {
   }
 
   package func connectionPoints(_ id: UUID) -> [CGPoint]? {
-    guard let connection = scene.relationShapes.first(where: { $0.id == id }) else { return nil }
-    for shape in connection.shapes {
-      if case .path(let points, _, _, _, _) = shape { return points }
-    }
-    return nil
+    scene.arrowPaths[id]
   }
+  package func handles(_ id: UUID) -> [CGPoint]? { scene.vertices[id] }
+  package func labelFrame(_ id: UUID) -> CGRect? { scene.labelFrames[id] }
 
   public var messageFrames: [UUID: CGRect] { scene.messageFrames }
   var boxes: [Box] = []
@@ -77,7 +75,7 @@ public struct Preview {
       } else {
         boxes = try scene.classes(diagram, project)
       }
-      scene.backgrounds(diagram)
+      scene.backgrounds(diagram, project)
     }
     for note in diagram.notes ?? [] {
       let anchor = note.anchorId.flatMap { scene.frames[$0] }
@@ -108,7 +106,7 @@ public struct Preview {
             [edge(anchor, toward: rect), edge(rect, toward: anchor)], dash: true,
             stroke: palette.noteStroke, width: 1))
       }
-      let style = note.style.flatMap { project.document.styles?[$0] }
+      let style = note.resolved(project)
       if scene.frames.values.contains(where: { $0.intersects(rect) }) {
         scene.warnings.append("Note overlaps element: \(note.id)")
       }

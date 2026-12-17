@@ -10,7 +10,6 @@ enum PropertyTarget: Identifiable {
   case relation(UUID)
   case note(UUID)
   case event(UUID)
-  case style(String)
   var id: String { String(describing: self) }
   var title: String {
     switch self {
@@ -22,7 +21,6 @@ enum PropertyTarget: Identifiable {
     case .relation: localized("Relation")
     case .note: localized("Note")
     case .event: localized("Event")
-    case .style(let name): localized("Style") + " · " + name
     }
   }
 }
@@ -184,18 +182,7 @@ struct ClassForm: View {
     }
     Section(localized("On this diagram")) {
       StylePicker(names: styles, value: $node.style)
-      TextField("X", value: $node.x, format: .number)
-      TextField("Y", value: $node.y, format: .number)
-      TextField(localized("Width"), value: $node.width, format: .number)
-      TextField(localized("Height"), value: $node.height, format: .number)
-      Toggle(localized("Pin position"), isOn: $node.pinned.fallback(false)).onChange(
-        of: node.pinned
-      ) {
-        if node.pinned == true, let frame {
-          node.x = node.x ?? Double(frame.minX)
-          node.y = node.y ?? Double(frame.minY)
-        }
-      }
+      GeometryFields(node: $node, frame: frame)
       Toggle(localized("Hide attributes"), isOn: $node.hideAttributes.fallback(false))
       Toggle(localized("Hide operations"), isOn: $node.hideOperations.fallback(false))
     }
@@ -207,21 +194,25 @@ struct RelationForm: View {
   @Binding var edge: Relation
   @Binding var route: Route
   let classes: [Classifier]
-  let styles: [String]
+  let styles: [String]?
   var body: some View {
     KindPicker(kind: $edge.kind)
-    endpoint("Source", $edge.from, $edge.fromEnd)
-    endpoint("Target", $edge.to, $edge.toEnd)
-    Section(localized("Route on this diagram")) {
-      StylePicker(names: styles, value: $route.style)
-      ForEach(route.points.indices, id: \.self) { i in
-        HStack {
-          TextField("X", value: $route.points[i].x, format: .number)
-          TextField("Y", value: $route.points[i].y, format: .number)
-          Button(localized("Remove")) { route.points.remove(at: i) }
+    DisclosureGroup(localized("Roles and multiplicities")) {
+      endpoint("Source", $edge.from, $edge.fromEnd)
+      endpoint("Target", $edge.to, $edge.toEnd)
+    }
+    if styles != nil {
+      Section(localized("Route on this diagram")) {
+        if let styles { StylePicker(names: styles, value: $route.style) }
+        ForEach(route.points.indices, id: \.self) { i in
+          HStack {
+            TextField("X", value: $route.points[i].x, format: .number)
+            TextField("Y", value: $route.points[i].y, format: .number)
+            Button(localized("Remove")) { route.points.remove(at: i) }
+          }
         }
+        Button(localized("Add Bend")) { route.addPoint() }
       }
-      Button(localized("Add Bend")) { route.addPoint() }
     }
   }
   func endpoint(_ label: String, _ id: Binding<UUID>, _ end: Binding<Relation.End?>) -> some View {
@@ -230,7 +221,16 @@ struct RelationForm: View {
         ForEach(classes, id: \.id) { Text($0.name).tag($0.id) }
       }
       TextField(localized("Role"), text: end.fallback(.empty()).role.optionalText)
-      TextField(localized("Multiplicity"), text: end.fallback(.empty()).multiplicity.optionalText)
+      HStack {
+        TextField(localized("Multiplicity"), text: end.fallback(.empty()).multiplicity.optionalText)
+        Menu {
+          ForEach(["1", "0..1", "*", "0..*", "1..*", "n..m"], id: \.self) { m in
+            Button(m) { end.fallback(.empty()).multiplicity.wrappedValue = m }
+          }
+        } label: {
+          Image(systemName: "chevron.down")
+        }.menuStyle(.borderlessButton).fixedSize()
+      }
     }
   }
 }
@@ -238,6 +238,7 @@ struct RelationForm: View {
 struct Properties: View {
   let editor: Editor
   let embedded: Bool
+  let metadata: Bool
   let revision: UUID
   @State private var changed = false
   private func tracked<T>(_ binding: Binding<T>) -> Binding<T> {
@@ -246,6 +247,7 @@ struct Properties: View {
       set: { value in
         binding.wrappedValue = value
         changed = true
+        if embedded { apply(previewOnly: true) }
       })
   }
   let target: PropertyTarget
@@ -258,8 +260,11 @@ struct Properties: View {
   @State private var failure: String?
   @Environment(\.dismiss) private var dismiss
 
-  init(editor: Editor, project: Project, index: Int, target: PropertyTarget, embedded: Bool = false)
-  {
+  init(
+    editor: Editor, project: Project, index: Int, target: PropertyTarget, embedded: Bool = false,
+    metadata: Bool = false
+  ) {
+    self.metadata = metadata
     self.embedded = embedded
     revision = editor.revision
     self.editor = editor
@@ -286,8 +291,10 @@ struct Properties: View {
       VStack(alignment: .leading, spacing: 9) {
         fields
         if let failure { Text(failure).foregroundStyle(.red) }
-        Button(localized("Apply")) { apply() }.buttonStyle(.borderedProminent).disabled(!changed)
-      }.background(
+
+      }.frame(maxWidth: .infinity, alignment: .leading).onDisappear {
+        if changed && editor.revision == revision { editor.rebuild() }
+      }.onSubmit { if changed { apply() } }.background(
         CommitOnOutsideClick {
           if changed && !editor.readOnly && revision == editor.revision { apply() }
         })
@@ -313,6 +320,11 @@ struct Properties: View {
     case .diagram:
       TextField(localized("Project"), text: $draft.name)
       TextField(localized("Diagram"), text: diagram.name)
+      if diagram.wrappedValue.type != .sequence {
+        Picker(localized("Crossings"), selection: diagram.crossings.fallback(.normal)) {
+          ForEach(Crossings.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
+        }
+      }
       if let seq = Binding(diagram.sequence) {
         Toggle(localized("Number messages"), isOn: seq.numbered.fallback(false))
         Toggle(localized("Automatic activations"), isOn: seq.autoActivate.fallback(false))
@@ -323,8 +335,8 @@ struct Properties: View {
       if let list = Binding(document.model.subjects),
         let i = list.wrappedValue.firstIndex(where: { $0.id == id })
       {
-        SubjectFields(item: list[i], diagrams: draft.diagrams)
-        if let j = diagram.wrappedValue.nodes.firstIndex(where: { $0.elementId == id }) {
+        SubjectFields(item: list[i], diagrams: draft.diagrams, metadata: embedded ? metadata : nil)
+        if !metadata, let j = diagram.wrappedValue.nodes.firstIndex(where: { $0.elementId == id }) {
           if !list[i].wrappedValue.actor {
             Picker(localized("system"), selection: diagram.nodes[j].container) {
               Text(localized("None")).tag(UUID?.none)
@@ -337,29 +349,67 @@ struct Properties: View {
               diagram.nodes[j].pinned.wrappedValue = nil
             }
           }
-          StylePicker(names: styles, value: diagram.nodes[j].style)
+          if !embedded { StylePicker(names: styles, value: diagram.nodes[j].style) }
         }
       } else if let boxes = Binding(diagram.containers),
         let i = boxes.wrappedValue.firstIndex(where: { $0.id == id })
       {
-        TextField(localized("Name"), text: boxes[i].name)
-        TextField(localized("Width"), value: boxes[i].width, format: .number)
-        TextField(localized("Height"), value: boxes[i].height, format: .number)
+        if metadata {
+          TextField(localized("Description"), text: boxes[i].details.optionalText, axis: .vertical)
+        } else {
+          TextField(localized("Name"), text: boxes[i].name)
+          TextField(localized("Width"), value: boxes[i].width, format: .number)
+          TextField(localized("Height"), value: boxes[i].height, format: .number)
+        }
       } else if let i = classes.firstIndex(where: { $0.id == id }),
         let j = diagram.wrappedValue.nodes.firstIndex(where: { $0.elementId == id })
       {
-        ClassForm(
-          item: document.model.classes[i], node: diagram.nodes[j], styles: styles,
-          frame: editor.preview?.frames[id])
+        if embedded {
+          let item = document.model.classes[i]
+          if metadata {
+            Text(classes[i].name).font(.headline)
+            Text(localized("Package")).font(.caption)
+            HStack {
+              TextField(localized("Package"), text: item.package.optionalText)
+              Menu {
+                Button(localized("None")) { item.package.wrappedValue = nil }
+                ForEach(diagram.wrappedValue.containers ?? [], id: \.id) { box in
+                  Button(box.name) { item.package.wrappedValue = box.name }
+                }
+              } label: {
+                Image(systemName: "chevron.down")
+              }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            }
+            TagEditor(tags: item.stereotypes)
+            TextField(localized("Description"), text: item.details.optionalText, axis: .vertical)
+              .lineLimit(2...6)
+            SourceFields(source: item.source)
+          } else {
+            Text(localized("Name")).font(.caption)
+            TextField(localized("Name"), text: item.name)
+            KindPicker(kind: item.kind)
+            DisclosureGroup(localized("Position and size")) {
+              GeometryFields(node: diagram.nodes[j], frame: editor.preview?.frames[id])
+            }
+          }
+        } else {
+          ClassForm(
+            item: document.model.classes[i], node: diagram.nodes[j], styles: styles,
+            frame: editor.preview?.frames[id])
+        }
       } else if let seq = Binding(diagram.sequence),
         let j = seq.wrappedValue.participants.firstIndex(where: { $0.id == id })
       {
         let p = seq.participants[j]
-        TextField(localized("Name or alias"), text: p.name.optionalText)
-        KindPicker(kind: p.kind)
-        ClassPicker(classes: classes, value: p.classId)
-        TextField("X", value: p.x, format: .number)
-        StylePicker(names: styles, value: p.style)
+        if metadata {
+          TextField(localized("Description"), text: p.details.optionalText, axis: .vertical)
+        } else {
+          TextField(localized("Name or alias"), text: p.name.optionalText)
+          KindPicker(kind: p.kind)
+          ClassPicker(classes: classes, value: p.classId)
+          TextField("X", value: p.x, format: .number)
+          if !embedded { StylePicker(names: styles, value: p.style) }
+        }
       }
     case .newMember:
       if let binding = Binding($newMember) { MemberForm(item: binding, classes: classes) }
@@ -382,7 +432,8 @@ struct Properties: View {
         let binding = Binding(tracked($route))
       {
         RelationForm(
-          edge: document.model.relations[i], route: binding, classes: classes, styles: styles)
+          edge: document.model.relations[i], route: binding, classes: classes,
+          styles: embedded ? nil : styles)
       }
     case .note(let id):
       if let notes = Binding(diagram.notes),
@@ -407,7 +458,7 @@ struct Properties: View {
         }
         TextField("X", value: notes[i].x, format: .number)
         TextField("Y", value: notes[i].y, format: .number)
-        StylePicker(names: styles, value: notes[i].style)
+        if !embedded { StylePicker(names: styles, value: notes[i].style) }
         Button(localized("Remove Note"), role: .destructive) {
           notes.wrappedValue.remove(at: i)
           apply()
@@ -415,20 +466,14 @@ struct Properties: View {
       }
     case .event:
       if let binding = Binding(tracked($event)), let sequence = diagram.wrappedValue.sequence {
-        EventForm(item: binding, sequence: sequence, classes: classes, styles: styles)
+        EventForm(
+          item: binding, sequence: sequence, classes: classes, styles: embedded ? nil : styles)
       }
-    case .style(let name):
-      if let styles = Binding($draft.styles), let style = Binding(styles[name]) {
-        TextField(localized("Fill"), text: style.fill.optionalText)
-        TextField(localized("Stroke"), text: style.stroke.optionalText)
-        TextField(localized("Text"), text: style.text.optionalText)
-        TextField(localized("Line width"), value: style.lineWidth, format: .number)
-        Text(localized("Colors use #RRGGBB. Changes apply throughout this project.")).font(.caption)
-      }
+
     }
   }
 
-  func apply() {
+  func apply(previewOnly: Bool = false) {
     do {
       var copy = draft
       if case .newMember(let owner, _) = target, let newMember,
@@ -461,6 +506,9 @@ struct Properties: View {
         let cleaned = copy.model.subjects?[i].points?.filter { !$0.isEmpty }
         copy.model.subjects?[i].points = cleaned
       }
+      if case .element(let id) = target, let project = editor.project {
+        copy.reconcilePackage(of: id, from: project.document)
+      }
       var result = try Project(document: copy)
       if case .element(let id) = target,
         let box = copy.diagrams[index].containers?.first(where: { $0.id == id }),
@@ -470,9 +518,37 @@ struct Properties: View {
       }
       if let event { result = try result.updatingEvent(event, in: copy.diagrams[index].id) }
       guard revision == editor.revision else { return }
+      if previewOnly {
+        editor.preview = try OverThinkCore.Preview(
+          project: result, diagram: result.diagrams[index], palette: .editor)
+        failure = nil
+        return
+      }
       try editor.apply(result)
       changed = false
       if !embedded { dismiss() }
-    } catch { failure = errorMessage(error) }
+    } catch {
+      if embedded { editor.rebuild() }
+      failure = errorMessage(error)
+    }
+  }
+}
+
+struct GeometryFields: View {
+  @Binding var node: Node
+  let frame: CGRect?
+  var body: some View {
+    TextField("X", value: $node.x, format: .number)
+    TextField("Y", value: $node.y, format: .number)
+    TextField(localized("Width"), value: $node.width, format: .number)
+    TextField(localized("Height"), value: $node.height, format: .number)
+    Toggle(localized("Pin position"), isOn: $node.pinned.fallback(false)).onChange(
+      of: node.pinned
+    ) {
+      if node.pinned == true, let frame {
+        node.x = node.x ?? Double(frame.minX)
+        node.y = node.y ?? Double(frame.minY)
+      }
+    }
   }
 }

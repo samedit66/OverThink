@@ -114,6 +114,9 @@
         "lineWidth": {
           "type": "number",
           "exclusiveMinimum": 0
+        },
+        "arrow": {
+          "$ref": "#/$defs/arrow"
         }
       }
     },
@@ -269,6 +272,9 @@
         },
         "source": {
           "$ref": "#/$defs/source"
+        },
+        "details": {
+          "type": "string"
         }
       }
     },
@@ -378,6 +384,9 @@
           "type": "string",
           "format": "uuid",
           "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+        },
+        "overrides": {
+          "$ref": "#/$defs/style"
         }
       },
       "dependentRequired": {
@@ -426,6 +435,12 @@
           "type": "number"
         },
         "style": {
+          "type": "string"
+        },
+        "overrides": {
+          "$ref": "#/$defs/style"
+        },
+        "details": {
           "type": "string"
         }
       }
@@ -508,6 +523,12 @@
         },
         "style": {
           "type": "string"
+        },
+        "overrides": {
+          "$ref": "#/$defs/style"
+        },
+        "label": {
+          "$ref": "#/$defs/arrowLabel"
         }
       }
     },
@@ -619,6 +640,28 @@
               },
               "style": {
                 "type": "string"
+              },
+              "overrides": {
+                "$ref": "#/$defs/style"
+              },
+              "label": {
+                "$ref": "#/$defs/arrowLabel"
+              },
+              "source": {
+                "$ref": "#/$defs/anchor"
+              },
+              "target": {
+                "$ref": "#/$defs/anchor"
+              },
+              "routing": {
+                "enum": [
+                  "auto",
+                  "straight",
+                  "orthogonal",
+                  "rounded",
+                  "bezier",
+                  "polyline"
+                ]
               }
             }
           }
@@ -655,6 +698,9 @@
               },
               "style": {
                 "type": "string"
+              },
+              "overrides": {
+                "$ref": "#/$defs/style"
               }
             }
           }
@@ -667,6 +713,13 @@
           "items": {
             "$ref": "#/$defs/container"
           }
+        },
+        "crossings": {
+          "enum": [
+            "normal",
+            "bridge",
+            "gap"
+          ]
         }
       },
       "if": {
@@ -838,6 +891,159 @@
         "height": {
           "type": "number",
           "minimum": 60
+        },
+        "details": {
+          "type": "string"
+        },
+        "style": {
+          "type": "string"
+        },
+        "overrides": {
+          "$ref": "#/$defs/style"
+        }
+      }
+    },
+    "arrow": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "free": {
+          "type": "boolean"
+        },
+        "pattern": {
+          "enum": [
+            "solid",
+            "dashed",
+            "dotted",
+            "dashDot"
+          ]
+        },
+        "start": {
+          "enum": [
+            "plain",
+            "open",
+            "filled",
+            "triangle",
+            "diamond",
+            "solidDiamond",
+            "circle",
+            "dot",
+            "cross",
+            "bar"
+          ]
+        },
+        "end": {
+          "enum": [
+            "plain",
+            "open",
+            "filled",
+            "triangle",
+            "diamond",
+            "solidDiamond",
+            "circle",
+            "dot",
+            "cross",
+            "bar"
+          ]
+        },
+        "length": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 512
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 512
+        },
+        "dash": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 512
+        },
+        "spacing": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 512
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 512
+        },
+        "headFill": {
+          "type": "string",
+          "pattern": "^#[A-Fa-f0-9]{6}$"
+        },
+        "headStroke": {
+          "type": "string",
+          "pattern": "^#[A-Fa-f0-9]{6}$"
+        },
+        "routing": {
+          "enum": [
+            "auto",
+            "straight",
+            "orthogonal",
+            "rounded",
+            "bezier",
+            "polyline"
+          ]
+        }
+      }
+    },
+    "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "side": {
+          "enum": [
+            "top",
+            "right",
+            "bottom",
+            "left"
+          ]
+        },
+        "fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "side"
+      ]
+    },
+    "arrowLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "position": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "size": {
+          "type": "number",
+          "minimum": 6,
+          "maximum": 96
+        },
+        "background": {
+          "type": "boolean"
+        },
+        "aligned": {
+          "type": "boolean"
+        },
+        "offset": {
+          "type": "number"
+        },
+        "dx": {
+          "type": "number"
+        },
+        "dy": {
+          "type": "number"
         }
       }
     }

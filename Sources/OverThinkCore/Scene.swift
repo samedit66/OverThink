@@ -40,19 +40,25 @@ private func color(_ hex: String) -> CGColor {
 }
 
 enum Shape {
-  case ellipse(CGRect, String, String)
+  case ellipse(CGRect, String, String, Double)
   case box(
     CGRect, fill: String? = "#FFFFFF", stroke: String = ink, width: Double = 1.5, radius: Double = 6
   )
   case path(
-    [CGPoint], dash: Bool = false, stroke: String = ink, fill: String? = nil, width: Double = 1.5)
+    [CGPoint], dash: Bool = false, stroke: String = ink, fill: String? = nil, width: Double = 1.5,
+    pattern: [Double]? = nil)
+  indirect case rotated(Shape, CGPoint, Double)
   case text(String, CGPoint, size: Double = 14, bold: Bool = false, ink: String = ink)
 
   var frame: CGRect {
     switch self {
-    case .ellipse(let r, _, _): return r
+    case .ellipse(let r, _, _, _): return r
     case .box(let rect, _, _, _, _): return rect
-    case .path(let points, _, _, _, _):
+    case .rotated(let item, let pivot, let angle):
+      return item.frame.applying(
+        CGAffineTransform(translationX: pivot.x, y: pivot.y).rotated(by: angle).translatedBy(
+          x: -pivot.x, y: -pivot.y))
+    case .path(let points, _, _, _, _, _):
       return points.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
     case .text(let value, let p, let size, let bold, _):
       return CGRect(x: p.x, y: p.y - size, width: measure(value, size, bold), height: size * 1.3)
@@ -63,11 +69,11 @@ enum Shape {
     c.saveGState()
     defer { c.restoreGState() }
     switch self {
-    case .ellipse(let r, let fill, let stroke):
+    case .ellipse(let r, let fill, let stroke, let width):
       c.setFillColor(color(fill))
       c.fillEllipse(in: r)
       c.setStrokeColor(color(stroke))
-      c.setLineWidth(1.5)
+      c.setLineWidth(width)
       c.strokeEllipse(in: r)
     case .box(let r, let fill, let stroke, let width, let radius):
       c.addPath(CGPath(roundedRect: r, cornerWidth: radius, cornerHeight: radius, transform: nil))
@@ -75,16 +81,25 @@ enum Shape {
       c.setLineWidth(width)
       if let fill { c.setFillColor(color(fill)) }
       c.drawPath(using: fill == nil ? .stroke : .fillStroke)
-    case .path(let points, let dash, let stroke, let fill, let width):
+    case .path(let points, let dash, let stroke, let fill, let width, let pattern):
       c.addLines(between: points)
       c.setStrokeColor(color(stroke))
       c.setLineWidth(width)
-      if dash { c.setLineDash(phase: 0, lengths: [6, 4]) }
+      if let pattern {
+        c.setLineDash(phase: 0, lengths: pattern.map { CGFloat($0) })
+      } else if dash {
+        c.setLineDash(phase: 0, lengths: [6, 4])
+      }
       if let fill {
         c.closePath()
         c.setFillColor(color(fill))
       }
       c.drawPath(using: fill == nil ? .stroke : .fillStroke)
+    case .rotated(let item, let pivot, let angle):
+      c.translateBy(x: pivot.x, y: pivot.y)
+      c.rotate(by: angle)
+      c.translateBy(x: -pivot.x, y: -pivot.y)
+      item.draw(c, line: nil)
     case .text(let value, let p, let size, let bold, let hex):
       c.setFillColor(color(hex))
       c.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
@@ -94,17 +109,21 @@ enum Shape {
   }
   var svg: String {
     switch self {
-    case .ellipse(let r, let fill, let stroke):
+    case .ellipse(let r, let fill, let stroke, let width):
       return
-        #"<ellipse cx="\#(r.midX)" cy="\#(r.midY)" rx="\#(r.width/2)" ry="\#(r.height/2)" fill="\#(fill)" stroke="\#(stroke)" stroke-width="1.5"/>"#
+        #"<ellipse cx="\#(r.midX)" cy="\#(r.midY)" rx="\#(r.width/2)" ry="\#(r.height/2)" fill="\#(fill)" stroke="\#(stroke)" stroke-width="\#(width)"/>"#
     case .box(let r, let fill, let stroke, let width, let radius):
       return
         #"<rect x="\#(r.minX)" y="\#(r.minY)" width="\#(r.width)" height="\#(r.height)" rx="\#(radius)" fill="\#(fill ?? "none")" stroke="\#(stroke)" stroke-width="\#(width)"/>"#
-    case .path(let points, let dash, let stroke, let fill, let width):
+    case .path(let points, let dash, let stroke, let fill, let width, let pattern):
+      let dashText = pattern?.map { String($0) }.joined(separator: " ") ?? (dash ? "6 4" : "none")
       let coords = points.map { "\($0.x),\($0.y)" }.joined(separator: " ")
       let tag = fill == nil ? "polyline" : "polygon"
       return
-        #"<\#(tag) points="\#(coords)" stroke="\#(stroke)" stroke-width="\#(width)" stroke-dasharray="\#(dash ? "6 4" : "none")" fill="\#(fill ?? "none")"/>"#
+        #"<\#(tag) points="\#(coords)" stroke="\#(stroke)" stroke-width="\#(width)" stroke-dasharray="\#(dashText)" fill="\#(fill ?? "none")"/>"#
+    case .rotated(let item, let pivot, let angle):
+      return
+        #"<g transform="rotate(\#(angle*180/Double.pi) \#(pivot.x) \#(pivot.y))">\#(item.svg)</g>"#
     case .text(let value, let p, let size, let bold, let hex):
       let escaped = value.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(
         of: "<", with: "&lt;"
@@ -121,6 +140,10 @@ struct Scene {
   var compartments: [UUID: [Compartment]] = [:]
   var containerFrames: [UUID: CGRect] = [:]
   var noteFrames: [UUID: CGRect] = [:]
+  var arrowPaths: [UUID: [CGPoint]] = [:]
+  var vertices: [UUID: [CGPoint]] = [:]
+  var labelFrames: [UUID: CGRect] = [:]
+  var lanes: [Set<UUID>: Int] = [:]
   var relationShapes: [(id: UUID, shapes: [Shape])] = []
   var messageFrames: [UUID: CGRect] = [:]
   var frames: [UUID: CGRect] = [:]
@@ -136,33 +159,6 @@ struct Scene {
         ink: color ?? palette.foreground))
   }
 
-  mutating func arrow(
-    _ points: [CGPoint], _ kind: Relation.Kind, style: Style? = nil, solid: Bool = false
-  ) {
-    let stroke = style?.stroke ?? palette.foreground
-    let width = style?.lineWidth ?? 1.5
-    shapes.append(
-      .path(points, dash: kind == .dependency || kind == .realization, stroke: stroke, width: width)
-    )
-    guard kind != .association, points.count >= 2 else { return }
-    let diamond = kind == .aggregation || kind == .composition
-    let path = diamond ? Array(points.reversed()) : points
-    let tip = path[path.count - 1]
-    let base = path[path.count - 2]
-    let angle = atan2(tip.y - base.y, tip.x - base.x)
-    func p(_ x: Double, _ y: Double) -> CGPoint {
-      CGPoint(
-        x: tip.x - x * cos(angle) - y * sin(angle), y: tip.y - x * sin(angle) + y * cos(angle))
-    }
-    var head = [p(12, -6), tip, p(12, 6)]
-    if diamond { head.append(p(24, 0)) }
-    let open = kind == .dependency || kind == .directedAssociation
-    shapes.append(
-      .path(
-        head, stroke: stroke,
-        fill: solid ? stroke : (open ? nil : (kind == .composition ? stroke : "#FFFFFF")),
-        width: width))
-  }
 }
 
 extension Project {

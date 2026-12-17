@@ -32,6 +32,8 @@ package struct UseLink: Codable, Sendable {
 package struct Container: Codable, Sendable {
   package let id: UUID
   package var name: String
+  package var details, style: String?
+  package var overrides: Style?
   package var x, y, width, height: Double
   package init(id: UUID, name: String, x: Double, y: Double, width: Double, height: Double) {
     self.id = id

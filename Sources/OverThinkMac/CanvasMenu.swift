@@ -75,6 +75,17 @@ extension Board {
         }
         add("Connect…") { editor.action = "Connect" }
         add("Duplicate") { editor.duplicate() }
+        add("Copy UUID") {
+          NSPasteboard.general.clearContents()
+          NSPasteboard.general.setString(id.uuidString, forType: .string)
+        }
+        if let diagram = editor.diagram, let value = diagram.appearance(id) {
+          add("Save as style…") {
+            if let base = editor.project?.appearanceBase(for: id, in: diagram) {
+              editor.createStyle(value.local.over(base), assign: id)
+            }
+          }
+        }
         add("Attach Note…") {
           editor.noteAnchor = id
           editor.action = "Note"

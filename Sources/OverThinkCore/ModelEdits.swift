@@ -4,24 +4,11 @@ extension Project {
   public var styleNames: [String] { (document.styles ?? [:]).keys.sorted() }
 
   public func styled(_ element: UUID, in diagram: UUID, style: String?) throws -> Project {
-    try modifying(diagram) { view, _ in
-      if let index = view.nodes.firstIndex(where: { $0.elementId == element }) {
-        view.nodes[index].style = style
-      } else if let i = view.sequence?.participants.firstIndex(where: { $0.id == element }) {
-        view.sequence?.participants[i].style = style
-      } else {
-        throw ProjectError("Unknown selection")
-      }
-    }
+    try applying(Appearance(name: style), to: element, in: diagram)
   }
 
   public func addingStyle(_ name: String, fill: String) throws -> Project {
-    var copy = document
-    var styles = copy.styles ?? [:]
-    guard styles[name] == nil else { throw ProjectError("Style already exists") }
-    styles[name] = Style(fill: fill, stroke: nil, text: nil, lineWidth: nil)
-    copy.styles = styles
-    return try Project(document: copy, unknownField: unknownField)
+    try savingStyle(Style(fill: fill), named: name)
   }
 
   public func members(of id: UUID) -> [(id: UUID, name: String, signature: String)] {
@@ -219,5 +206,21 @@ extension Project {
     while let next = iterator.next() { merged.append(next) }
     copy.model.classes[index].members = merged
     return try Project(document: copy, unknownField: unknownField)
+  }
+}
+
+extension Document {
+  // A metadata edit must not move existing views or attach them to a distant frame.
+  package mutating func reconcilePackage(of id: UUID, from original: Document) {
+    guard let item = model.classes.first(where: { $0.id == id }),
+      item.package != original.model.classes.first(where: { $0.id == id })?.package
+    else { return }
+    for i in diagrams.indices {
+      guard let j = diagrams[i].nodes.firstIndex(where: { $0.elementId == id }),
+        let owner = diagrams[i].nodes[j].container,
+        diagrams[i].containers?.first(where: { $0.id == owner })?.name != item.package
+      else { continue }
+      diagrams[i].nodes[j].container = nil
+    }
   }
 }

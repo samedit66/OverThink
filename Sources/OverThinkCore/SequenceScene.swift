@@ -39,7 +39,7 @@ extension Scene {
       centers[p.id] = rect.midX
       previousX = rect.midX
       next = max(next, rect.maxX + 160)
-      let style = p.style.flatMap { project.document.styles?[$0] }
+      let style = p.resolved(project)
       shapes.append(
         .box(
           rect, fill: style?.fill ?? colors.fill,
@@ -66,6 +66,7 @@ extension Scene {
     }
     func renderEvents(_ events: [SequenceDiagram.Event], _ depth: Int, _ scene: inout Scene) {
       for event in events {
+        let edgeStyle = event.resolved(project)
         y += event.gap ?? 0
         if let branches = event.branches {
           let start = y - 20
@@ -74,14 +75,14 @@ extension Scene {
           scene.shapes.append(
             .text(
               event.kind.rawValue + (event.collapsed == true ? " …" : ""), CGPoint(x: x + 10, y: y),
-              bold: true, ink: accent))
+              bold: true, ink: edgeStyle?.text ?? accent))
           if event.collapsed != true {
             for (index, branch) in branches.enumerated() {
               if index > 0 {
                 scene.shapes.append(
                   .path(
                     [CGPoint(x: x, y: y - 14), CGPoint(x: right - inset, y: y - 14)], dash: true,
-                    stroke: accent, width: 1))
+                    stroke: edgeStyle?.stroke ?? accent, width: edgeStyle?.lineWidth ?? 1))
                 y += 6
               }
               if let condition = branch.condition {
@@ -89,7 +90,9 @@ extension Scene {
                   scene.warnings.append("Guard exceeds fragment: \(event.id)")
                 }
                 scene.shapes.append(
-                  .text("[\(condition)]", CGPoint(x: x + 50, y: y), size: 13, ink: accent))
+                  .text(
+                    "[\(condition)]", CGPoint(x: x + 50, y: y), size: 13,
+                    ink: edgeStyle?.text ?? accent))
               }
               y += 44
               renderEvents(branch.events, depth + 1, &scene)
@@ -100,7 +103,8 @@ extension Scene {
           scene.shapes.append(
             .box(
               CGRect(x: x, y: start, width: right - left - 2 * inset, height: y - start - 20),
-              fill: nil, stroke: accent, width: 1, radius: 2))
+              fill: nil, stroke: edgeStyle?.stroke ?? accent, width: edgeStyle?.lineWidth ?? 1,
+              radius: 2))
           y += 30
           continue
         }
@@ -115,9 +119,11 @@ extension Scene {
             x: x - width / 2, y: y - 24, width: width, height: 36)
           scene.shapes.append(
             .box(
-              CGRect(x: x - width / 2, y: y - 24, width: width, height: 36), fill: colors.noteFill,
-              stroke: colors.noteStroke, radius: 2))
-          scene.centered(text, x, y)
+              CGRect(x: x - width / 2, y: y - 24, width: width, height: 36),
+              fill: edgeStyle?.fill ?? colors.noteFill,
+              stroke: edgeStyle?.stroke ?? colors.noteStroke, width: edgeStyle?.lineWidth ?? 1.5,
+              radius: 2))
+          scene.centered(text, x, y, 14, false, edgeStyle?.text)
           y += 52
         default:
           guard let from = event.from, let origin = centers[from] else { continue }
@@ -130,14 +136,17 @@ extension Scene {
           }
           if seq.autoActivate == true && event.kind == .reply { close(from) }
           let start = CGPoint(x: origin, y: y)
-          let edgeStyle = event.style.flatMap { project.document.styles?[$0] }
           scene.messageFrames[event.id] = CGRect(
             x: min(origin, x), y: y - 28, width: max(54, abs(origin - x)), height: 36)
           let firstShape = scene.shapes.count
           var points = [start]
           if origin == x {
-            scene.shapes.append(
-              .text(text, CGPoint(x: x + 14, y: y - 10), ink: edgeStyle?.text ?? ink))
+            if event.label == nil {
+              scene.labelFrames[event.id] = CGRect(
+                x: x + 14, y: y - 24, width: measure(text), height: 18)
+              scene.shapes.append(
+                .text(text, CGPoint(x: x + 14, y: y - 10), ink: edgeStyle?.text ?? ink))
+            }
             points.append(CGPoint(x: x + 54, y: y))
             y += 30
             points.append(CGPoint(x: x + 54, y: y))
@@ -145,14 +154,26 @@ extension Scene {
             if measure(text) + 16 > abs(x - origin) {
               scene.warnings.append("Long message: \(event.id)")
             }
-            scene.centered(text, (origin + x) / 2, y - 10, 14, false, edgeStyle?.text ?? ink)
+            if event.label == nil {
+              let mid = (origin + x) / 2
+              scene.centered(text, mid, y - 10, 14, false, edgeStyle?.text ?? ink)
+              scene.labelFrames[event.id] = CGRect(
+                x: mid - measure(text) / 2, y: y - 24, width: measure(text), height: 18)
+            }
           }
           points.append(CGPoint(x: x, y: y))
           scene.arrow(
             points,
             event.kind == .reply || event.kind == .create ? .dependency : .directedAssociation,
-            style: event.style.flatMap { project.document.styles?[$0] },
+            id: event.id, style: edgeStyle,
             solid: event.kind == .synchronous || event.kind == .self)
+          if event.label != nil {
+            var label = event.label ?? ArrowLabel()
+            label.size = label.size ?? 14
+            scene.caption(
+              text, id: event.id, options: label, color: edgeStyle?.text ?? ink, offset: -15,
+              background: false)
+          }
           if event.kind == .destroy { scene.centered("×", x, y + 7, 24, true) }
           scene.relationShapes.append((event.id, Array(scene.shapes[firstShape...])))
           y += 58

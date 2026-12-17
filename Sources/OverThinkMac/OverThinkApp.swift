@@ -99,8 +99,14 @@ final class Editor {
       }
     }
   }
+  var lineStyles = false
+  var stylesTab = false { didSet { if !stylesTab { editingStyle = nil } } }
+  var editingStyle: String?
+  var recentColors: [String] = []
+  var metadata = false
   var selection: UUID? {
     didSet {
+      editingStyle = nil
       selectedConnection = nil
       selectedNote = nil
     }
@@ -213,6 +219,8 @@ final class Editor {
   func reset(_ value: Project?, file: ProjectFile?) {
     clearDraft()
     connectionTool = nil
+    stylesTab = false
+    metadata = false
     self.file = file
     project = value
     selection = nil
@@ -374,6 +382,7 @@ final class Editor {
     }
     revision = restoring ?? UUID()
     project = value
+    if let editingStyle, value.document.styles?[editingStyle] == nil { self.editingStyle = nil }
     if !dirty {
       file?.cancel()
       clearDraft()

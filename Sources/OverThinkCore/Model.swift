@@ -6,8 +6,17 @@ package struct SourceLink: Codable, Sendable {
   package var line, column: Int?
 }
 
-package struct Style: Codable, Sendable {
+package struct Style: Codable, Sendable, Equatable {
+  package init(
+    fill: String? = nil, stroke: String? = nil, text: String? = nil, lineWidth: Double? = nil
+  ) {
+    self.fill = fill
+    self.stroke = stroke
+    self.text = text
+    self.lineWidth = lineWidth
+  }
   package var fill, stroke, text: String?
+  package var arrow: ArrowStyle?
   package var lineWidth: Double?
 }
 
@@ -49,6 +58,7 @@ package struct Classifier: Codable, Sendable {
   package let id: UUID
   package var name: String
   package var kind: Kind
+  package var details: String?
   package var package: String?
   package var stereotypes: [String]?
   package var members: [Member]?
@@ -83,13 +93,24 @@ package struct Node: Codable, Sendable {
   package var pinned, hideAttributes, hideOperations: Bool?
   package var hiddenMembers: [UUID]?
   package var style: String?
+  package var overrides: Style?
 }
 
 package struct Route: Codable, Sendable {
-  package struct Point: Codable, Sendable { package var x, y: Double }
+  package var source, target: Anchor?
+  package var label: ArrowLabel?
+  package var routing: Routing?
+  package struct Point: Codable, Sendable {
+    package var x, y: Double
+    package init(x: Double, y: Double) {
+      self.x = x
+      self.y = y
+    }
+  }
   package let relationId: UUID
   package var points: [Point]
   package var style: String?
+  package var overrides: Style?
 }
 
 package struct Note: Codable, Sendable {
@@ -98,6 +119,7 @@ package struct Note: Codable, Sendable {
   package var text: String
   package var x, y: Double?
   package var style: String?
+  package var overrides: Style?
 }
 
 package struct SequenceDiagram: Codable, Sendable {
@@ -109,8 +131,10 @@ package struct SequenceDiagram: Codable, Sendable {
     package var kind: Kind
     package var name: String?
     package var classId: UUID?
+    package var details: String?
     package var x: Double?
     package var style: String?
+    package var overrides: Style?
   }
 
   package struct Branch: Codable, Sendable {
@@ -127,12 +151,14 @@ package struct SequenceDiagram: Codable, Sendable {
     package let id: UUID
     package var kind: Kind
     package var from, to: UUID?
+    package var label: ArrowLabel?
     package var operationId: UUID?
     package var text: String?
     package var branches: [Branch]?
     package var gap: Double?
     package var collapsed: Bool?
     package var style: String?
+    package var overrides: Style?
     package var messageCount: Int {
       switch kind {
       case .activate, .deactivate, .note: return 0
@@ -151,6 +177,7 @@ package struct SequenceDiagram: Codable, Sendable {
 }
 
 public struct Diagram: Codable, Sendable {
+  package var crossings: Crossings?
   package var containers: [Container]?
   public enum Kind: String, Codable, Sendable, CaseIterable { case `class`, sequence, useCase }
   public let id: UUID

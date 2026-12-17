@@ -2,78 +2,74 @@ import OverThinkCore
 import SwiftUI
 
 struct Inspector: View {
-  let editor: Editor
+  @Bindable var editor: Editor
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 12) {
         if let project = editor.project, let diagram = editor.diagram,
           let index = project.diagrams.firstIndex(where: { $0.id == diagram.id })
         {
-          if let target = target {
-            Button {
-              editor.selection = nil
-              editor.connectionTool = nil
-            } label: {
-              Label(localized("Elements"), systemImage: "chevron.left")
-            }.buttonStyle(.plain)
-            Divider()
-            VStack(alignment: .leading, spacing: 10) {
-              if let id = editor.selection,
-                let item = project.document.model.classes.first(where: { $0.id == id })
-              {
-                Text(item.name).font(.title3.bold())
-                Button(localized("Rename…")) {
-                  editor.inlineName = item.name
-                  editor.renaming = id
+          if let name = editor.editingStyle, let style = project.document.styles?[name] {
+            StyleDetail(editor: editor, name: name, style: style).id(name)
+          } else if let target,
+            let id = editor.selection ?? editor.selectedNote ?? editor.selectedConnection
+          {
+            HStack {
+              Button {
+                editor.selection = nil
+                editor.connectionTool = nil
+              } label: {
+                Label(localized("Elements"), systemImage: "chevron.left")
+              }.buttonStyle(.plain)
+              Spacer()
+              Menu {
+                Button(localized("Copy UUID")) {
+                  NSPasteboard.general.clearContents()
+                  NSPasteboard.general.setString(id.uuidString, forType: .string)
                 }
-                MemberEditor(editor: editor, project: project, item: item, operations: false)
-                MemberEditor(editor: editor, project: project, item: item, operations: true)
-                DisclosureGroup(localized("Properties…")) {
-                  Properties(
-                    editor: editor, project: project, index: index, target: target, embedded: true
-                  ).id(editor.revision)
-                }
-                DisclosureGroup(localized("More")) {
+                if editor.selection != nil {
                   SelectionMenu(editor: editor, project: project, diagram: diagram, element: id)
-                  Button(localized("Toggle Attributes")) { toggle(false) }
-                  Button(localized("Toggle Operations")) { toggle(true) }
+                    .disabled(editor.readOnly)
+                } else if editor.selectedConnection != nil {
+                  Button(localized("Remove from Diagram"), role: .destructive) {
+                    editor.removeConnection(id)
+                  }.disabled(editor.readOnly)
                 }
-              } else {
+              } label: {
+                Image(systemName: "ellipsis")
+              }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            }
+            Picker("", selection: $editor.metadata) {
+              Text(localized("Properties")).tag(false)
+              Text(localized("Metadata")).tag(true)
+            }.labelsHidden().pickerStyle(.segmented)
+            VStack(alignment: .leading, spacing: 10) {
+              if !editor.metadata || editor.selection != nil {
                 Properties(
-                  editor: editor, project: project, index: index, target: target, embedded: true
-                ).id(editor.revision)
+                  editor: editor, project: project, index: index, target: target, embedded: true,
+                  metadata: editor.metadata
+                )
+                .id(editor.revision).disabled(editor.readOnly)
               }
-              if let id = editor.selection {
-                if let item = project.subjects[id], !item.actor {
-                  ForEach(
-                    project.diagrams.filter { item.sequences?.contains($0.id) == true }, id: \.id
-                  ) { view in
-                    Button("↗ " + view.name) { editor.current = view.id }
-                  }
-                  Button(localized("Create sequence")) {
-                    editor.attempt {
-                      guard let active = editor.project, let subject = active.subjects[id] else {
-                        return
-                      }
-                      let value = try active.addingSequence(for: subject)
-                      try editor.apply(value)
-                      editor.current = value.diagrams.last?.id
-                    }
-                  }
+              if editor.metadata {
+                MetadataLinks(editor: editor, project: project, diagram: diagram, id: id)
+              } else {
+                if let value = diagram.appearance(id) {
+                  ObjectAppearance(editor: editor, diagram: diagram, id: id, value: value).disabled(
+                    editor.readOnly)
                 }
-                if diagram.containers?.contains(where: { $0.id == id }) != true {
-                  Button(localized("Duplicate")) { editor.duplicate() }.keyboardShortcut("d")
-                  Button(localized("Connect…")) { editor.action = "Connect" }
+                if editor.selectedConnection == id {
+                  ArrowPlacement(editor: editor, diagram: diagram, id: id).disabled(editor.readOnly)
                 }
-                Button(localized("Remove from Diagram"), role: .destructive) {
-                  editor.removeFromDiagram(id)
-                }
-              } else if let id = editor.selectedConnection {
-                Button(localized("Remove from Diagram"), role: .destructive) {
-                  editor.removeConnection(id)
+                if let item = project.document.model.classes.first(where: { $0.id == id }) {
+                  MemberEditor(editor: editor, project: project, item: item, operations: false)
+                    .disabled(editor.readOnly)
+                  MemberEditor(editor: editor, project: project, item: item, operations: true)
+                    .disabled(editor.readOnly)
                 }
               }
-            }.id(target.id).disabled(editor.readOnly)
+            }.id(target.id + String(editor.metadata)).frame(
+              maxWidth: .infinity, alignment: .leading)
           } else {
             ToolGrid(editor: editor).disabled(editor.readOnly)
             if diagram.type == .useCase {
@@ -98,8 +94,8 @@ struct Inspector: View {
             DisclosureGroup(localized("Diagram")) { diagramControls }
           }
         }
-      }.padding(14).controlSize(.small)
-    }.inspectorColumnWidth(min: 240, ideal: 284, max: 440)
+      }.frame(maxWidth: .infinity, alignment: .leading).padding(16).controlSize(.small)
+    }.inspectorColumnWidth(min: 280, ideal: 312, max: 440)
   }
   var target: PropertyTarget? {
     if editor.connectionTool != nil { return nil }
@@ -157,11 +153,6 @@ struct Inspector: View {
   private func change(_ row: TimelineEntry, _ edit: Project.TimelineEdit) {
     if let current = editor.current {
       editor.edit { try $0.changingEvent(row.id, in: current, edit) }
-    }
-  }
-  private func toggle(_ operations: Bool) {
-    if let current = editor.current, let selection = editor.selection {
-      editor.edit { try $0.togglingSection(selection, in: current, operations: operations) }
     }
   }
 }
