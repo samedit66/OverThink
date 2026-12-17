@@ -2,7 +2,10 @@ import Foundation
 import OverThinkCore
 
 let usage = """
-  Usage: overthink schema
+  Usage: overthink --version
+         overthink doctor
+         overthink skill path|install|uninstall
+         overthink schema
          overthink open FILE [--json]
          overthink export FILE [--diagram ID] --format puml|mermaid --output PATH [--json]
          overthink export FILE --all --format png|pdf|svg|puml|mermaid --output NEW_DIRECTORY [--json]
@@ -203,6 +206,20 @@ if arguments.elementsEqual(["--help"]) {
 }
 let response: Response
 do {
+  if arguments.elementsEqual(["--version"]) {
+    print("OverThink \(try Installation().version())")
+    exit(0)
+  }
+  if arguments.elementsEqual(["doctor"]) {
+    try Installation().doctor()
+    exit(0)
+  }
+  if arguments.first == "skill" {
+    guard arguments.count == 2, let action = arguments.last
+    else { throw ProjectError(usage) }
+    try Installation().manage(action)
+    exit(0)
+  }
   response = try run(arguments.filter { $0 != "--json" })
 } catch {
   response = Response(ok: false, error: String(describing: error))

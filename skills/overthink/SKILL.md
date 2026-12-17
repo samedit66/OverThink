@@ -1,9 +1,9 @@
 ---
 name: overthink
-description: Create, update, inspect and render OverThink .ot projects on macOS, including class and sequence diagrams shared between developers and agents.
+description: Create, update, inspect and render OverThink .ot projects on macOS, including class, sequence and use case diagrams shared between developers and agents.
 ---
 
-Use the local overthink executable. In the OverThink checkout, build with `swift build -c release` and use `.build/release/overthink`. Keep the schema resource bundle beside the binary.
+Use `overthink` from PATH or `~/.local/bin/overthink`. Run `overthink --version` and use `overthink doctor` to diagnose installation issues. A separately managed skill may report a missing app-managed link. In a source checkout, use `just build` and `.build/release/overthink` if needed. Keep the portable CLI beside its resource bundle.
 
 1. Read `overthink schema` and, for an existing file, run `overthink inspect FILE --json`. Use the diagram UUID if a name is ambiguous. Read version 1 as the class-only subset. Version 2 also supports sequences. New projects use version 3, including useCase diagrams and visual containers.
 2. Generate JSON directly. Keep each classifier once under model.classes. Reference its UUID through nodes[].elementId and participant.classId. Use operationId on messages so renames propagate. Use fresh UUIDs only for new declarations. For sequences set nodes and relations to empty arrays and put participants and ordered events inside sequence. Preserve free text, unknown keys, styles, coordinates, routes, hidden members and pinned nodes. Omit coordinates for new nodes unless a position is meaningful.

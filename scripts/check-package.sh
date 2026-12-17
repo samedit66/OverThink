@@ -11,6 +11,8 @@ codesign --verify --strict OverThink.app
 offline() {
   sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip "*:*"))' "$@"
 }
+test "$(offline ./overthink --version)" = "OverThink $version"
+cmp "$(offline ./overthink skill path)/SKILL.md" OverThink.app/Contents/Resources/skills/overthink/SKILL.md
 offline ./overthink schema | cmp - ot.schema.json
 cp Examples/Login.ot Acceptance.ot
 offline ./overthink validate Acceptance.ot --json

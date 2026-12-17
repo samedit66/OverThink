@@ -1,5 +1,11 @@
 #!/bin/sh
 set -eu
+remove_skill() {
+  skill="${HOME:?}/.agents/skills/overthink"
+  if [ -L "$skill" ] && [ "$(readlink "$skill")" = "$1/Contents/Resources/skills/overthink" ]; then
+    unlink "$skill"
+  fi
+}
 case "$#" in 0|1) ;; *) exit 2 ;; esac
 case "${1:-}" in
   '')
@@ -8,7 +14,9 @@ case "${1:-}" in
     ;;
   --system)
     if [ "$(id -u)" != 0 ]; then
-      exec sudo /bin/sh "$0" --system
+      sudo /bin/sh "$0" --system
+      remove_skill /Applications/OverThink.app
+      exit 0
     fi
     apps=/Applications
     bin=/usr/local/bin
@@ -37,3 +45,4 @@ if [ -e "$app" ]; then
   rm -rf "$app"
 fi
 if [ -L "$link" ]; then unlink "$link"; fi
+if [ "$apps" != /Applications ]; then remove_skill "$app"; fi

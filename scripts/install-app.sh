@@ -3,6 +3,9 @@
 set -eu
 cd "$(dirname "$0")"
 fail() { echo "$*" >&2; exit 1; }
+install_skill() {
+  "$1" skill install || echo "Skill не подключён. Проверьте overthink doctor." >&2
+}
 case "${1:-}" in
   '')
     apps="$HOME/Applications"
@@ -10,7 +13,9 @@ case "${1:-}" in
     ;;
   --system)
     if [ "$(id -u)" != 0 ]; then
-      exec sudo /bin/sh "$PWD/install.sh" --system
+      sudo /bin/sh "$PWD/install.sh" --system
+      install_skill /Applications/OverThink.app/Contents/MacOS/overthink
+      exit 0
     fi
     apps=/Applications
     bin=/usr/local/bin
@@ -57,6 +62,7 @@ if [ ! -L "$link" ]; then
     fail "Не удалось создать $link"
   fi
 fi
+if [ "$apps" != /Applications ]; then install_skill "$cli"; fi
 printf 'Приложение установлено в %s\nCLI установлен в %s\n' "$app" "$link"
 case ":$PATH:" in
   *":$bin:"*) ;;

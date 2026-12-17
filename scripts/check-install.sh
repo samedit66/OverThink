@@ -19,6 +19,31 @@ mv "$cli" "$tmp/occupied"
 sh "$release/install.sh"
 sh "$release/install.sh"
 mv "$release" "$tmp/moved"
+skill="$HOME/.agents/skills/overthink"
+export PATH="$HOME/.local/bin:$PATH"
+test "$("$cli" --version)" = "OverThink $version"
+test "$("$cli" skill path)" = "$app/Contents/Resources/skills/overthink"
+cmp "$skill/SKILL.md" skills/overthink/SKILL.md
+"$cli" doctor
+"$cli" skill uninstall
+"$cli" skill uninstall
+test ! -L "$skill"
+if "$cli" doctor; then exit 1; fi
+mkdir "$skill"
+echo custom > "$skill/SKILL.md"
+if "$cli" skill install; then exit 1; fi
+if "$cli" skill uninstall; then exit 1; fi
+sh "$tmp/moved/install.sh"
+sh "$tmp/moved/uninstall.sh"
+test "$(cat "$skill/SKILL.md")" = custom
+mv "$skill" "$tmp/custom"
+ln -s "$tmp/custom" "$skill"
+sh "$tmp/moved/install.sh"
+if "$cli" skill uninstall; then exit 1; fi
+test "$(readlink "$skill")" = "$tmp/custom"
+unlink "$skill"
+"$cli" skill install
+"$cli" doctor
 codesign --verify --strict "$app"
 "$cli" schema | cmp - Sources/overthink/ot.schema.json
 "$cli" validate Examples/Login.ot --json
@@ -44,6 +69,7 @@ sh "$uninstall"
 sh "$uninstall"
 test ! -e "$app"
 test ! -L "$cli"
+test ! -L "$skill"
 cmp Examples/Login.ot "$HOME/Project.ot"
 sh "$tmp/moved/install.sh"
 "$cli" schema | cmp - Sources/overthink/ot.schema.json

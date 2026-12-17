@@ -29,6 +29,7 @@ for size in 16 32 128 256 512; do
   done
 done
 iconutil -c icns "$icons" -o "$resources/OverThink.icns"
+ditto skills/overthink "$resources/skills/overthink"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 # A relocatable local distribution. The CLI and its resource bundle travel together.
@@ -44,7 +45,7 @@ cp Examples/Domain.ot Examples/Login.ot Examples/Notes.ot Examples/Shop.ot "$des
 ditto skills/overthink "$dest/skills/overthink"
 ditto docs "$dest/docs"
 cp VERSION README.md AGENTS.md Sources/overthink/ot.schema.json "$dest/"
-sed -i '' 's|Sources/overthink/ot.schema.json|ot.schema.json|g' "$dest/README.md" "$dest/docs/document-format.md"
+sed -i '' 's|Sources/overthink/ot.schema.json|ot.schema.json|g' "$dest/docs/user-guide.md" "$dest/docs/document-format.md"
 ditto -c -k --keepParent "$dest" "$stage/$archive"
 if [ -e .build/OverThink.app ]; then mv .build/OverThink.app "$stage/previous.app"; fi
 mv "$app" .build/OverThink.app
