@@ -17,3 +17,5 @@ GitHub Actions выполняет `just check` при push в ветку и дл
 - [Интерфейс macOS](ui-ux.md)
 - [Тестирование и приёмка](testing.md)
 - [Правила для агентов](../AGENTS.md)
+
+Если тег уже отправлен, а публикация сорвалась, проверьте, что релиз ещё не создан. В GitHub Actions выберите Release → Run workflow, ветку main и укажите существующий тег. Например, `gh workflow run release.yml --ref main -f tag=v1.0.0` запускает актуальный workflow из main, собирает исходники тега и публикует ZIP и SHA-256 после проверок.
