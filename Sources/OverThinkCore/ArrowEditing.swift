@@ -4,11 +4,15 @@ package enum ArrowHandle: Equatable {
   case endpoint(Bool)
   case vertex(Int)
   case segment(Int)
+  case insertBend(Int)
+  case removeBend(Int)
   case label
 }
 
 extension Preview {
-  package func arrowHandle(_ id: UUID, at p: CGPoint, tolerance: Double) -> ArrowHandle? {
+  package func arrowHandle(_ id: UUID, at p: CGPoint, tolerance: Double, zoom: Double? = nil)
+    -> ArrowHandle?
+  {
     if let frame = labelFrame(id), frame.contains(p) { return .label }
     guard let points = handles(id), points.count >= 2 else { return nil }
     if points[0].distance(p) <= tolerance { return .endpoint(true) }
@@ -16,27 +20,80 @@ extension Preview {
     for index in 1..<(points.count - 1) where points[index].distance(p) <= tolerance {
       return .vertex(index)
     }
+    if let zoom {
+      for (i, center) in bendMarkers(id, zoom: zoom) where center.distance(p) <= tolerance {
+        return .insertBend(i)
+      }
+    }
     return nil
   }
 
-  package func nearestSegment(_ id: UUID, at p: CGPoint) -> Int? {
-    guard let points = handles(id), points.count >= 2 else { return nil }
-    func distance(_ i: Int) -> Double {
-      let a = points[i]
-      let b = points[i + 1]
-      let dx = b.x - a.x
-      let dy = b.y - a.y
-      let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / max(0.001, dx * dx + dy * dy)
-      return a.blend(b, max(0, min(1, t))).distance(p)
+  package func bendMarkers(_ id: UUID, zoom: Double) -> [(Int, CGPoint)] {
+    guard zoom > 0, let points = handles(id) else { return [] }
+    let caption = labelFrame(id)?.insetBy(dx: -8 / zoom, dy: -8 / zoom)
+    return zip(points, points.dropFirst()).enumerated().compactMap { i, pair in
+      let (a, b) = pair
+      let length = a.distance(b) * zoom
+      // Leave the caption available for dragging, even on a single straight segment.
+      for t in [0.5, 0.25, 0.75] where min(t, 1 - t) * length > 18 {
+        let marker = a.blend(b, t)
+        if caption?.contains(marker) != true { return (i, marker) }
+      }
+      return nil
     }
-    return (0..<(points.count - 1)).min { distance($0) < distance($1) }
+  }
+
+  package func nearestSegment(_ id: UUID, at p: CGPoint) -> Int? {
+    handles(id).flatMap { projection(p, onto: $0)?.segment }
+  }
+
+  // Captions follow the rendered path, including sampled curves and rounded corners.
+  package func labelPosition(_ id: UUID, at p: CGPoint) -> Double? {
+    connectionPoints(id).flatMap { projection(p, onto: $0)?.fraction }
+  }
+
+  private func projection(_ p: CGPoint, onto points: [CGPoint]) -> (segment: Int, fraction: Double)?
+  {
+    var length = 0.0
+    var best = Double.infinity
+    var segment = 0
+    var along = 0.0
+    for (i, pair) in zip(points, points.dropFirst()).enumerated() {
+      let (a, b) = pair
+      let span = a.distance(b)
+      guard span > 0 else { continue }
+      let dot = (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)
+      let t = min(1, max(0, dot / (span * span)))
+      let distance = a.blend(b, t).distance(p)
+      if distance < best {
+        best = distance
+        segment = i
+        along = length + span * t
+      }
+      length += span
+    }
+    return length > 0 ? (segment, min(1, along / length)) : nil
   }
 }
 
 extension Project {
+  package func captioning(_ id: UUID, in diagram: UUID, title: String, position: Double? = nil)
+    throws -> Project
+  {
+    let text = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : title
+    return try changingLabel(id, in: diagram) { label in
+      if (label.title ?? "").isEmpty, text != nil, let position {
+        label.position = position
+        label.dx = nil
+        label.dy = nil
+      }
+      label.title = text
+    }
+  }
+
   package func editArrow(
     _ id: UUID, in diagram: Diagram, preview: Preview, handle: ArrowHandle, start: CGPoint,
-    point: CGPoint, doubleClick: Bool = false
+    point: CGPoint
   ) throws -> Project {
     guard let pair = endpoints(id, in: diagram) else { throw ProjectError("Unknown relation") }
     let dx = point.x - start.x
@@ -72,17 +129,17 @@ extension Project {
         let pin = Anchor.nearest(point, in: rect)
         if source { next.source = pin } else { next.target = pin }
       }
-    case .vertex(let i):
+    case .vertex(let i), .removeBend(let i):
       guard i > 0, i < path.count - 1 else { throw ProjectError("Invalid vertex") }
-      if doubleClick {
+      if case .removeBend = handle {
         path.remove(at: i)
       } else {
         path[i] = point
         if mode == .bezier { manual = .bezier }
       }
-    case .segment(let i):
+    case .segment(let i), .insertBend(let i):
       guard i >= 0, i < path.count - 1 else { throw ProjectError("Invalid segment") }
-      if doubleClick {
+      if case .insertBend = handle {
         path.insert(point, at: i + 1)
       } else {
         let a = path[i]

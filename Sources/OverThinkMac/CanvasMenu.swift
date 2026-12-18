@@ -111,6 +111,21 @@ extension Board {
           } else {
             actions = menu
           }
+          if diagram.type != .sequence {
+            if let i = preview.nearestSegment(id, at: p),
+              preview.labelFrame(id)?.contains(p) != true
+            {
+              actions.addItem(
+                CanvasAction("Add bend here") {
+                  editor.selectedConnection = id
+                  editor.edit {
+                    try $0.editArrow(
+                      id, in: diagram, preview: preview, handle: .insertBend(i), start: p, point: p)
+                  }
+                })
+            }
+            actions.addItem(CanvasAction("Reset route") { editor.resetRoute(id) })
+          }
           actions.addItem(
             CanvasAction("Relation Properties…") { editor.properties = .relation(id) })
           actions.addItem(

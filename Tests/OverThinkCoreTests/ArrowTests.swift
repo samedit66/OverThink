@@ -102,13 +102,13 @@ private func graph() throws -> Project {
   let id = d.relations[0]
   let preview = try Preview(project: p, diagram: d)
   let inserted = try p.editArrow(
-    id, in: d, preview: preview, handle: .segment(0), start: .zero, point: CGPoint(x: 220, y: 24),
-    doubleClick: true)
+    id, in: d, preview: preview, handle: .insertBend(0), start: .zero, point: CGPoint(x: 220, y: 24)
+  )
   #expect(inserted.diagrams[0].route(id).points.first?.x == 220)
   let changed = try inserted.editArrow(
     id, in: inserted.diagrams[0],
-    preview: Preview(project: inserted, diagram: inserted.diagrams[0]), handle: .vertex(1),
-    start: .zero, point: .zero, doubleClick: true)
+    preview: Preview(project: inserted, diagram: inserted.diagrams[0]), handle: .removeBend(1),
+    start: .zero, point: .zero)
   #expect(
     changed.diagrams[0].route(id).points.count == inserted.diagrams[0].route(id).points.count - 1)
   let moved = try p.editArrow(
@@ -125,4 +125,74 @@ private func graph() throws -> Project {
   #expect(scene.crossingPaths(path, .normal) == [path])
   #expect(scene.crossingPaths(path, .gap).count == 2)
   #expect(scene.crossingPaths(path, .bridge)[0].contains { $0.y < 40 })
+}
+
+@Test func labelFollowsClickAndRetainsPosition() throws {
+  let project = try graph()
+  let diagram = project.diagrams[0]
+  let id = diagram.relations[0]
+  for mode in [Routing.straight, .rounded, .bezier] {
+    let base = try project.changingRoute(id, in: diagram.id) { $0.routing = mode }
+    let before = try Preview(project: base, diagram: base.diagrams[0])
+    let path = try #require(before.connectionPoints(id))
+    let point = path[0].blend(path[1], 0.75)
+    let fraction = try #require(before.labelPosition(id, at: point))
+    let result = try base.captioning(id, in: diagram.id, title: "uses", position: fraction)
+    let after = try Preview(project: result, diagram: result.diagrams[0])
+    let frame = try #require(after.labelFrame(id))
+    #expect(abs(frame.midX - point.x) < 0.01)
+    #expect(abs(frame.midY - point.y) < 0.01)
+    #expect(after.handles(id) == before.handles(id))
+    #expect(after.arrowHandle(id, at: point, tolerance: 8, zoom: 1) == .label)
+    let moved = try result.editArrow(
+      id, in: result.diagrams[0], preview: after, handle: .label, start: .zero,
+      point: CGPoint(x: 23, y: 32))
+    let renamed = try moved.captioning(id, in: diagram.id, title: "references", position: 0.9)
+    let label = try #require(renamed.diagrams[0].route(id).label)
+    #expect(label.position == fraction)
+    #expect(label.dx == 23 && label.dy == 32)
+    let removed = try renamed.captioning(id, in: diagram.id, title: "")
+    #expect(try Preview(project: removed, diagram: removed.diagrams[0]).labelFrame(id) == nil)
+    #expect(removed.diagrams[0].route(id).routing == mode)
+  }
+}
+
+@Test func midpointInsertsOneBendAndSegmentDragMovesSpan() throws {
+  let project = try graph()
+  let d = project.diagrams[0]
+  let id = d.relations[0]
+  let p = try project.changingRoute(id, in: d.id) { $0.routing = .straight }
+  let view = p.diagrams[0]
+  let preview = try Preview(project: p, diagram: view)
+  let center = try #require(preview.bendMarkers(id, zoom: 1).first?.1)
+  let target = try #require(preview.arrowHandle(id, at: center, tolerance: 8, zoom: 1))
+  #expect(target == .insertBend(0))
+  #expect(preview.bendMarkers(id, zoom: 0.01).isEmpty)
+  let labeled = try p.captioning(id, in: d.id, title: "owns", position: 0.5)
+  let withLabel = try Preview(project: labeled, diagram: labeled.diagrams[0])
+  let shiftedMarker = try #require(withLabel.bendMarkers(id, zoom: 1).first?.1)
+  #expect(withLabel.arrowHandle(id, at: center, tolerance: 8, zoom: 1) == .label)
+  #expect(withLabel.arrowHandle(id, at: shiftedMarker, tolerance: 8, zoom: 1) == .insertBend(0))
+  let point = CGPoint(x: center.x, y: center.y + 60)
+  let bend = try p.editArrow(
+    id, in: view, preview: preview, handle: target, start: center, point: point)
+  #expect(bend.diagrams[0].route(id).points.count == 1)
+  let shifted = try p.editArrow(
+    id, in: view, preview: preview, handle: .segment(0), start: center, point: point)
+  #expect(shifted.diagrams[0].route(id).points.count == 2)
+}
+
+@Test func clearUseCaseCaptionKeepsInclude() throws {
+  var p = try Project.empty().addingDiagram("Demo", kind: .useCase)
+  let d = p.diagrams[0].id
+  p = try p.adding("Pay", kind: "useCase", in: d).adding("Confirm", kind: "useCase", in: d)
+  let nodes = p.diagrams[0].nodes
+  p = try p.connecting(nodes[0].elementId, nodes[1].elementId, kind: "include", label: "", in: d)
+  let id = p.diagrams[0].relations[0]
+  p = try p.captioning(id, in: d, title: "verify", position: 0.35)
+  p = try p.captioning(id, in: d, title: "")
+  let svg = try p.export(p.diagrams[0], format: "svg").data
+  let text = String(decoding: svg, as: UTF8.self)
+  #expect(text.contains("«include»"))
+  #expect(!text.contains("verify"))
 }

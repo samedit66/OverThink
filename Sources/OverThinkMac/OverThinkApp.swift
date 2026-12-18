@@ -111,7 +111,10 @@ final class Editor {
       selectedNote = nil
     }
   }
-  var selectedConnection: UUID?
+  var selectedConnection: UUID? {
+    didSet { if selectedConnection != captionEdit?.id { captionEdit = nil } }
+  }
+  var captionEdit: CaptionEdit?
   var editingDiagram: UUID?
   var creation: Creation?
   var selectedNote: UUID?

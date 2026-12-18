@@ -276,7 +276,7 @@ private struct CaptionField: View {
     self.input = nil
     if input != title {
       editor.edit {
-        try $0.changingLabel(id, in: diagram) { $0.title = input.isEmpty ? nil : input }
+        try $0.captioning(id, in: diagram, title: input)
       }
     }
   }

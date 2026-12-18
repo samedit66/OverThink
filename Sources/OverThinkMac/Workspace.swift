@@ -53,7 +53,8 @@ struct Workspace: View {
         )
         .background(.white)
         .overlay(alignment: .topLeading) {
-          if showArrowBar, !editor.readOnly, let id = editor.selectedConnection,
+          if showArrowBar, editor.captionEdit == nil, !editor.readOnly,
+            let id = editor.selectedConnection,
             let view = editor.diagram, let appearance = view.appearance(id),
             let points = editor.preview?.connectionPoints(id), !points.isEmpty
           {
@@ -81,7 +82,22 @@ struct Workspace: View {
           return true
         }
         .overlay(alignment: .topLeading) {
-          if let creation = editor.creation {
+          if let draft = editor.captionEdit, !editor.readOnly {
+            let x = draft.center.x * editor.zoom + editor.offset.width
+            let y = draft.center.y * editor.zoom + editor.offset.height
+            InlineNameField(
+              title: localized("Label"),
+              text: Binding(
+                get: { editor.captionEdit?.text ?? "" },
+                set: { editor.captionEdit?.text = $0 }),
+              commit: { editor.finishCaption(draft.id) }, cancel: { editor.captionEdit = nil }
+            )
+            .id(draft.id)
+            .frame(width: 200)
+            .offset(
+              x: max(0, min(editor.viewport.width - 202, x - 100)),
+              y: max(0, min(editor.viewport.height - 32, y - 12)))
+          } else if let creation = editor.creation {
             let x =
               creation.point.map { $0.x * editor.zoom + editor.offset.width } ?? editor.viewport
               .width / 2 - 90

@@ -1,6 +1,25 @@
 import OverThinkCore
 import SwiftUI
 
+struct CaptionEdit {
+  let id, diagram: UUID
+  let center: CGPoint
+  let position: Double?
+  let original: String
+  var text: String
+}
+
+extension Editor {
+  func finishCaption(_ id: UUID) {
+    guard let draft = captionEdit, draft.id == id else { return }
+    captionEdit = nil
+    guard draft.diagram == current, draft.text != draft.original,
+      !draft.original.isEmpty || !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    else { return }
+    edit { try $0.captioning(id, in: draft.diagram, title: draft.text, position: draft.position) }
+  }
+}
+
 struct ArrowDrag {
   let id: UUID
   let handle: ArrowHandle
@@ -26,12 +45,9 @@ extension Board {
       for (i, p) in points.enumerated() {
         let end = i == 0 || i == points.count - 1
         marker(p, end ? 9 : 7, end, end)
-        if i > 0 {
-          let a = points[i - 1]
-          if hypot(p.x - a.x, p.y - a.y) * state.zoom > 36 {
-            marker(CGPoint(x: (a.x + p.x) / 2, y: (a.y + p.y) / 2), 6, true, false)
-          }
-        }
+      }
+      for (_, center) in preview.bendMarkers(id, zoom: state.zoom) {
+        marker(center, 6, true, false)
       }
     }
     if case .endpoint = arrowDrag?.handle, let cursor = arrowDrag?.point {
@@ -60,18 +76,24 @@ extension Board {
       state.editor.properties = .event(id)
       return
     }
-    if let handle = handle ?? preview.arrowHandle(id, at: p, tolerance: 7 / state.zoom)
-      ?? preview.nearestSegment(id, at: p).map(ArrowHandle.segment)
-    {
-      if double && handle != .label {
+    let target = handle ?? preview.arrowHandle(id, at: p, tolerance: 7 / state.zoom)
+    if double {
+      if case .vertex(let i) = target {
         state.editor.edit {
           try $0.editArrow(
-            id, in: diagram, preview: preview, handle: handle, start: p, point: p, doubleClick: true
-          )
+            id, in: diagram, preview: preview, handle: .removeBend(i), start: p, point: p)
         }
       } else {
-        arrowDrag = ArrowDrag(id: id, handle: handle, start: p)
+        let title = diagram.route(id).label?.title ?? ""
+        let frame = preview.labelFrame(id)
+        let center = frame.map { CGPoint(x: $0.midX, y: $0.midY) } ?? p
+        state.editor.captionEdit = CaptionEdit(
+          id: id, diagram: diagram.id, center: center,
+          position: frame == nil ? preview.labelPosition(id, at: p) : nil, original: title,
+          text: title)
       }
+    } else if let target = target ?? preview.nearestSegment(id, at: p).map(ArrowHandle.segment) {
+      arrowDrag = ArrowDrag(id: id, handle: target, start: p)
     } else if diagram.type == .sequence {
       moving = id
     }

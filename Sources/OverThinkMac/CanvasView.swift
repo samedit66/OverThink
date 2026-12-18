@@ -223,7 +223,7 @@ final class Board: NSView {
     }
     guard !space else { return }
     if !editor.readOnly, let id = state.selectedConnection,
-      let h = state.preview?.arrowHandle(id, at: p, tolerance: 8 / state.zoom)
+      let h = state.preview?.arrowHandle(id, at: p, tolerance: 8 / state.zoom, zoom: state.zoom)
     {
       arrowDown(id, at: p, double: e.clickCount == 2, state: state, handle: h)
       return
