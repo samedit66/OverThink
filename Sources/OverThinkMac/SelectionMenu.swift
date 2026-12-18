@@ -50,33 +50,6 @@ struct SelectionMenu: View {
   }
 }
 
-struct DiagramMenu: View {
-  let editor: Editor
-  let project: Project
-  let diagram: Diagram
-  var body: some View {
-    Button(localized("Properties…")) { editor.properties = .diagram }
-    ForEach(diagram.notes ?? [], id: \.id) { note in
-      Button(localized("Note") + " · " + note.text) { editor.properties = .note(note.id) }
-    }
-    let edges = project.document.model.relations.filter { diagram.relations.contains($0.id) }
-    ForEach(edges, id: \.id) { edge in
-      Menu(name(edge.from) + " → " + name(edge.to)) {
-        Button(localized("Relation Properties…")) { editor.properties = .relation(edge.id) }
-        Button(localized("Remove from Diagram")) {
-          editor.edit { try $0.removingRelation(edge.id, in: diagram.id, everywhere: false) }
-        }
-        Button(localized("Delete from Model…"), role: .destructive) {
-          editor.deleteRelation(edge.id, in: diagram.id)
-        }
-      }
-    }
-  }
-  func name(_ id: UUID) -> String {
-    project.document.model.classes.first { $0.id == id }?.name ?? ""
-  }
-}
-
 extension Editor {
   func deleteRelation(_ id: UUID, in diagram: UUID) {
     guard !readOnly, let project else { return }

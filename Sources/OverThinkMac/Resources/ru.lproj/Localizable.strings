@@ -35,6 +35,7 @@
 "Margin · %lld pt" = "Отступ · %lld пт";
 "Transparent background" = "Прозрачный фон";
 "Done" = "Готово";
+"Events" = "События";
 "Diagram" = "Диаграмма";
 "Element" = "Элемент";
 "Connect" = "Соединить";

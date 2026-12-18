@@ -32,6 +32,10 @@ struct DiagramRow: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .simultaneousGesture(TapGesture(count: 2).onEnded { rename() })
         .contextMenu {
+          Button(localized("Properties…")) {
+            editor.current = diagram.id
+            editor.properties = .diagram
+          }.disabled(editor.readOnly)
           Button(localized("Rename…")) { rename() }.disabled(editor.readOnly)
           Button(localized("Delete Diagram…"), role: .destructive) { delete() }.disabled(
             editor.readOnly)

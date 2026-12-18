@@ -90,8 +90,13 @@ struct Inspector: View {
                 }.disabled(editor.readOnly)
               }
             }
-            Divider()
-            DisclosureGroup(localized("Diagram")) { diagramControls }
+            if diagram.type == .sequence {
+              let events = project.timeline(in: diagram)
+              if !events.isEmpty {
+                Divider()
+                eventControls(events)
+              }
+            }
           }
         }
       }.frame(maxWidth: .infinity, alignment: .leading).padding(16).controlSize(.small)
@@ -109,47 +114,44 @@ struct Inspector: View {
     }
     return nil
   }
-  @ViewBuilder private var diagramControls: some View {
-    if let diagram = editor.diagram, let project = editor.project {
-      Section(localized("Diagram")) {
-        DiagramMenu(editor: editor, project: project, diagram: diagram)
-        Button(localized("Add Note…")) { editor.action = "Note" }
-        if diagram.type == .sequence {
-          ForEach(project.timeline(in: diagram)) { row in
-            Menu(localized(row.kind) + " " + row.detail) {
-              Button(localized("Properties…")) { editor.properties = .event(row.id) }
-              Button(localized("Move To…")) {
-                editor.event = row.id
-                editor.action = "Move Event"
-              }
-              Button(localized("Move Up")) { change(row, .move(-1)) }
-              Button(localized("Move Down")) { change(row, .move(1)) }
-              Button(localized("Increase Gap")) { change(row, .gap(row.gap + 12)) }
-              Button(localized("Decrease Gap")) { change(row, .gap(max(0, row.gap - 12))) }
-              if row.isFragment {
-                Button(localized("Collapse / Expand")) { change(row, .toggle) }
-                Button(localized("Unwrap")) { change(row, .unwrap) }
-              }
-              Menu(localized("Wrap")) {
-                ForEach(["opt", "loop", "alt", "par"], id: \.self) { kind in
-                  Button(
-                    kind + (["alt", "par"].contains(kind) ? localized(" with next event") : "")
-                  ) {
-                    editor.event = row.id
-                    editor.fragment = kind
-                    editor.action = "Guard"
-                  }
+  private func eventControls(_ events: [TimelineEntry]) -> some View {
+    DisclosureGroup(localized("Events")) {
+      VStack(alignment: .leading, spacing: 6) {
+        ForEach(events) { row in
+          Menu(localized(row.kind) + " " + row.detail) {
+            Button(localized("Properties…")) { editor.properties = .event(row.id) }
+            Button(localized("Move To…")) {
+              editor.event = row.id
+              editor.action = "Move Event"
+            }
+            Button(localized("Move Up")) { change(row, .move(-1)) }
+            Button(localized("Move Down")) { change(row, .move(1)) }
+            Button(localized("Increase Gap")) { change(row, .gap(row.gap + 12)) }
+            Button(localized("Decrease Gap")) { change(row, .gap(max(0, row.gap - 12))) }
+            if row.isFragment {
+              Button(localized("Collapse / Expand")) { change(row, .toggle) }
+              Button(localized("Unwrap")) { change(row, .unwrap) }
+            }
+            Menu(localized("Wrap")) {
+              ForEach(["opt", "loop", "alt", "par"], id: \.self) { kind in
+                Button(
+                  kind + (["alt", "par"].contains(kind) ? localized(" with next event") : "")
+                ) {
+                  editor.event = row.id
+                  editor.fragment = kind
+                  editor.action = "Guard"
                 }
               }
-              if !row.isFragment {
-                Button(localized("Remove"), role: .destructive) { change(row, .remove) }
-              }
-            }.padding(.leading, CGFloat(row.depth) * 8)
-          }
+            }
+            if !row.isFragment {
+              Button(localized("Remove"), role: .destructive) { change(row, .remove) }
+            }
+          }.padding(.leading, CGFloat(row.depth) * 8)
         }
-      }.disabled(editor.readOnly)
-    }
+      }.frame(maxWidth: .infinity, alignment: .leading)
+    }.disabled(editor.readOnly)
   }
+
   private func change(_ row: TimelineEntry, _ edit: Project.TimelineEdit) {
     if let current = editor.current {
       editor.edit { try $0.changingEvent(row.id, in: current, edit) }
