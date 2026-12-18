@@ -45,7 +45,7 @@ unlink "$skill"
 "$cli" skill install
 "$cli" doctor
 codesign --verify --strict "$app"
-"$cli" schema | cmp - Sources/overthink/ot.schema.json
+"$cli" schema document | cmp - Sources/overthink/ot.schema.json
 "$cli" validate Examples/Login.ot --json
 "$cli" render Examples/Login.ot --diagram Auth --output "$tmp/Auth.svg"
 test -s "$tmp/Auth.svg"
@@ -72,6 +72,6 @@ test ! -L "$cli"
 test ! -L "$skill"
 cmp Examples/Login.ot "$HOME/Project.ot"
 sh "$tmp/moved/install.sh"
-"$cli" schema | cmp - Sources/overthink/ot.schema.json
+"$cli" schema document | cmp - Sources/overthink/ot.schema.json
 sh "$uninstall"
 echo 'Install checks passed'

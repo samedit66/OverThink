@@ -74,9 +74,9 @@ struct Installation {
     print(path)
   }
 
-  func doctor() throws {
+  func doctor(json: Bool = false) throws {
     let version = try version()
-    print("OverThink \(version)")
+    if !json { print("OverThink \(version)") }
     let command = (environment["PATH"] ?? "").split(separator: ":")
       .map { URL(fileURLWithPath: String($0)).appendingPathComponent("overthink") }
       .first { files.isExecutableFile(atPath: $0.path) }
@@ -95,8 +95,30 @@ struct Installation {
       ("CLI in PATH", command?.resolvingSymlinksInPath().path == executable.path),
       ("JSON schema", Bundle.module.url(forResource: "ot.schema", withExtension: "json") != nil),
       ("Bundled skill", (try? checkSkill()) != nil),
+      (
+        "Skill protocol v1 / document v4",
+        (try? String(contentsOf: skill.appending(path: "SKILL.md"), encoding: .utf8))?.contains(
+          "OverThink protocol 1, document v4") == true
+      ),
+      (
+        "Document v4",
+        Bundle.module.url(forResource: "ot.schema", withExtension: "json").flatMap {
+          try? Data(contentsOf: $0)
+        }.flatMap { try? jsonObject($0) }.flatMap { $0["properties"] as? JSONObject }.flatMap {
+          $0["version"] as? JSONObject
+        }?["const"] as? Int == 4
+      ),
       ("Skill link: \(path)", (try? files.destinationOfSymbolicLink(atPath: path)) == skill.path),
     ]
+    if json {
+      let pass = checks.allSatisfy { $0.1 }
+      try respond([
+        "ok": pass, "warnings": [String](), "result": Dictionary(uniqueKeysWithValues: checks),
+        "protocol": 1, "version": version,
+      ])
+      if !pass { exit(1) }
+      return
+    }
     for (name, ok) in checks { print(ok ? "✓" : "✗", name) }
     if checks.contains(where: { !$0.1 }) { throw ProjectError("Incomplete installation") }
   }

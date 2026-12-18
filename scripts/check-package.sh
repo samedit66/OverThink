@@ -13,11 +13,11 @@ offline() {
 }
 test "$(offline ./overthink --version)" = "OverThink $version"
 cmp "$(offline ./overthink skill path)/SKILL.md" OverThink.app/Contents/Resources/skills/overthink/SKILL.md
-offline ./overthink schema | cmp - ot.schema.json
+offline ./overthink schema document | cmp - ot.schema.json
 cp Examples/Login.ot Acceptance.ot
 offline ./overthink validate Acceptance.ot --json
 offline ./overthink layout Acceptance.ot --diagram Auth
-offline ./overthink inspect Acceptance.ot --json
+offline ./overthink project inspect Acceptance.ot --json
 for format in png pdf svg; do
   offline ./overthink render Acceptance.ot --diagram "Sign in" --output "Flow.$format"
 done

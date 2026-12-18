@@ -102,7 +102,7 @@ private func withFile(_ name: String = "Login", _ test: (URL) throws -> Void) th
     }
     try editor.update { try $0.renamed($0.document.id, to: "Changed") }
     #expect(try run("validate") == 0)
-    #expect(try run("layout") == 1)
+    #expect(try run("layout") == 3)
     #expect(try ProjectFile(url).project.name == "Login")
     try editor.save()
     #expect(try run("layout") == 0)
