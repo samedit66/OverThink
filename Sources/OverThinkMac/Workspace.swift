@@ -187,8 +187,12 @@ struct Workspace: View {
         Button(localized("Close Project"), systemImage: "house") { editor.closeProject() }
           .help(localized("Close Project"))
         Button(localized("Open"), systemImage: "folder") { editor.choose() }
-        Button(localized("Save"), systemImage: "square.and.arrow.down") { editor.save() }.disabled(
-          editor.project == nil || editor.readOnly)
+        Button(
+          localized("Save"),
+          systemImage: editor.saveConfirmation == nil ? "square.and.arrow.down" : "checkmark"
+        ) { editor.save() }
+        .disabled(!editor.canSave)
+        .help(localized("Save") + " (⌘S)")
         Button(
           localized("Project history"),
           systemImage: editor.pendingProposals
@@ -454,7 +458,8 @@ struct Palette: View {
     if editor.project != nil {
       commands += ["Close Project", "Zoom to Fit", "Export PNG", "Export SVG"]
       if !editor.readOnly {
-        commands += ["Save", "Add Diagram"]
+        if editor.canSave { commands.append("Save") }
+        commands.append("Add Diagram")
         if editor.diagram != nil {
           commands += ["Add Element", "Add Note"]
           if editor.layoutMode != .manual { commands.append("Layout") }

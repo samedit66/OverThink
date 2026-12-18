@@ -80,7 +80,7 @@ struct OverThinkApp: App {
         Button(localized("Close Project")) { editor.closeProject() }
           .keyboardShortcut("w").disabled(editor.project == nil)
         Divider()
-        Button(localized("Save")) { editor.save() }.keyboardShortcut("s")
+        Button(localized("Save")) { editor.save() }.keyboardShortcut("s").disabled(!editor.canSave)
         Button(localized("Save a Copy…")) { editor.save(copy: true) }.keyboardShortcut(
           "s", modifiers: [.command, .shift])
         Toggle(
@@ -139,6 +139,8 @@ final class Editor {
   // History can cross a save in both directions. Keep the saved revision independent of Undo.
   private(set) var revision = UUID()
   private var savedRevision: UUID?
+  var canSave: Bool { project != nil && !readOnly && (file == nil || dirty) }
+  private(set) var saveConfirmation: UUID?
   var dirty: Bool { project != nil && revision != savedRevision }
   var locked = false
   var error: String?
@@ -236,6 +238,7 @@ final class Editor {
     connectionTool = nil
     stylesTab = false
     metadata = false
+    saveConfirmation = nil
     self.file = file
     pendingProposals = (try? file?.history.proposals.isEmpty) == false
     agentMode = .review
@@ -417,6 +420,7 @@ final class Editor {
         }
       }
     }
+    saveConfirmation = nil
     revision = restoring ?? UUID()
     if alreadySaved { savedRevision = revision }
     project = value
@@ -471,12 +475,10 @@ final class Editor {
     refresh()
   }
   func save(copy: Bool = false) {
-    guard let project else { return }
+    guard let project, copy || canSave else { return }
     attempt {
       if let file, !copy {
         try file.save(historyEnabled: recordHistory)
-        clearDraft()
-        savedRevision = revision
       } else {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = project.name + (copy ? " Copy.ot" : ".ot")
@@ -485,17 +487,22 @@ final class Editor {
           throw ProjectError(localized("Choose a filename ending in .ot"))
         }
         try project.encoded().write(to: url, options: .withoutOverwriting)
-        if !copy {
-          let created = try ProjectFile(url)
-          self.file = created
-          if recordHistory {
-            try created.withWriter {
-              try created.history.record(project, project, source: "gui", summary: "Create")
-            }
+        if copy { return }
+        let created = try ProjectFile(url)
+        self.file = created
+        if recordHistory {
+          try created.withWriter {
+            try created.history.record(project, project, source: "gui", summary: "Create")
           }
-          clearDraft()
-          savedRevision = revision
         }
+      }
+      clearDraft()
+      savedRevision = revision
+      let confirmation = UUID()
+      saveConfirmation = confirmation
+      Task { @MainActor in
+        try await Task.sleep(for: .seconds(1))
+        if saveConfirmation == confirmation { saveConfirmation = nil }
       }
     }
   }
