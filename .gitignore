@@ -8,3 +8,5 @@ xcuserdata/
 # Local diagrams and generated exports
 /Diagrams/
 /Examples/VectorGraphicsEditor.ot
+
+.history/
