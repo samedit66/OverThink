@@ -25,6 +25,7 @@ jobs:
           swift --version
           command -v just || brew install just
           just check
+          python3 Tests/docs.py
       - name: Validate release tag and archive
         if: inputs.release_tag != ''
         env:

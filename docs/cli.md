@@ -2,6 +2,8 @@
 
 Поддерживается .ot v4. Версия протокола операций — 1. Команды запускаются из PATH или из .build/release. Для пути с пробелами используйте кавычки. Выбор диаграммы через --diagram принимает UUID или точное имя. Если диаграмма одна, селектор можно опустить. Для неоднозначного имени нужен UUID.
 
+[Как выполнять примеры](#как-выполнять-примеры) · [Проект и диаграммы](#проект-и-диаграммы) · [Элементы](#элементы) · [Поля и методы](#поля-и-методы) · [Связи](#связи) · [Последовательности](#последовательности) · [Контейнеры](#контейнеры) · [Стили](#стили) · [Компоновка и экспорт](#компоновка-и-экспорт) · [Предложения и история](#предложения-и-история) · [Работа с открытым редактором](#работа-с-открытым-редактором) · [Справка и установка](#справка-и-установка)
+
 ## Начало работы
 
 ```sh
@@ -19,7 +21,9 @@ overthink project inspect Demo.ot --json
 
 В ответах на изменения result описывает пути, вид правки и значения до и после. refs связывает временные имена с UUID. Без явного --ref создание обычно возвращает refs.created. applied=false означает предварительный просмотр либо предложение. Поле proposal содержит UUID предложения. Коды выхода 0, 1, 2 и 3 означают успех, ошибку операции, ошибку вызова и конфликт или недоступную сессию. При ошибке смотрите error.code, error.message и error.retryable. После тайм-аута проверьте фактическое состояние перед повтором.
 
-## Одна задача за одну запись
+## `apply` — пакет изменений
+
+Проверяет и применяет несколько операций одной транзакцией. Для запуска нужны проект и один источник пакета — файл или стандартный ввод.
 
 Сохраните следующий JSON в plan.json. Для существующего проекта добавьте строку baseRevision из project inspect.
 
@@ -46,71 +50,737 @@ overthink render Demo.ot --diagram API --output API.png
 
 Вместо --file можно передать --stdin. Операции выполняются по порядку. Каждая промежуточная модель должна быть корректной. Ошибка содержит индекс операции с нуля. До успешной проверки пакета проект не меняется. При --dry-run новые UUID предварительные. Для повторного запуска используйте локальные ссылки ref. При --propose исходный документ остаётся прежним.
 
-## Команды
+## Как выполнять примеры
 
-После группы и действия передайте путь FILE либо --active. В операциях JSON заменяйте пробелы между частями команды точками, убирайте -- из имён параметров и пишите lineWidth и newName вместо line-width и new-name. Точный набор ключей каждой операции доступен в schema operations.
-
-| Команда | Аргументы и результат |
-|---|---|
-| project create, inspect, update, open | --name для создания и переименования. inspect --full возвращает модель. open запускает GUI |
-| diagram list, inspect, create, update, duplicate, delete | --diagram NAME, --name NEW. Для create нужен --type class, sequence или useCase. Копия сохраняет общие классы и получает новые локальные UUID |
-| element list, inspect, references | --diagram для списка, --id для объекта и путей ссылок |
-| element create, show, move, remove | --type class, abstract, interface, enumeration, actor, useCase или note. Для создания указать --name. Для show существующего объекта указать --id. move требует --x и --y, по умолчанию закрепляет объект. remove убирает представление |
-| element update, delete | --id и --name, --package PATH, --owner UUID или --root. С --diagram меняйте свойства узла. Удаление из общей модели требует --cascade |
-| member list, create, update, move, toggle, delete | --class UUID для списка и создания. При создании --type operation, attribute или literal и --name. Для остальных --id. move --index N считает от нуля. toggle меняет видимость в диаграмме |
-| relation create, update, remove, delete | --from UUID --to UUID --type association и другие виды из схемы. --label задаёт подпись. update без --diagram меняет модель, с диаграммой меняет маршрут. remove убирает связь с диаграммы, delete удаляет везде |
-| sequence participant create, update, delete | --type actor, participant, boundary, control, entity, database или queue и --name. Участник может ссылаться на общий класс |
-| sequence message create, update | --type synchronous и другие виды, --from, --to, --label, необязательный --operation UUID. Для обновления --id и --text |
-| sequence fragment create | Обернуть событие --id фрагментом --type alt, par, opt или loop с --condition |
-| sequence branch create, update, delete | --id фрагмента, --condition. Для update и delete указать --branch N от нуля. Удалять можно пустую ветвь |
-| sequence event update, move, delete | --id, место вставки через --before UUID, --after UUID или --fragment UUID --branch N. По умолчанию в конец |
-| container create, update, delete, collapse, expand | --type package или system и --name при создании. Визуальный контейнер отличается от пакета модели |
-| style list, inspect, create, update, delete | --name KEY, --fill, --stroke, --text, --line-width, --new-name |
-| layout | --mode hybrid сохраняет ручные позиции, manual оставляет координаты, automatic перерассчитывает незакреплённые. --selection UUID,UUID ограничивает область. --packages требует полной automatic. --nesting qualified, inline или linked |
-| validate | --diagram ограничивает проверку. --strict завершает команду ошибкой при предупреждении |
-| render | --output NEW.png, NEW.pdf или NEW.svg. --transparent, --margin в пунктах, --scale для PNG от значения выше нуля до 16, по умолчанию 2 |
-| export | --format puml, mermaid, svg, png или pdf и --output NEW. --selection UUID экспортирует объект. --all создаёт новый каталог. Проверяйте сообщения о потерях |
-
-Для сложных свойств передавайте --fields с объектом v4. Например, `--fields '{"type":{"text":"Bool"},"isStatic":true}'` для метода, `--fields '{"routing":"orthogonal","points":[]}'` для маршрута или `--fields '{"overrides":{"fill":"#F1F1FF"}}'` для узла. При передаче parameters сохраните id существующих параметров. Для новых параметров без id ядро создаст UUID. Значение null снимает необязательное свойство. Вложенное значение заменяется целиком, поэтому сохраняйте нужные поля. Для подписей, UUID и служебных ссылок используйте специализированные операции. Все пути вывода должны быть свободны.
-
-## Сессия, предложения и версии
+Следующие разделы образуют отдельный сценарий. Начните в новом пустом каталоге с установленным CLI в PATH. Выполняйте команды по порядку в одной оболочке. Для извлечения UUID используется системная утилита plutil. Повторный запуск требует нового каталога. Не используйте рабочий проект для учебных удалений.
 
 ```sh
-overthink session list
-overthink session inspect --active
-overthink selection inspect --active
-overthink diagram activate --active --diagram API
-overthink selection set --active --id "$element"
-overthink element reveal --active --id "$element"
-overthink apply Demo.ot --file plan.json --propose
+cd "$(mktemp -d)"
+```
+
+После имени команды укажите путь или `--active` для текущего сохранённого проекта. Даже по пути CLI может видеть несохранённые изменения открытого проекта. По умолчанию редактор получает предложения. В режиме прямой записи чистая сессия сохраняется сразу, при наличии локальных правок сохранение остаётся за человеком. Подробнее о [сессиях и истории](architecture.md).
+
+Для операций модели доступны `--summary TEXT`, `--revision HASH`, предварительная проверка `--dry-run` или отправка `--propose`. Автономная запись с `--no-history` пропускает создание истории и несовместима с предложением. В командах history параметр `--revision` выбирает запись по UUID или хешу снимка. При одинаковых снимках по хешу выбирается последнее совпадение. Для точной отмены используйте UUID.
+
+В JSON замените пробелы имени операции точками, опустите префикс -- у параметров, замените line-width и new-name на lineWidth и newName. Для сложных свойств передавайте --fields с объектом v4. Например, `--fields '{"type":{"text":"Bool"},"isStatic":true}'` для метода, `--fields '{"routing":"orthogonal","points":[]}'` для маршрута или `--fields '{"overrides":{"fill":"#F1F1FF"}}'` для узла. При передаче parameters сохраните id существующих параметров. Для новых параметров без id ядро создаст UUID. Значение null снимает необязательное свойство. Вложенное значение заменяется целиком, поэтому сохраняйте нужные поля. Для подписей, UUID и служебных ссылок используйте специализированные операции. Все пути вывода должны быть свободны.
+
+## Проект и диаграммы
+
+### `project create`
+
+Создаёт новый проект по свободному пути. Укажите имя проекта. Можно добавить `--no-history` или проверить создание через `--dry-run`.
+
+```sh
+overthink project create Demo.ot --name Demo
+```
+
+### `project inspect`
+
+Возвращает ревизию и обзор диаграмм. Флаг `--full` помещает в result всю модель.
+
+```sh
+overthink project inspect Demo.ot --full --json
+```
+
+### `project update`
+
+Меняет название проекта внутри файла. Путь сохраняется.
+
+```sh
+overthink project update Demo.ot --name Services
+```
+
+### `diagram create`
+
+Создаёт именованную диаграмму типа class, sequence или useCase.
+
+```sh
+overthink diagram create Demo.ot --type class --name API
+```
+
+### `diagram list`
+
+Выводит в result.diagrams имена, UUID, типы и состав диаграмм.
+
+```sh
+overthink diagram list Demo.ot
+```
+
+### `diagram inspect`
+
+Возвращает полное представление листа с узлами и связями.
+
+```sh
+overthink diagram inspect Demo.ot --diagram API
+```
+
+### `diagram duplicate`
+
+Копирует лист с новыми локальными UUID. Общие классы сохраняют идентичность.
+
+```sh
+overthink diagram duplicate Demo.ot --diagram API --name Copy
+```
+
+### `diagram update`
+
+Переименовывает выбранную диаграмму.
+
+```sh
+overthink diagram update Demo.ot --diagram Copy --name Draft
+```
+
+### `diagram delete`
+
+Удаляет лист вместе с локальными данными. Зависимости могут помешать удалению.
+
+```sh
+overthink diagram delete Demo.ot --diagram Draft
+```
+
+## Элементы
+
+### `element create`
+
+Создаёт элемент и размещает его. Типы для классов — class, abstract, interface, enumeration, для вариантов использования — actor и useCase. Для заметки укажите note. Координаты передавайте парой.
+
+```sh
+overthink element create Demo.ot --diagram API --type class --name Client --json > result.json
+client=$(plutil -extract refs.created raw result.json)
+```
+
+Создайте второй класс для связи.
+
+```sh
+overthink element create Demo.ot --diagram API --type class --name Server --json > result.json
+server=$(plutil -extract refs.created raw result.json)
+```
+
+### `element list`
+
+Показывает элементы листа с идентификаторами.
+
+```sh
+overthink element list Demo.ot --diagram API
+```
+
+### `element inspect`
+
+Находит объект по UUID и возвращает его свойства.
+
+```sh
+overthink element inspect Demo.ot --id "$client"
+```
+
+### `element references`
+
+Находит ссылки на объект. Проверьте их перед изменением общей модели.
+
+```sh
+overthink element references Demo.ot --id "$client"
+```
+
+### `element update`
+
+Меняет объявление. Для иерархии используйте `--package PATH`, `--owner UUID` или `--root`. Для оформления узла добавьте диаграмму и `--fields`.
+
+```sh
+overthink element update Demo.ot --id "$client" --name Consumer
+```
+
+### `element move`
+
+Показывает перенос в точку (160, 100) в пунктах. Уберите `--dry-run` для записи. По умолчанию позиция закрепляется, отменить закрепление можно через `--pinned false`.
+
+```sh
+overthink element move Demo.ot --diagram API --id "$client" --x 160 --y 100 --dry-run
+```
+
+### `element remove`
+
+Убирает представление с листа. Класс остаётся в модели.
+
+```sh
+overthink element remove Demo.ot --diagram API --id "$client"
+```
+
+### `element show`
+
+Возвращает существующий объект на лист без создания копии.
+
+```sh
+overthink element show Demo.ot --diagram API --id "$client"
+```
+
+### `element delete`
+
+Проверяет удаление из общей модели вместе с зависимостями. Требуется явный `--cascade`. Здесь и далее оставляйте предварительный просмотр там, где он указан.
+
+```sh
+overthink element delete Demo.ot --id "$client" --cascade --dry-run
+```
+
+## Поля и методы
+
+### `member create`
+
+Добавляет член класса. Выберите operation, attribute или literal. Вместо `--class` допустим `--owner`. Для параметров используйте `--fields`.
+
+```sh
+overthink member create Demo.ot --class "$server" --type operation --name start --json > result.json
+method=$(plutil -extract refs.created raw result.json)
+```
+
+### `member list`
+
+Показывает члены класса и их UUID.
+
+```sh
+overthink member list Demo.ot --class "$server"
+```
+
+### `member update`
+
+Изменяет член по его собственному UUID. Можно указать видимость через `--visibility`.
+
+```sh
+overthink member update Demo.ot --id "$method" --name run
+```
+
+### `member move`
+
+Ставит член на указанную позицию внутри класса. Индексы начинаются с нуля.
+
+```sh
+overthink member move Demo.ot --id "$method" --index 0
+```
+
+### `member toggle`
+
+Переключает видимость члена только на выбранной диаграмме.
+
+```sh
+overthink member toggle Demo.ot --diagram API --id "$method"
+```
+
+### `member delete`
+
+Проверяет удаление члена из класса. Проверьте связанные сообщения.
+
+```sh
+overthink member delete Demo.ot --id "$method" --dry-run
+```
+
+## Связи
+
+### `relation create`
+
+Соединяет два узла в заданном направлении. Виды связей приведены в [формате](document-format.md). Подпись необязательна.
+
+```sh
+overthink relation create Demo.ot --diagram API --from "$client" --to "$server" --type association --label API --json > result.json
+edge=$(plutil -extract refs.created raw result.json)
+```
+
+### `relation update`
+
+Меняет общую подпись. Для правки маршрута на одном листе укажите `--diagram` и `--fields`.
+
+```sh
+overthink relation update Demo.ot --id "$edge" --label Request
+```
+
+### `relation remove`
+
+Проверяет скрытие связи на текущем листе.
+
+```sh
+overthink relation remove Demo.ot --diagram API --id "$edge" --dry-run
+```
+
+### `relation delete`
+
+Проверяет удаление связи со всех листов. Укажите лист, где она видна.
+
+```sh
+overthink relation delete Demo.ot --diagram API --id "$edge" --dry-run
+```
+
+## Последовательности
+
+Подготовьте лист последовательности.
+
+```sh
+overthink diagram create Demo.ot --type sequence --name Flow
+```
+
+### `sequence participant create`
+
+Добавляет участника. Доступны actor, participant, boundary, control, entity, database и queue.
+
+```sh
+overthink sequence participant create Demo.ot --diagram Flow --type actor --name User --json > result.json
+userId=$(plutil -extract refs.created raw result.json)
+```
+
+Создайте получателя сообщения.
+
+```sh
+overthink sequence participant create Demo.ot --diagram Flow --type participant --name API --json > result.json
+api=$(plutil -extract refs.created raw result.json)
+```
+
+### `sequence participant update`
+
+Меняет имя участника. Для дополнительных свойств используйте `--fields`.
+
+```sh
+overthink sequence participant update Demo.ot --diagram Flow --id "$api" --name Backend
+```
+
+### `sequence participant delete`
+
+Проверяет удаление участника до создания сообщений. Ссылки событий блокируют удаление.
+
+```sh
+overthink sequence participant delete Demo.ot --diagram Flow --id "$api" --dry-run
+```
+
+### `sequence message create`
+
+Добавляет вызов. Для привязки к методу используйте `--operation UUID`. Типы сообщений и ограничения указаны в [формате](document-format.md). Место вставки задаётся как для перемещения события.
+
+```sh
+overthink sequence message create Demo.ot --diagram Flow --from "$userId" --to "$api" --type synchronous --label login --json > result.json
+msg=$(plutil -extract refs.created raw result.json)
+```
+
+### `sequence message update`
+
+Заменяет свободный текст сообщения. При создании используется label, при обновлении — text.
+
+```sh
+overthink sequence message update Demo.ot --diagram Flow --id "$msg" --text signIn
+```
+
+### `sequence event update`
+
+Изменяет свойства события, здесь интервал в пунктах.
+
+```sh
+overthink sequence event update Demo.ot --diagram Flow --id "$msg" --fields '{"gap":24}'
+```
+
+### `sequence event move`
+
+Переносит событие в конец. Для другого места задайте `--before UUID`, `--after UUID` или `--fragment UUID --branch N`.
+
+```sh
+overthink sequence event move Demo.ot --diagram Flow --id "$msg" --dry-run
+```
+
+### `sequence fragment create`
+
+Оборачивает событие фрагментом alt, opt, loop или par. При alt и par может захватить следующее событие.
+
+```sh
+overthink sequence fragment create Demo.ot --diagram Flow --id "$msg" --type alt --condition valid --json > result.json
+frag=$(plutil -extract refs.created raw result.json)
+```
+
+### `sequence branch create`
+
+Добавляет пустую ветвь в alt или par.
+
+```sh
+overthink sequence branch create Demo.ot --diagram Flow --id "$frag" --condition retry
+```
+
+### `sequence branch update`
+
+Меняет условие ветви по UUID фрагмента и индексу от нуля.
+
+```sh
+overthink sequence branch update Demo.ot --diagram Flow --id "$frag" --branch 0 --condition accepted
+```
+
+### `sequence branch delete`
+
+Удаляет пустую третью ветвь. Проверьте порядок через diagram inspect.
+
+```sh
+overthink sequence branch delete Demo.ot --diagram Flow --id "$frag" --branch 2
+```
+
+### `sequence event delete`
+
+Проверяет удаление события из последовательности.
+
+```sh
+overthink sequence event delete Demo.ot --diagram Flow --id "$msg" --dry-run
+```
+
+## Контейнеры
+
+### `container create`
+
+Создаёт рамку package для классов или system для вариантов использования. Рамка и пакет общей модели имеют разные UUID.
+
+```sh
+overthink container create Demo.ot --diagram API --type package --name Services --json > result.json
+box=$(plutil -extract refs.created raw result.json)
+```
+
+### `container update`
+
+Меняет свойства рамки. Размер задают `--width` и `--height`.
+
+```sh
+overthink container update Demo.ot --diagram API --id "$box" --name Backend
+```
+
+### `container collapse`
+
+Сворачивает пакет по UUID рамки.
+
+```sh
+overthink container collapse Demo.ot --id "$box"
+```
+
+### `container expand`
+
+Раскрывает пакет.
+
+```sh
+overthink container expand Demo.ot --id "$box"
+```
+
+### `container delete`
+
+Проверяет удаление рамки. Сами классы сохраняются.
+
+```sh
+overthink container delete Demo.ot --diagram API --id "$box" --dry-run
+```
+
+## Стили
+
+### `style create`
+
+Создаёт именованный стиль. Цвета fill, stroke и text задаются в HEX, толщина line-width положительна.
+
+```sh
+overthink style create Demo.ot --name Accent --fill '#F1F1FF'
+```
+
+### `style list`
+
+Показывает словарь стилей проекта.
+
+```sh
+overthink style list Demo.ot
+```
+
+### `style inspect`
+
+Возвращает свойства стиля по ключу.
+
+```sh
+overthink style inspect Demo.ot --name Accent
+```
+
+### `style update`
+
+Обновляет стиль и при переименовании исправляет ссылки на него.
+
+```sh
+overthink style update Demo.ot --name Accent --new-name Service --line-width 2
+```
+
+### `style delete`
+
+Удаляет стиль с переносом оформления в локальные свойства.
+
+```sh
+overthink style delete Demo.ot --name Service
+```
+
+## Компоновка и экспорт
+
+### `layout`
+
+Размещает свободные элементы. По умолчанию hybrid сохраняет позиции, manual оставляет координаты, automatic перестраивает незакреплённые узлы. Ограничьте область через `--selection UUID,UUID`. Для `--packages` нужна полная automatic. Варианты `--nesting` — qualified, inline и linked.
+
+```sh
+overthink layout Demo.ot --diagram API --mode hybrid
+```
+
+### `validate`
+
+Проверяет модель и диагностику листа. Без селектора проверяет все листы. Флаг `--strict` считает предупреждения ошибкой.
+
+```sh
+overthink validate Demo.ot --diagram API --json
+```
+
+### `render`
+
+Создаёт PNG, PDF или SVG по расширению. Поля задаются в пунктах. Доступен `--transparent`. Масштаб PNG больше нуля и до 16 включительно, по умолчанию 2.
+
+```sh
+overthink render Demo.ot --diagram API --output API.png --scale 2 --margin 32
+```
+
+### `export`
+
+Экспортирует в puml, mermaid, svg, png или pdf. Для объекта добавьте `--selection UUID`, для всех листов замените селектор на `--all` и задайте новый каталог. Проверьте предупреждения о потерях.
+
+```sh
+overthink export Demo.ot --diagram API --format mermaid --output API.mmd
+```
+
+## Предложения и история
+
+Создайте предложение без изменения проекта.
+
+```sh
+overthink project update Demo.ot --name Proposed --propose --json > result.json
+proposal=$(plutil -extract proposal raw result.json)
+```
+
+### `proposal list`
+
+Показывает ожидающие решения предложения и хеши снимков base и candidate.
+
+```sh
 overthink proposal list Demo.ot
+```
+
+### `proposal inspect`
+
+Показывает изменения кандидата по UUID предложения.
+
+```sh
 overthink proposal inspect Demo.ot --id "$proposal"
-overthink proposal accept Demo.ot --id "$proposal"
+```
+
+### `proposal accept`
+
+Проверяет применение предложения. Решение принимает человек. Для открытого проекта используйте GUI.
+
+```sh
+overthink proposal accept Demo.ot --id "$proposal" --dry-run
+```
+
+### `proposal reject`
+
+Отклоняет учебное предложение без записи кандидата в проект.
+
+```sh
 overthink proposal reject Demo.ot --id "$proposal"
-overthink history checkpoint Demo.ot --name "До правок"
-overthink history list Demo.ot --diagram API
+```
+
+### `history checkpoint`
+
+Создаёт именованную контрольную точку всего проекта.
+
+```sh
+overthink history checkpoint Demo.ot --name Saved
+```
+
+### `history list`
+
+Возвращает записи, UUID, снимки и размер хранилища в bytes. Фильтры — `--diagram` и `--source` (cli, gui, agent, disk, restore). Сохраним UUID второй записи.
+
+```sh
+overthink history list Demo.ot --json > result.json
+version=$(plutil -extract result.1.id raw result.json)
+```
+
+### `history inspect`
+
+Читает полный проект из истории.
+
+```sh
 overthink history inspect Demo.ot --revision "$version"
+```
+
+### `history export`
+
+Записывает снимок в новый файл.
+
+```sh
 overthink history export Demo.ot --revision "$version" --output Copy.ot
-overthink diff Demo.ot --from "$version" --diagram API --output Changes.png
-overthink history revert Demo.ot --revision "$version"
-overthink history restore Demo.ot --revision "$version"
+```
+
+### `diff`
+
+Сравнивает версию с текущим состоянием. Добавьте `--to HASH` для другой конечной версии или используйте `--against FILE` для сравнения с файлом. Для изображения задайте `--diagram API --output Changes.png`.
+
+```sh
+overthink diff Demo.ot --from "$version"
+```
+
+### `history revert`
+
+Проверяет выборочную отмену изменений записи относительно родителя с сохранением последующих независимых правок.
+
+```sh
+overthink history revert Demo.ot --revision "$version" --dry-run
+```
+
+### `history restore`
+
+Проверяет возврат всего проекта к снимку. Применённое восстановление создаёт новую запись.
+
+```sh
+overthink history restore Demo.ot --revision "$version" --dry-run
+```
+
+### `history prune`
+
+Оставляет последние 50 записей, контрольные точки и необходимые снимки предложений. Очистка необратима. Закройте проект в GUI.
+
+```sh
 overthink history prune Demo.ot --keep 50
 ```
 
-Это независимые примеры. Для открытого проекта CLI получает состояние из редактора. Принятие предложения в открытом проекте выполняется в GUI. Обычная запись создаёт соседнюю .history. Для создания или разовой автономной правки без истории используйте --no-history. Команды просмотра, проверки и экспорта обходятся без хранилища. Без истории недоступны прежние версии. history list возвращает размер в bytes и поддерживает --source cli, gui, agent, disk или restore. prune оставляет последние N версий, контрольные точки и снимки предложений. Для очистки закройте проект в GUI. diff поддерживает --from и --to, а также --against FILE. Для PNG укажите одну диаграмму. История и ограничения описаны в [архитектуре](architecture.md).
+## Работа с открытым редактором
 
-## Переход со старых команд
+### `project open`
 
-| Удалено | Используйте |
-|---|---|
-| inspect, open | project inspect, project open |
-| add-diagram | diagram create |
-| add | element create, container create или sequence participant create |
-| connect | relation create или sequence message create |
-| rename | update соответствующей сущности |
-| scope | element update |
-| fold | container collapse или expand |
-| schema без аргументов | schema document |
-| --kind | --type |
+Открывает учебный проект в установленном приложении. Дождитесь загрузки перед следующими командами.
 
-Список диаграмм теперь находится в result.diagrams. Ошибки возвращаются объектом. Для управления инструкциями остались skill path, skill install и skill uninstall.
+```sh
+overthink project open Demo.ot
+```
+
+### `session list`
+
+Показывает доступную сессию либо пустой список.
+
+```sh
+overthink session list
+```
+
+### `session inspect`
+
+Возвращает контекст сохранённого проекта, включая путь и текущую ревизию.
+
+```sh
+overthink session inspect --active
+```
+
+### `diagram activate`
+
+Переключает редактор на выбранный лист.
+
+```sh
+overthink diagram activate --active --diagram API
+```
+
+### `selection set`
+
+Выделяет объект по UUID.
+
+```sh
+overthink selection set --active --id "$client"
+```
+
+### `selection inspect`
+
+Показывает контекст с текущим выделением.
+
+```sh
+overthink selection inspect --active
+```
+
+### `element reveal`
+
+Показывает объект в редакторе.
+
+```sh
+overthink element reveal --active --id "$client"
+```
+
+## Справка и установка
+
+### `--help`
+
+Печатает общую справку для всех групп.
+
+```sh
+overthink --help
+```
+
+### `--version`
+
+Выводит версию программы.
+
+```sh
+overthink --version
+```
+
+### `doctor`
+
+Проверяет установку CLI, приложения и skill.
+
+```sh
+overthink doctor --json
+```
+
+### `schema capabilities`
+
+Показывает версии протокола и документа, доступные операции и поддержку сессий и истории.
+
+```sh
+overthink schema capabilities
+```
+
+### `schema document`
+
+Выводит JSON Schema формата .ot.
+
+```sh
+overthink schema document
+```
+
+### `schema operations`
+
+Выводит допустимые ключи пакета операций. Обязательные аргументы конкретных операций дополнительно проверяет ядро.
+
+```sh
+overthink schema operations
+```
+
+### `schema responses`
+
+Показывает общие поля ответов и ошибок.
+
+```sh
+overthink schema responses
+```
+
+### `skill path`
+
+Печатает путь к комплектным инструкциям.
+
+```sh
+overthink skill path
+```
+
+### `skill install`
+
+Создаёт пользовательскую ссылку на skill текущей установки.
+
+```sh
+overthink skill install
+```
+
+### `skill uninstall`
+
+Отключает ссылку текущей копии. Выполняйте только для отключения интеграции.
+
+```sh
+overthink skill uninstall
+```

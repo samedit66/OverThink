@@ -8,14 +8,24 @@
 
 GitHub Actions выполняет `just check` при push в ветку и для pull request. Для выпуска укажите версию вида `1.0.0` в [VERSION](../VERSION), закоммитьте и отправьте изменения в main. Из чистой main выполните `just release 1.0.0` с той же версией. Команда создаёт и отправляет тег `v1.0.0`. После успешных проверок GitHub Actions публикует ZIP и SHA-256 в Releases. Если push тега не удался, после устранения причины повторите `git push origin refs/tags/v1.0.0` для того же коммита.
 
-## Спецификация v1.0
-
-- [Требования](requirements.md) и [этапы реализации](implementation-plan.md)
-- [Архитектура и совместный доступ](architecture.md)
-- [Формат проекта](document-format.md) и [CLI](cli.md)
-- [Подмножество UML](uml-subset.md) и [компоновка](layout.md)
-- [Интерфейс macOS](ui-ux.md)
-- [Тестирование и приёмка](testing.md)
-- [Правила для агентов](../AGENTS.md)
-
 Если тег уже отправлен, а публикация сорвалась, проверьте, что релиз ещё не создан. В GitHub Actions выберите Release → Run workflow, ветку main и укажите существующий тег. Например, `gh workflow run release.yml --ref main -f tag=v1.0.0` запускает актуальный workflow из main, собирает исходники тега и публикует ZIP и SHA-256 после проверок.
+
+
+## Локальная работа
+
+Установите [инструменты сборки](installation.md). Из корня репозитория запустите `swift run OverThinkMac` для редактора или `swift run overthink --help` для CLI. Чтобы проверить комплектное приложение, выполните `just build`, затем `open .build/OverThink.app`.
+
+| Команда | Назначение |
+|---|---|
+| `just` | Список задач |
+| `just lint` | Строгая проверка Swift без изменения файлов |
+| `just test` | Тесты Swift |
+| `just build` | Release-сборка приложения и архива |
+| `just check` | Проверки перед отправкой изменений |
+
+## Карта проекта
+
+- `Sources/OverThinkCore` содержит общую модель, хранение, компоновку и рендеринг. См. [архитектуру](architecture.md) и [формат](document-format.md).
+- `Sources/OverThinkMac` реализует [редактор](user-guide.md), `Sources/overthink` — [CLI](cli.md) и схему документа.
+- `Tests` и `Examples` содержат [проверки](testing.md) и образцы. В `scripts` находятся сценарии сборки и поставки.
+- [AGENTS.md](../AGENTS.md) задаёт правила работы с репозиторием. [Skill](../skills/overthink/SKILL.md) предназначен для редактирования диаграмм.

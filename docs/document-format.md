@@ -1,6 +1,6 @@
 # Формат .ot · версия 4
 
-Проект — единый UTF-8 JSON. [Схема](../Sources/overthink/ot.schema.json) описывает структуру v4. Графовые ограничения проверяет команда validate. [Login.ot](../Examples/Login.ot) содержит оба вида диаграмм, вложенные события, стиль и привязку к исходнику. [Domain.ot](../Examples/Domain.ot) — пример общей модели классов.
+Проект — единый UTF-8 JSON. [Схема](../Sources/overthink/ot.schema.json) описывает структуру v4. Графовые ограничения проверяет команда validate. [Login.ot](../Examples/Login.ot) содержит диаграммы классов и последовательности, вложенные события, стиль и привязку к исходнику. [Domain.ot](../Examples/Domain.ot) — пример общей модели классов.
 
 ## Совместимость и запись
 
@@ -16,7 +16,7 @@
 |---|---|
 | Классификатор | id, name, kind (class, abstract, interface, enumeration). Дополнительно package как полное пространство имён, stereotypes, members и source. |
 | Член | id, name, kind (attribute, operation, literal). Дополнительно visibility (+, -, #, ~), isStatic, isAbstract, type, defaultValue и source. У операции type обозначает результат, parameters содержит объекты id, name и необязательные type и defaultValue. |
-| Тип | Ровно одно из text (например Result<User, Error>) или classId. Первая форма остаётся буквальным текстом при переименованиях. |
+| Тип | Ровно одно из text (например `Result<User, Error>`) или classId. Первая форма остаётся буквальным текстом при переименованиях. |
 | Ссылка на код | path относительно документа, необязательные symbol, line и column. Счёт с единицы. Столбец задаётся вместе со строкой. |
 | Связь | id, kind, from и to. Для fromEnd и toEnd можно задать role и multiplicity. Виды — association, directedAssociation, aggregation, composition, generalization, realization, dependency. |
 | Стиль | Необязательный словарь styles в корне. Ключ — имя, значение — объект с fill, stroke, text в формате #RRGGBB и положительным lineWidth. Ссылка style хранит имя. |
@@ -35,7 +35,7 @@
 
 ## Представления
 
-У любой диаграммы обязательны id, name, type, nodes и relations. Элементы необязательного массива notes содержат id, text и необязательные style, anchorId и пару x и y. Без anchorId координаты абсолютные. Если anchorId задан, это UUID представленного класса или участника этой же диаграммы. Координаты задают смещение от его левого верхнего угла. При отсутствии пары координат позиция подбирается автоматически. При удалении представления заметка сохраняется с абсолютными координатами. Пример обеих форм есть в Examples/Notes.ot. Все размеры в пунктах, начало прямоугольника сверху слева, ось Y направлена вниз.
+У любой диаграммы обязательны id, name, type, nodes и relations. Элементы необязательного массива notes содержат id, text и необязательные style, anchorId и пару x и y. Без anchorId координаты абсолютные. Если anchorId задан, это UUID узла или участника этой же диаграммы. Координаты задают смещение от его левого верхнего угла. При отсутствии пары координат позиция подбирается автоматически. При удалении представления заметка сохраняется с абсолютными координатами. Пример обеих форм есть в Examples/Notes.ot. Все размеры в пунктах, начало прямоугольника сверху слева, ось Y направлена вниз.
 
 **class.** В nodes хранится одно представление на elementId. Необязательны x и y вместе, width, height, pinned, hideAttributes, hideOperations, hiddenMembers (UUID членов) и style. Закрепление требует позиции. Размер увеличивается, если содержимое не помещается. relations перечисляет видимые UUID связей с обоими концами на этой диаграмме. routes задаёт relationId, points с координатами x и y, необязательный style.
 
@@ -68,3 +68,56 @@
 Все новые поля необязательны. В именованном стиле и в локальных overrides объект `arrow` объединяется по полям. Он содержит free (по умолчанию false), pattern (solid, dashed, dotted, dashDot), start и end (plain, open, filled, triangle, diamond, solidDiamond, circle, dot, cross, bar), length, width, dash, spacing, radius, headFill, headStroke и routing. В режиме UML вид связи определяет штрих и наконечники.
 
 В routes локальный routing имеет приоритет над стилем. Поля source и target хранят side (top, right, bottom, left) и fraction от 0 до 1. Объект label у маршрута или события задаёт title, положение position вдоль пути, отступ offset, смещение dx и dy, размер size, фон background и поворот aligned. Поле crossings диаграммы принимает normal, bridge или gap. См. Examples/Arrows.ot. Старые редакторы с защитой неизвестных полей могут открыть такой файл только для чтения.
+
+## Минимальный проект
+
+Сохраните этот объект в новом файле Empty.ot. Проверьте его командой `overthink validate Empty.ot`.
+
+```json
+{
+  "version": 4,
+  "id": "41A45015-1611-4221-8492-76E4B239685A",
+  "name": "Empty",
+  "model": {"classes": [], "relations": []},
+  "diagrams": []
+}
+```
+
+Следующий массив можно подставить вместо пустого diagrams. В реальном проекте каждому новому объекту нужен собственный UUID.
+
+```json
+[
+  {"id":"3AC9DA09-821F-4FCD-BC26-207C62FF4120","type":"class","name":"API","nodes":[],"relations":[]},
+  {"id":"8E473A73-F6F5-44F3-BAB5-37D2E5A7BE50","type":"sequence","name":"Login","nodes":[],"relations":[],"sequence":{"participants":[],"events":[]}},
+  {"id":"CB7F4486-1CEE-4F43-864A-AF890A94847A","type":"useCase","name":"Shop","nodes":[],"relations":[]}
+]
+```
+
+| Объект | Обязательно | Если опустить необязательные поля |
+|---|---|---|
+| Проект | version, id, name, model, diagrams | Нет именованных стилей |
+| Модель | classes, relations | Нет пакетов и объектов вариантов использования |
+| Диаграмма | id, type, name, nodes, relations | Нет заметок и ручных маршрутов |
+| Последовательность | sequence с participants и events | Порядок задаётся массивами |
+| Узел класса | elementId | Размер и положение рассчитываются автоматически |
+
+### Ссылки и оформление
+
+Фрагменты из структуры [Login.ot](../Examples/Login.ot) с примером локальной заливки. В корневом styles ключ service определяет общий стиль. В nodes листа Auth поле elementId и в participants листа Sign in поле classId ссылаются на один LoginService. У участника есть ещё и собственный id для сообщений.
+
+```json
+{"elementId":"802780C0-7EE6-4783-8F25-B358CB292354","style":"service","overrides":{"fill":"#F1F1FF"}}
+```
+
+Пример записи routes на том же листе. relationId ссылается на связь модели, перечисленную в relations диаграммы. Точки задают промежуточные изгибы.
+
+```json
+{"relationId":"68FA6ADD-3076-4D59-861D-D48CAC20654E","routing":"polyline","points":[{"x":240,"y":80},{"x":240,"y":160}]}
+```
+
+| Входные данные | Поведение |
+|---|---|
+| Валидная v4 | Чтение и запись |
+| v4 с полем, которое потеряется при записи | Только чтение, предупреждение |
+| Другая версия | Отказ до декодирования модели |
+| Нарушенные ссылки или повторяющиеся UUID объявлений | Ошибка проверки |
