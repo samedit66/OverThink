@@ -417,3 +417,9 @@
 "Agent proposals" = "Предложения агента";
 "No pending proposals" = "Нет предложений на рассмотрении";
 "Proposals are discarded when the project closes." = "При закрытии проекта предложения удаляются.";
+"Zoom out" = "Уменьшить";
+"Zoom in" = "Увеличить";
+"Expand preview" = "Развернуть превью";
+"Show details" = "Показать детали";
+"Model changes" = "Изменения модели";
+"Diagram changes" = "Изменения на диаграммах";

@@ -371,7 +371,16 @@ extension Project {
       }
       let newName = fields.removeValue(forKey: "name") as? String
       if let name = newName {
-        p = try p.renamed(id, to: name)
+        if op == "element.update",
+          diagrams.contains(where: { $0.notes?.contains { $0.id == id } == true })
+        {
+          guard fields["text"] == nil else {
+            throw ProjectError("Specify either name or text for a note")
+          }
+          fields["text"] = name
+        } else {
+          p = try p.renamed(id, to: name)
+        }
       }
       if let label = o["label"] as? String {
         p = try p.captioning(id, in: diagram().id, title: label)

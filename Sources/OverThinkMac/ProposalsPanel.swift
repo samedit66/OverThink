@@ -12,6 +12,8 @@ struct ProposalsPanel: View {
   @State private var diagram: UUID?
   @State private var image: NSImage?
   @State private var page = 1
+  @State private var zoom: CGFloat = 1
+  @State private var expanded = false
   @State private var model = true
   @State private var relations = true
   @State private var geometry = true
@@ -33,10 +35,14 @@ struct ProposalsPanel: View {
   private func run(_ body: () throws -> Void) {
     do { try body() } catch { problem = errorMessage(error) }
   }
+  private func displayName(_ object: JSONObject) -> String? {
+    if let name = (object["name"] ?? object["text"]) as? String { return name }
+    return (object["kind"] as? String).map(localized)
+  }
   private func indexNames(_ item: Any) {
     if let object = item as? JSONObject {
       if let id = object["id"] as? String,
-        let name = (object["name"] ?? object["text"] ?? object["kind"]) as? String
+        let name = displayName(object)
       {
         names[id] = name
       }
@@ -56,7 +62,7 @@ struct ProposalsPanel: View {
   private func describe(_ raw: String?) -> String {
     guard let raw else { return "∅" }
     if let obj = try? jsonObject(Data(raw.utf8)),
-      let label = (obj["name"] ?? obj["text"] ?? obj["kind"] ?? obj["elementId"]) as? String
+      let label = displayName(obj) ?? (obj["elementId"] as? String)
     {
       return names[label] ?? label
     }
@@ -68,6 +74,7 @@ struct ProposalsPanel: View {
   private func load() {
     image = nil
     changes = []
+    zoom = 1
     before = proposal?.base
     after = proposal?.candidate
     run {
@@ -103,8 +110,9 @@ struct ProposalsPanel: View {
       List(editor.proposals, selection: $selected) { p in
         VStack(alignment: .leading, spacing: 4) {
           Label(localized(p.summary), systemImage: "sparkles")
+            .lineLimit(nil).fixedSize(horizontal: false, vertical: true)
           Text(p.date.formatted()).font(.caption).foregroundStyle(.secondary)
-        }.padding(.vertical, 3)
+        }.padding(.vertical, 3).help(localized(p.summary))
       }.listStyle(.sidebar)
       Text(localized("Proposals are discarded when the project closes."))
         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -122,14 +130,49 @@ struct ProposalsPanel: View {
           Text(localized("After")).tag(2)
         }.pickerStyle(.segmented).labelsHidden()
       }
-      ZStack {
-        Color.white
+      preview
+      if !expanded {
+        details
+      }
+    }
+  }
+
+  private var preview: some View {
+    VStack(spacing: 4) {
+      GeometryReader { area in
         if let image {
-          Image(nsImage: image).resizable().scaledToFit().padding(10)
+          let fit = min(area.size.width / image.size.width, area.size.height / image.size.height)
+          ScrollView([.horizontal, .vertical]) {
+            Image(nsImage: image).resizable()
+              .frame(width: image.size.width * fit * zoom, height: image.size.height * fit * zoom)
+              .frame(minWidth: area.size.width, minHeight: area.size.height)
+          }.defaultScrollAnchor(.center)
         } else {
           Text(localized("No preview")).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-      }.clipShape(RoundedRectangle(cornerRadius: 10))
+      }.background(.white).clipShape(RoundedRectangle(cornerRadius: 10))
+      HStack {
+        Button(localized("Zoom out"), systemImage: "minus.magnifyingglass") { zoom /= 2 }
+          .disabled(zoom <= 1)
+        Button(localized("Zoom to Fit")) { zoom = 1 }.disabled(zoom == 1)
+        Button(localized("Zoom in"), systemImage: "plus.magnifyingglass") { zoom *= 2 }
+          .disabled(zoom >= 8)
+        Spacer()
+        Button(
+          localized(expanded ? "Show details" : "Expand preview"),
+          systemImage: expanded
+            ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+        ) {
+          expanded.toggle()
+        }
+      }.controlSize(.small)
+    }
+  }
+
+  private var details: some View {
+    let visible = changes.filter { categories.contains($0.category) }
+    return VStack {
       HStack {
         Toggle(localized("Structure"), isOn: $model)
         Toggle(localized("Relations"), isOn: $relations)
@@ -138,17 +181,14 @@ struct ProposalsPanel: View {
         Spacer()
         Text(
           localized("Changes") + " · "
-            + String(changes.filter { categories.contains($0.category) }.count))
+            + String(visible.count))
       }
       if let proposal {
         ForEach(proposal.warnings, id: \.self) { Text($0).foregroundStyle(.orange) }
       }
-      List(changes.filter { categories.contains($0.category) }, id: \.path) { change in
-        VStack(alignment: .leading) {
-          Text(title(change)).font(.caption.bold()).help(change.path).textSelection(.enabled)
-          Text(describe(change.before) + " → " + describe(change.after)).lineLimit(3).textSelection(
-            .enabled)
-        }
+      List {
+        changeSection("Model changes", visible.filter { !$0.path.hasPrefix("/diagrams/") })
+        changeSection("Diagram changes", visible.filter { $0.path.hasPrefix("/diagrams/") })
       }.frame(height: 145)
       HStack {
         Spacer()
@@ -167,6 +207,23 @@ struct ProposalsPanel: View {
       }.disabled(editor.readOnly || after == nil)
     }
   }
+  @ViewBuilder private func changeSection(_ label: String, _ items: [Change]) -> some View {
+    if !items.isEmpty {
+      Section(localized(label)) {
+        ForEach(items, id: \.path) { change in
+          VStack(alignment: .leading) {
+            Text(title(change)).font(.caption.bold()).help(change.path).textSelection(.enabled)
+            let key = String(change.path.split(separator: "/").last ?? "")
+            if change.kind == "update" || names[key] == nil {
+              Text(describe(change.before) + " → " + describe(change.after)).lineLimit(3)
+                .textSelection(.enabled)
+            }
+          }
+        }
+      }
+    }
+  }
+
   var body: some View {
     VStack {
       HStack {
@@ -183,15 +240,20 @@ struct ProposalsPanel: View {
         if editor.proposals.isEmpty {
           ContentUnavailableView(localized("No pending proposals"), systemImage: "tray")
         } else {
-          sidebar
-          Divider()
+          if !expanded {
+            sidebar
+            Divider()
+          }
           review
         }
       }
-    }.padding(20).frame(minWidth: 870, minHeight: 580)
+    }.padding(20).frame(minWidth: 870, minHeight: 620)
       .onAppear { selected = editor.proposals.first?.id }
       .onChange(of: selected) { load() }
-      .onChange(of: diagram) { render() }
+      .onChange(of: diagram) {
+        zoom = 1
+        render()
+      }
       .onChange(of: page) { render() }
       .onChange(of: categories) { render() }
       .alert(

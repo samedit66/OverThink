@@ -113,18 +113,17 @@ extension Scene {
         case .activate: starts[to, default: []].append(y - 18)
         case .deactivate: close(to)
         case .note:
-          let text = event.text ?? ""
-          let width = measure(text) + 28
-          scene.messageFrames[event.id] = CGRect(
-            x: x - width / 2, y: y - 24, width: width, height: 36)
+          let lines = NoteLines(event.text ?? "")
+          let rect = CGRect(
+            x: x - lines.width / 2, y: y - 24, width: lines.width, height: 36 + lines.extraHeight)
+          scene.messageFrames[event.id] = rect
           scene.shapes.append(
             .box(
-              CGRect(x: x - width / 2, y: y - 24, width: width, height: 36),
-              fill: edgeStyle?.fill ?? colors.noteFill,
+              rect, fill: edgeStyle?.fill ?? colors.noteFill,
               stroke: edgeStyle?.stroke ?? colors.noteStroke, width: edgeStyle?.lineWidth ?? 1.5,
               radius: 2))
-          scene.centered(text, x, y, 14, false, edgeStyle?.text)
-          y += 52
+          lines.draw(in: &scene, x: x, baseline: y, color: edgeStyle?.text)
+          y += 52 + lines.extraHeight
         default:
           guard let from = event.from, let origin = centers[from] else { continue }
           number += 1

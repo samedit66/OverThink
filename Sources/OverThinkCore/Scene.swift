@@ -32,6 +32,25 @@ func measure(_ value: String, _ size: Double = 14, _ bold: Bool = false) -> Doub
   ceil(CTLineGetTypographicBounds(lineFor(value, size, bold), nil, nil, nil))
 }
 
+struct NoteLines {
+  private let lines: [String]
+  private let lineHeight = 18.0
+  let width: Double
+  var extraHeight: Double { Double(lines.count - 1) * lineHeight }
+
+  init(_ text: String) {
+    lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(
+      String.init)
+    width = (lines.map { measure($0) }.max() ?? 0) + 28
+  }
+
+  func draw(in scene: inout Scene, x: Double, baseline: Double, color: String?) {
+    for (index, line) in lines.enumerated() where !line.isEmpty {
+      scene.centered(line, x, baseline + Double(index) * lineHeight, 14, false, color)
+    }
+  }
+}
+
 private func color(_ hex: String) -> CGColor {
   let rgb = Int(hex.dropFirst(), radix: 16) ?? 0
   return CGColor(

@@ -182,7 +182,7 @@ overthink element references Demo.ot --id "$client"
 
 ### `element update`
 
-Меняет объявление. Для иерархии используйте `--package PATH`, `--owner UUID` или `--root`. Для оформления узла добавьте диаграмму и `--fields`.
+Меняет объявление. Для заметки передайте новый текст через `--name TEXT` или `--fields '{"text":"Новый текст"}'`. Выберите один из этих способов. Для иерархии используйте `--package PATH`, `--owner UUID` или `--root`. Для оформления узла добавьте диаграмму и `--fields`.
 
 ```sh
 overthink element update Demo.ot --id "$client" --name Consumer

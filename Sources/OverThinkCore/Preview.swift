@@ -82,7 +82,8 @@ public struct Preview {
     for note in diagram.notes ?? [] {
       if let id = note.anchorId, hidden[id] != nil { continue }
       let anchor = note.anchorId.flatMap { scene.frames[$0] }
-      var rect = CGRect(x: 0, y: 0, width: measure(note.text) + 28, height: 40)
+      let lines = NoteLines(note.text)
+      var rect = CGRect(x: 0, y: 0, width: lines.width, height: 40 + lines.extraHeight)
       if let x = note.x, let y = note.y {
         rect.origin = CGPoint(x: (anchor?.minX ?? 0) + x, y: (anchor?.minY ?? 0) + y)
       } else if let anchor {
@@ -117,8 +118,7 @@ public struct Preview {
         .box(
           rect, fill: style?.fill ?? palette.noteFill, stroke: style?.stroke ?? palette.noteStroke,
           width: style?.lineWidth ?? 1.5, radius: 2))
-      scene.centered(
-        note.text, rect.midX, rect.midY + 5, 14, false, style?.text ?? palette.foreground)
+      lines.draw(in: &scene, x: rect.midX, baseline: rect.minY + 25, color: style?.text)
     }
     for shape in scene.shapes {
       let frame = shape.frame

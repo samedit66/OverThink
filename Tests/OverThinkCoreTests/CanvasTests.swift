@@ -175,3 +175,25 @@ import Testing
   #expect(after.connectionPoints(id) == nil)
   #expect(after.frames[sender] == preview.frames[sender])
 }
+
+@Test func multilineNoteUsesSeparateLinesAndPreservesPosition() throws {
+  let project = try Project.empty().addingDiagram("Notes", kind: .class)
+  let d = project.diagrams[0].id
+  let original = try project.addingNote("First", in: d, at: CGPoint(x: 12, y: 34))
+  let id = try #require(original.diagrams[0].notes?.first?.id)
+  let text = "Первая\r\n\nLast"
+  let edit: JSONObject = ["op": "element.update", "id": id.uuidString, "name": text]
+  let updated = try original.transaction([edit]).project
+  #expect(updated.diagrams[0].notes?.first?.text == text)
+  let preview = try Preview(project: updated, diagram: updated.diagrams[0])
+  let frame = try #require(preview.noteFrames[id])
+  #expect(frame.origin == CGPoint(x: 12, y: 34))
+  #expect(frame.width == CGFloat(measure("Первая") + 28))
+  #expect(frame.height == 76)
+  let svg = String(decoding: try preview.render(format: "svg"), as: UTF8.self)
+  #expect(svg.contains(">Первая</text>"))
+  #expect(svg.contains(">Last</text>"))
+  var invalid = edit
+  invalid["fields"] = ["text": "Other"]
+  #expect(throws: ProjectError.self) { try original.transaction([invalid]) }
+}
