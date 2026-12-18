@@ -54,11 +54,28 @@ public final class ProjectFile {
     project = next
   }
 
-  public func save() throws {
+  package var history: History { History(url, project: project) }
+  package func withWriter<T>(_ body: () throws -> T) throws -> T {
+    let owned = isEditing
+    try update { $0 }
+    defer { if !owned { cancel() } }
+    return try body()
+  }
+  public func save(source: String = "gui", summary: String = "Edit", historyEnabled: Bool = true)
+    throws
+  {
     guard isEditing else { return }
     let data = try project.encoded()
     try verify()
-    try data.write(to: url, options: .atomic)
+    func replace() throws {
+      try verify()
+      try data.write(to: url, options: .atomic)
+    }
+    if historyEnabled, let original {
+      try history.record(original, project, source: source, summary: summary, commit: replace)
+    } else {
+      try replace()
+    }
     snapshot = data
     original = nil
     release()
