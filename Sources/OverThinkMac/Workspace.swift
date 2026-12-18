@@ -24,7 +24,7 @@ struct Workspace: View {
   @Environment(\.undoManager) var undo
   @AppStorage("showArrowBar") var showArrowBar = true
   @State private var showInspector = false
-  @State private var hadInspector = false
+  @State private var measuredCanvas = false
   @State private var columns: NavigationSplitViewVisibility = .detailOnly
 
   private func finishRename(_ id: UUID) {
@@ -172,13 +172,14 @@ struct Workspace: View {
           $0.size
         } action: { size in
           editor.viewport = size
-          if hadInspector != showInspector {
-            hadInspector = showInspector
-            if showInspector, let id = editor.selection ?? editor.selectedNote { editor.reveal(id) }
-          } else {
+          // Only the first measurement replaces the provisional size used on open.
+          // Resizing the window or inspector must preserve the user's pan and zoom.
+          if !measuredCanvas, size.width > 0, size.height > 0 {
+            measuredCanvas = true
             editor.fit()
           }
         }
+        .onDisappear { measuredCanvas = false }
         .safeAreaInset(edge: .bottom) {
           HStack {
             if editor.readOnly {
