@@ -59,9 +59,13 @@ public final class ProjectFile {
     let owned = isEditing
     try update { $0 }
     defer { if !owned { cancel() } }
+    try history.adoptRename()
     return try body()
   }
-  public func save(source: String = "gui", summary: String = "Edit", historyEnabled: Bool = true)
+  public func save(
+    source: String = "gui", summary: String = "Edit", historyEnabled: Bool = true,
+    accepting: UUID? = nil
+  )
     throws
   {
     guard isEditing else { return }
@@ -72,7 +76,9 @@ public final class ProjectFile {
       try data.write(to: url, options: .atomic)
     }
     if historyEnabled, let original {
-      try history.record(original, project, source: source, summary: summary, commit: replace)
+      try history.adoptRename()
+      try history.record(
+        original, project, source: source, summary: summary, accepting: accepting, commit: replace)
     } else {
       try replace()
     }

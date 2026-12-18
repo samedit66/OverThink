@@ -40,3 +40,37 @@ import Testing
   #expect(result.project.diagrams.count == 2)
   #expect(result.project.diagrams[1].sequence?.events.first?.kind == .opt)
 }
+
+@Test func selectiveRevertKeepsLaterInsertions() throws {
+  let p = try Project.empty().addingDiagram("A", kind: .class)
+  let d = p.diagrams[0].id
+  let first = try p.adding("First", kind: "class", in: d)
+  let second = try first.adding("Second", kind: "class", in: d)
+  let result = try second.merging(from: first, to: p)
+  #expect(result.elements(in: result.diagrams[0]).map(\.name) == ["Second"])
+  #expect(throws: ProjectError.self) { try first.transaction([["op": "layout", "mod": "manual"]]) }
+}
+
+@Test func memberParametersAndDiagramLocalRoutes() throws {
+  let p = try Project.empty().addingDiagram("A", kind: .class)
+  let result = try p.transaction([
+    ["op": "element.create", "name": "Server", "type": "class", "ref": "s"],
+    ["op": "element.create", "name": "Client", "type": "class", "ref": "c"],
+    [
+      "op": "member.create", "owner": ["ref": "s"], "name": "start", "type": "operation",
+      "fields": ["parameters": [["name": "client", "type": ["classId": ["ref": "c"]]]]],
+    ],
+    [
+      "op": "relation.create", "from": ["ref": "s"], "to": ["ref": "c"], "type": "association",
+      "ref": "r",
+    ],
+    [
+      "op": "relation.update", "id": ["ref": "r"], "diagram": "A",
+      "fields": ["routing": "orthogonal", "points": []],
+    ],
+  ])
+  let parameter = try #require(
+    result.project.document.model.classes.first?.members?.first?.parameters?.first)
+  #expect(parameter.type?.classId?.uuidString == result.refs["c"])
+  #expect(result.project.diagrams.first?.routes?.first?.routing == .orthogonal)
+}

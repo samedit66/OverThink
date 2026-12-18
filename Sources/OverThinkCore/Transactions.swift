@@ -8,20 +8,6 @@ package struct TransactionResult {
 }
 
 extension Project {
-  package static let operations = [
-    "project.update", "diagram.create", "diagram.update", "diagram.delete", "diagram.duplicate",
-    "element.create", "element.update", "element.move", "element.remove", "element.delete",
-    "element.show",
-    "member.create", "member.update", "member.delete", "member.toggle", "relation.create",
-    "relation.update", "relation.delete", "relation.remove",
-    "container.create", "container.update", "container.collapse", "container.expand",
-    "container.delete",
-    "style.create", "style.update", "style.delete", "sequence.participant.create",
-    "sequence.participant.update",
-    "sequence.participant.delete", "sequence.message.create", "sequence.message.update",
-    "sequence.fragment.create", "sequence.branch.create",
-    "sequence.event.move", "sequence.event.delete", "sequence.event.update", "layout",
-  ]
   package func transaction(_ ops: [JSONObject]) throws -> TransactionResult {
     guard unknownField == nil, !ops.isEmpty else {
       throw ProjectError("Read-only or empty transaction")
@@ -83,12 +69,22 @@ extension Project {
     }
     let op = try string("op")
     guard Self.operations.contains(op) else { throw ProjectError("Unknown operation " + op) }
+    guard let keys = Self.operationKeys[op], Set(o.keys).isSubset(of: keys.union(["op", "ref"])),
+      o["fields"] == nil || o["fields"] is JSONObject,
+      o["diagram"] == nil || o["diagram"] is String
+    else { throw ProjectError("Invalid argument for " + op) }
     let selector = o["diagram"] as? String
     var fields = o["fields"] as? JSONObject ?? [:]
     for key in [
       "name", "visibility", "details", "style", "pinned", "width", "height", "fill", "stroke",
       "text", "lineWidth",
     ] where o[key] != nil { fields[key] = o[key] }
+    if var parameters = fields["parameters"] as? [JSONObject] {
+      for index in parameters.indices where parameters[index]["id"] == nil {
+        parameters[index]["id"] = UUID().uuidString
+      }
+      fields["parameters"] = parameters
+    }
     switch op {
     case "project.update": return try (renamed(document.id, to: string("name")), nil)
     case "diagram.create":
@@ -127,6 +123,9 @@ extension Project {
       let d = try diagram()
       let type = try string("type")
       let name = try string("name")
+      guard (op == "container.create") == ["system", "package"].contains(type),
+        (op == "sequence.participant.create") == (d.type == .sequence && type != "note")
+      else { throw ProjectError("Invalid creation type") }
       let position = o["x"] == nil && o["y"] == nil ? nil : try point()
       let p =
         try type == "note"
@@ -138,6 +137,12 @@ extension Project {
         ? view.notes?.last?.id
         : ["system", "package"].contains(type)
           ? view.containers?.last?.id : p.elements(in: view).last?.id
+      if let id, let extra = o["fields"] as? JSONObject {
+        return try (
+          p.patch(id, fields: extra, view: type == "note" || op != "element.create" ? d.id : nil),
+          id
+        )
+      }
       return (p, id)
     case "element.move":
       return try (
@@ -156,6 +161,14 @@ extension Project {
     case "element.remove", "container.delete", "sequence.participant.delete":
       let d = try diagram()
       let id = try uuid()
+      if op == "container.delete", d.containers?.contains(where: { $0.id == id }) != true {
+        throw ProjectError("Unknown element")
+      }
+      if op == "sequence.participant.delete",
+        d.sequence?.participants.contains(where: { $0.id == id }) != true
+      {
+        throw ProjectError("Unknown element")
+      }
       if d.notes?.contains(where: { $0.id == id }) == true {
         return try (modifying(d.id) { v, _ in v.notes?.removeAll { $0.id == id } }, nil)
       }
@@ -192,6 +205,20 @@ extension Project {
       let member = try Member(id: id, name: string("name"), kind: kind)
       doc.model.classes[i].members = (doc.model.classes[i].members ?? []) + [member]
       return try (Project(document: doc).patch(id, fields: fields), id)
+    case "member.move":
+      let id = try uuid()
+      var doc = document
+      guard
+        let i = doc.model.classes.firstIndex(where: {
+          $0.members?.contains(where: { $0.id == id }) == true
+        }),
+        var members = doc.model.classes[i].members,
+        let j = members.firstIndex(where: { $0.id == id }),
+        let index = o["index"] as? Int, members.indices.contains(index)
+      else { throw ProjectError("Invalid member index") }
+      members.insert(members.remove(at: j), at: index)
+      doc.model.classes[i].members = members
+      return try (Project(document: doc), nil)
     case "member.delete", "member.toggle":
       let id = try uuid()
       guard
@@ -205,6 +232,9 @@ extension Project {
       )
     case "relation.create", "sequence.message.create":
       let d = try diagram()
+      guard (op == "sequence.message.create") == (d.type == .sequence) else {
+        throw ProjectError("Invalid relation type")
+      }
       let label = o["label"] as? String ?? ""
       var p = try connecting(
         uuid("from"), uuid("to"), kind: string("type"), label: label, in: d.id,
@@ -218,9 +248,10 @@ extension Project {
       }
       return (p, id)
     case "relation.delete", "relation.remove":
-      return try (
-        removingRelation(uuid(), in: diagram().id, everywhere: op == "relation.delete"), nil
-      )
+      let id = try uuid()
+      let view = try diagram()
+      guard view.relations.contains(id) else { throw ProjectError("Unknown element") }
+      return try (removingRelation(id, in: view.id, everywhere: op == "relation.delete"), nil)
     case "sequence.fragment.create":
       let d = try diagram()
       let p = try changingEvent(
@@ -228,6 +259,30 @@ extension Project {
       let old = Set(timeline(in: d).map(\.id))
       return try (
         p, p.timeline(in: p.select(d.id.uuidString)).first(where: { !old.contains($0.id) })?.id
+      )
+    case "sequence.branch.update", "sequence.branch.delete":
+      let id = try uuid()
+      guard let index = o["branch"] as? Int else { throw ProjectError("Missing branch") }
+      return try (
+        modifying(diagram().id) { view, _ in
+          guard
+            try view.sequence?.events.editEvent(
+              id,
+              { items, i in
+                guard let branches = items[i].branches, branches.indices.contains(index) else {
+                  throw ProjectError("Invalid branch")
+                }
+                if op == "sequence.branch.delete" {
+                  guard branches[index].events.isEmpty else {
+                    throw ProjectError("dependency_conflict: nonempty branch")
+                  }
+                  items[i].branches?.remove(at: index)
+                } else {
+                  items[i].branches?[index].condition = try string("condition")
+                }
+              }) == true
+          else { throw ProjectError("Unknown fragment") }
+        }, nil
       )
     case "sequence.branch.create":
       let id = try uuid()
@@ -253,6 +308,9 @@ extension Project {
       let name = try string("name")
       fields["name"] = nil
       let old = document.styles?[name]
+      guard Set(fields.keys).isSubset(of: ["fill", "stroke", "text", "lineWidth", "arrow"]) else {
+        throw ProjectError("Unknown style field")
+      }
       if op == "style.update", old == nil { throw ProjectError("Unknown style") }
       let values = try jsonObject(JSONEncoder().encode(old ?? Style())).merging(fields) { _, new in
         new
@@ -291,6 +349,19 @@ extension Project {
     default:
       let id = try uuid()
       var p = self
+      if op == "member.update",
+        !classes.values.contains(where: { $0.members?.contains(where: { $0.id == id }) == true })
+      {
+        throw ProjectError("Unknown member")
+      }
+      if op == "container.update",
+        !diagrams.contains(where: { $0.containers?.contains(where: { $0.id == id }) == true })
+      {
+        throw ProjectError("Unknown container")
+      }
+      if op == "relation.update", relations[id] == nil && links[id] == nil {
+        throw ProjectError("Unknown relation")
+      }
       if op == "element.update", o["package"] != nil || o["owner"] != nil || o["root"] != nil {
         guard ["package", "owner", "root"].filter({ o[$0] != nil }).count == 1 else {
           throw ProjectError("Conflicting scope")
@@ -298,16 +369,20 @@ extension Project {
         p = try scoped(
           id, package: o["package"] as? String, enclosing: o["owner"] == nil ? nil : uuid("owner"))
       }
-      if let name = fields.removeValue(forKey: "name") as? String {
+      let newName = fields.removeValue(forKey: "name") as? String
+      if let name = newName {
         p = try p.renamed(id, to: name)
       }
       if let label = o["label"] as? String {
         p = try p.captioning(id, in: diagram().id, title: label)
       }
       if !fields.isEmpty {
+        if op == "relation.update", selector != nil {
+          p = try p.changingRoute(id, in: diagram().id) { _ in }
+        }
         let local = selector == nil ? nil : try diagram().id
         p = try p.patch(id, fields: fields, view: local)
-      } else if o["name"] == nil && o["label"] == nil && o["package"] == nil && o["owner"] == nil
+      } else if newName == nil && o["label"] == nil && o["package"] == nil && o["owner"] == nil
         && o["root"] == nil
       {
         throw ProjectError("Missing changes")

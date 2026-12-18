@@ -63,6 +63,10 @@ package enum SessionPort {
       attributes[.ownerAccountID] as? UInt32 == getuid()
     else { throw unavailable }
     let url = directory.appending(path: "\(getpid()).sock")
+    // A previous process can have exited without unlinking its socket.
+    if (try? fm.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType) == .typeSocket {
+      try fm.removeItem(at: url)
+    }
     let fd = try openSocket(url, server: true)
     guard listen(fd, 8) == 0, fcntl(fd, F_SETFL, O_NONBLOCK) == 0 else {
       close(fd)
@@ -99,7 +103,9 @@ package enum SessionPort {
       guard let pid = Int32(url.deletingPathExtension().lastPathComponent), pid > 0 else {
         continue
       }
-      if kill(pid, 0) == -1 && errno == ESRCH { continue }
+      if kill(pid, 0) == -1 && errno == ESRCH {
+        continue
+      }
       let fd = try openSocket(url, server: false)
       defer { close(fd) }
       try configure(fd)

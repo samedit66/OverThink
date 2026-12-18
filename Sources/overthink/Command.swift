@@ -1,22 +1,41 @@
 import Foundation
 import OverThinkCore
 
-@MainActor let operationSchema: JSONObject = [
-  "type": "object", "required": ["version", "operations"],
-  "properties": [
-    "version": ["const": 1], "summary": ["type": "string"], "baseRevision": ["type": "string"],
-    "operations": [
-      "type": "array", "minItems": 1,
-      "items": [
-        "type": "object", "required": ["op"],
-        "properties": [
-          "op": ["enum": Project.operations], "ref": ["type": "string"],
-          "fields": ["type": "object"],
-        ],
-      ],
+@MainActor var operationSchema: JSONObject {
+  let variants = Project.operations.map { op -> JSONObject in
+    var props: JSONObject = ["op": ["const": op], "ref": ["type": "string"]]
+    for key in Project.operationKeys[op] ?? [] {
+      switch key {
+      case "id", "class", "owner", "from", "to", "diagram", "before", "after", "fragment",
+        "operation":
+        props[key] = [
+          "oneOf": [
+            ["type": "string"],
+            [
+              "type": "object", "required": ["ref"], "properties": ["ref": ["type": "string"]],
+              "additionalProperties": false,
+            ],
+          ]
+        ]
+      case "fields": props[key] = ["type": "object"]
+      case "root", "packages", "pinned", "cascade": props[key] = ["type": "boolean"]
+      case "branch", "index": props[key] = ["type": "integer", "minimum": 0]
+      case "x", "y", "lineWidth", "width", "height": props[key] = ["type": "number"]
+      default: props[key] = ["type": "string"]
+      }
+    }
+    return [
+      "type": "object", "required": ["op"], "properties": props, "additionalProperties": false,
+    ]
+  }
+  return [
+    "type": "object", "required": ["version", "operations"], "additionalProperties": false,
+    "properties": [
+      "version": ["const": 1], "summary": ["type": "string"], "baseRevision": ["type": "string"],
+      "operations": ["type": "array", "minItems": 1, "items": ["oneOf": variants]],
     ],
-  ],
-]
+  ]
+}
 @MainActor let responseSchema: JSONObject = [
   "type": "object", "required": ["ok", "warnings"],
   "properties": [
@@ -71,6 +90,29 @@ struct Command {
       guard let value = rest.popFirst(), !value.hasPrefix("--") else { throw ProjectError(usage) }
       options[key] = value
     }
+    if !Project.operations.contains(name) {
+      let edit = "revision summary dry-run propose no-history"
+      let permitted: [String: String] = [
+        "project.create": "name dry-run no-history", "project.inspect": "full diagram",
+        "diagram.list": "diagram", "diagram.inspect": "diagram",
+        "diagram.activate": "diagram", "element.list": "diagram", "element.inspect": "id",
+        "element.references": "id", "element.reveal": "id",
+        "selection.set": "id", "member.list": "class", "style.inspect": "name",
+        "validate": "strict diagram",
+        "render": "output diagram scale transparent margin",
+        "export": "diagram output all format selection",
+        "apply": "stdin file " + edit, "history.list": "diagram source",
+        "history.checkpoint": "name", "history.inspect": "revision",
+        "history.restore": edit, "history.revert": edit, "history.export": "revision output",
+        "history.prune": "keep",
+        "diff": "from to against diagram output", "proposal.inspect": "id",
+        "proposal.accept": "id dry-run revision", "proposal.reject": "id",
+      ]
+      let allowed = Set(
+        (permitted[name] ?? "").split(separator: " ").map { "--" + $0 } + ["--active"])
+      guard Set(options.keys).isSubset(of: allowed) else { throw ProjectError(usage) }
+    }
+    guard !(has("no-history") && has("propose")) else { throw ProjectError(usage) }
     guard !(has("active") && path != nil), !(has("dry-run") && has("propose")) else {
       throw ProjectError(usage)
     }
@@ -90,7 +132,7 @@ struct Command {
       case "x", "y", "width", "height", "line-width":
         guard let n = Double(value), n.isFinite else { throw ProjectError(usage) }
         op[key == "line-width" ? "lineWidth" : key] = n
-      case "branch":
+      case "branch", "index":
         guard let n = Int(value), n >= 0 else { throw ProjectError(usage) }
         op[key] = n
       case "pinned":
@@ -127,6 +169,9 @@ struct Command {
     }
     let url = URL(fileURLWithPath: target).resolvingSymlinksInPath().standardizedFileURL
     let live = livePath == url.path
+    if live, has("no-history") {
+      throw ProjectError("Use editor history settings for live sessions")
+    }
     func request(_ body: JSONObject) throws -> JSONObject {
       guard live,
         let reply = try SessionPort.request(body.merging(["path": url.path]) { _, v in v })
@@ -170,12 +215,13 @@ struct Command {
     if let unknown = project.unknownField {
       response["warnings"] = ["Read-only: unknown field " + unknown]
     }
-    let h = file.history
+    var h: History { file.history }
     let diagram = options["--diagram"]
     var proposed: Project?
     var summary = options["--summary"] ?? name
     var expected = options["--revision"]
     var accepted: UUID?
+    var prepared: TransactionResult?
     switch name {
     case "project.open":
       try openProject(file)
@@ -192,6 +238,7 @@ struct Command {
       response["live"] = live
       return response
     case "history.list":
+      response["bytes"] = try h.bytes
       let d = try diagram.map { try project.select($0).id }
       response["result"] = try encoded(
         h.entries.filter { item in
@@ -268,7 +315,10 @@ struct Command {
           ? FileHandle.standardInput.readDataToEndOfFile()
           : Data(contentsOf: URL(fileURLWithPath: require("file")))
         let body = try jsonObject(data)
-        guard body["version"] as? Int == 1, let items = body["operations"] as? [JSONObject] else {
+        guard Set(body.keys).isSubset(of: ["version", "operations", "baseRevision", "summary"]),
+          body["baseRevision"] == nil || body["baseRevision"] is String,
+          body["version"] as? Int == 1, let items = body["operations"] as? [JSONObject]
+        else {
           throw ProjectError("Invalid transaction")
         }
         ops = items
@@ -288,6 +338,7 @@ struct Command {
         base = project
       }
       let tx = try base.transaction(ops)
+      if expected == nil || expected == revision { prepared = tx }
       proposed =
         try expected == nil || expected == revision
         ? tx.project : project.merging(from: base, to: tx.project)
@@ -297,9 +348,11 @@ struct Command {
     guard let next = proposed, project.unknownField == nil, next.document.id == project.document.id
     else { throw ProjectError("Read-only or unrelated project") }
     guard expected == nil || expected == revision else { throw ProjectFile.Failure.conflict }
-    let warnings = try next.diagrams.flatMap { try Preview(project: next, diagram: $0).warnings }
+    let warnings =
+      try prepared?.warnings
+      ?? next.diagrams.flatMap { try Preview(project: next, diagram: $0).warnings }
     response["warnings"] = warnings
-    response["result"] = try encoded(project.changes(to: next))
+    response["result"] = try encoded(prepared?.changes ?? project.changes(to: next))
     response["applied"] = false
     if has("dry-run") { return response }
     if live {
@@ -317,8 +370,9 @@ struct Command {
       return response
     }
     try file.update { _ in next }
-    try file.save(source: "cli", summary: summary, historyEnabled: !has("no-history"))
-    if let accepted { try file.withWriter { try h.dismiss(accepted) } }
+    try file.save(
+      source: name.hasPrefix("history.") ? "restore" : "cli", summary: summary,
+      historyEnabled: !has("no-history"), accepting: accepted)
     response["revision"] = try next.revisionHash
     response["applied"] = true
     return response

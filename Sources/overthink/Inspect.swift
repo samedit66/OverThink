@@ -19,10 +19,17 @@ extension Command {
         let v = try Preview(project: p, diagram: d)
         warnings += v.warnings
         total += v.intersections
-        diagnostics += v.warnings.map {
-          [
-            "diagram": d.id.uuidString, "severity": "warning", "code": "layout_warning",
-            "message": $0,
+        diagnostics += v.warnings.map { message -> JSONObject in
+          let parts = message.split(separator: ":", maxSplits: 1)
+          let code =
+            parts.first.map { $0.lowercased().replacingOccurrences(of: " ", with: "_") }
+            ?? "layout_warning"
+          let ids = message.split(separator: " ").compactMap {
+            UUID(uuidString: String($0))?.uuidString
+          }
+          return [
+            "diagram": d.id.uuidString, "severity": "warning", "code": code, "message": message,
+            "elements": ids,
           ]
         }
         diagrams.append([

@@ -40,3 +40,46 @@ import Testing
   try f.withWriter { try f.history.dismiss(proposal.id) }
   #expect(try f.history.proposals.isEmpty)
 }
+
+@Test func renameCheckpointAndPrune() throws {
+  let fm = FileManager.default
+  let dir = fm.temporaryDirectory.appending(path: UUID().uuidString)
+  try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+  defer { try? fm.removeItem(at: dir) }
+  let url = dir.appending(path: "Before.ot")
+  let p = try Project.empty()
+  try p.encoded().write(to: url)
+  let f = try ProjectFile(url)
+  try f.withWriter { try f.history.record(p, p, source: "gui", summary: "Keep", checkpoint: true) }
+  let moved = dir.appending(path: "After.ot")
+  try fm.moveItem(at: url, to: moved)
+  let g = try ProjectFile(moved)
+  #expect(try g.history.entries.last?.summary == "Keep")
+  try g.update { try $0.addingDiagram("A", kind: .class) }
+  try g.save()
+  try g.withWriter { try g.history.prune(keeping: 1) }
+  let records = try g.history.entries
+  #expect(records.count == 2)
+  #expect(records.first?.checkpoint == true)
+  #expect(try g.history.load(records[0].snapshot).diagrams.isEmpty)
+  try fm.copyItem(at: moved, to: url)
+  #expect(try ProjectFile(url).history.entries.isEmpty)
+}
+
+@Test func historyFailureDoesNotReplaceDocument() throws {
+  let fm = FileManager.default
+  let dir = fm.temporaryDirectory.appending(path: UUID().uuidString)
+  try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+  defer { try? fm.removeItem(at: dir) }
+  let url = dir.appending(path: "Before.ot")
+  let bytes = try Project.empty().encoded()
+  try bytes.write(to: url)
+  try Data().write(to: dir.appending(path: ".history"))
+  let file = try ProjectFile(url)
+  try file.update { try $0.addingDiagram("D", kind: .class) }
+  #expect(throws: (any Error).self) { try file.save() }
+  #expect(try Data(contentsOf: url) == bytes)
+  #expect(file.isLocked)
+  try file.save(historyEnabled: false)
+  #expect(!file.isLocked)
+}

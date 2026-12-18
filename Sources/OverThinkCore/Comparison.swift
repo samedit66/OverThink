@@ -28,8 +28,23 @@ extension Project {
     ctx.setFillColor(CGColor.white)
     ctx.fill(bounds)
     let edits = try changes(to: next).filter { categories?.contains($0.category) ?? true }
-    let changed = Set(
+    var changed = Set(
       edits.flatMap { $0.path.split(separator: "/").compactMap { UUID(uuidString: String($0)) } })
+    for participant in d.sequence?.participants ?? [] {
+      if let id = participant.classId, changed.contains(id) { changed.insert(participant.id) }
+    }
+    for event in d.sequence?.orderedEvents ?? [] {
+      if let id = event.operationId, changed.contains(id) { changed.insert(event.id) }
+    }
+    var styled = d
+    styled.visitStyles { id, appearance in
+      if let name = appearance.name,
+        edits.contains(where: { $0.path.hasPrefix("/styles/" + name + "/") || $0.path == "/styles" }
+        )
+      {
+        changed.insert(id)
+      }
+    }
     func boxes(_ v: Preview?) -> [UUID: CGRect] {
       guard let v else { return [:] }
       return v.frames.merging(v.containerFrames) { a, _ in a }.merging(v.noteFrames) { a, _ in a }
@@ -40,7 +55,9 @@ extension Project {
     let green = CGColor(red: 0.02, green: 0.62, blue: 0.33, alpha: 1)
     let amber = CGColor(red: 0.95, green: 0.54, blue: 0.05, alpha: 1)
     ctx.setLineWidth(2.5)
-    for (id, r) in a where b[id] == nil || (b[id] != r && categories?.contains("geometry") != false)
+    for (id, r) in a
+    where (b[id] == nil && categories?.contains("model") != false)
+      || (b[id] != nil && b[id] != r && categories?.contains("geometry") != false)
     {
       ctx.saveGState()
       ctx.clip(to: r.insetBy(dx: -1, dy: -1))
@@ -56,8 +73,8 @@ extension Project {
     new?.drawScene(ctx)
     ctx.restoreGState()
     for (id, r) in b
-    where a[id] == nil || changed.contains(id)
-      || (a[id] != r && categories?.contains("geometry") != false)
+    where (a[id] == nil && categories?.contains("model") != false) || changed.contains(id)
+      || (a[id] != nil && a[id] != r && categories?.contains("geometry") != false)
     {
       ctx.setStrokeColor(a[id] == nil ? green : amber)
       ctx.stroke(r.insetBy(dx: -3, dy: -3))

@@ -83,6 +83,9 @@ struct OverThinkApp: App {
         Button(localized("Save")) { editor.save() }.keyboardShortcut("s")
         Button(localized("Save a Copy…")) { editor.save(copy: true) }.keyboardShortcut(
           "s", modifiers: [.command, .shift])
+        Toggle(
+          localized("Record version history"),
+          isOn: Binding(get: { editor.recordHistory }, set: { editor.recordHistory = $0 }))
         Button(localized("Revert to Saved")) { editor.revert() }
         Button(localized("Recover Draft…")) { editor.recover() }
       }
@@ -92,6 +95,7 @@ struct OverThinkApp: App {
 
 @MainActor @Observable
 final class Editor {
+  var recordHistory = true
   var showHistory = false
   var pendingProposals = false
   var agentMode = AgentMode.review
@@ -347,9 +351,29 @@ final class Editor {
     abandonedOwner = locked ? file.abandonedOwner : nil
     do {
       if try file.reload() {
+        // An external writer cannot share Undo snapshots, but the viewport is still valid.
         let id = current
+        let selected = selection
+        let connection = selectedConnection
+        let previousZoom = zoom
+        let previousOffset = offset
+        let mode = agentMode
         reset(file.project, file: file)
-        if project?.diagrams.contains(where: { $0.id == id }) == true { current = id }
+        agentMode = mode
+        if let id, project?.diagrams.contains(where: { $0.id == id }) == true {
+          current = id
+          zoom = previousZoom
+          offset = previousOffset
+          if let selected,
+            elements.contains(where: { $0.id == selected })
+              || diagram?.containers?.contains(where: { $0.id == selected }) == true
+          {
+            selection = selected
+          }
+          if let connection, preview?.connectionPoints(connection) != nil {
+            selectedConnection = connection
+          }
+        }
       }
     } catch { if self.error == nil { self.error = errorMessage(error) } }
   }
@@ -367,7 +391,7 @@ final class Editor {
     connectionTool = nil
     edit { try $0.removingView(id, in: current) }
   }
-  func apply(_ change: Project, restoring: UUID? = nil) throws {
+  func apply(_ change: Project, restoring: UUID? = nil, alreadySaved: Bool = false) throws {
     guard !readOnly else { throw ProjectError(localized("Read only")) }
     let value: Project
     if restoring == nil, let project, let current {
@@ -375,7 +399,7 @@ final class Editor {
     } else {
       value = change
     }
-    if let file { try file.update { _ in value } }
+    if let file, !alreadySaved { try file.update { _ in value } }
     if let previous = project {
       let previousRevision = revision
       let previousSelection = selection
@@ -394,6 +418,7 @@ final class Editor {
       }
     }
     revision = restoring ?? UUID()
+    if alreadySaved { savedRevision = revision }
     project = value
     if let editingStyle, value.document.styles?[editingStyle] == nil { self.editingStyle = nil }
     if !dirty {
@@ -418,10 +443,6 @@ final class Editor {
     if let selectedConnection, preview?.connectionPoints(selectedConnection) == nil {
       self.selectedConnection = nil
     }
-  }
-  func markSaved() {
-    clearDraft()
-    savedRevision = revision
   }
   func clearDraft() {
     try? draft?.discard()
@@ -453,7 +474,7 @@ final class Editor {
     guard let project else { return }
     attempt {
       if let file, !copy {
-        try file.save()
+        try file.save(historyEnabled: recordHistory)
         clearDraft()
         savedRevision = revision
       } else {
@@ -467,8 +488,10 @@ final class Editor {
         if !copy {
           let created = try ProjectFile(url)
           self.file = created
-          try created.withWriter {
-            try created.history.record(project, project, source: "gui", summary: "Create")
+          if recordHistory {
+            try created.withWriter {
+              try created.history.record(project, project, source: "gui", summary: "Create")
+            }
           }
           clearDraft()
           savedRevision = revision
@@ -505,6 +528,7 @@ final class Editor {
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard let editor else { return .terminateNow }
     guard editor.confirmClose() else { return .terminateCancel }
+    SessionServer.shared.stop()
     editor.file?.cancel()
     editor.clearDraft()
     return .terminateNow

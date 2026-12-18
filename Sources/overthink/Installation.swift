@@ -81,7 +81,20 @@ struct Installation {
       .map { URL(fileURLWithPath: String($0)).appendingPathComponent("overthink") }
       .first { files.isExecutableFile(atPath: $0.path) }
     let path = try link
+    var ipc = true
+    var storage = true
+    do {
+      if let context = try SessionPort.request(["action": "context"]),
+        let path = context["path"] as? String
+      {
+        let root = URL(fileURLWithPath: path).deletingLastPathComponent()
+        let folder = root.appending(path: ".history")
+        storage = files.isWritableFile(
+          atPath: files.fileExists(atPath: folder.path) ? folder.path : root.path)
+      }
+    } catch { ipc = false }
     let checks = [
+      ("Session transport", ipc), ("Active history location", storage),
       (
         "Application",
         files.isExecutableFile(

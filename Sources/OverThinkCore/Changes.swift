@@ -76,6 +76,9 @@ private func walk(
     if ai != bi {
       if ci == ai || ci == bi {
         order = bi
+      } else if ai.filter({ bm[$0] != nil }) == bi && ci.filter({ am[$0] != nil }) == ai {
+        // Reverting an insertion should leave later independent additions intact.
+        order = ci.filter { am[$0] == nil || bm[$0] != nil }
       } else if bi.starts(with: ai) && ci.starts(with: ai) {
         order += bi.dropFirst(ai.count).filter { !ci.contains($0) }
       } else {

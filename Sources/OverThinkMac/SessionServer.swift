@@ -12,6 +12,10 @@ final class SessionServer {
   static let shared = SessionServer()
   weak var editor: Editor?
   private var port: DispatchSourceRead?
+  func stop() {
+    port?.cancel()
+    port = nil
+  }
   func start(_ editor: Editor) {
     self.editor = editor
     guard port == nil else { return }
@@ -40,7 +44,8 @@ extension Editor {
     if command == "context" {
       guard let project, let file else { return [:] }
       var result: JSONObject = [
-        "path": file.url.path, "project": project.name, "dirty": dirty, "mode": agentMode.rawValue,
+        "path": file.url.path, "project": project.name, "dirty": dirty, "history": recordHistory,
+        "mode": agentMode.rawValue,
       ]
       if project.unknownField == nil {
         result["document"] = try project.object
@@ -124,22 +129,37 @@ extension Editor {
     }
   }
 
-  func commitReviewed(_ candidate: Project, summary: String, source: String) throws {
+  func commitReviewed(_ candidate: Project, summary: String, source: String, accepting: UUID? = nil)
+    throws
+  {
     guard let file, let project, !readOnly, candidate.document.id == project.document.id else {
       throw ProjectError("read_only")
     }
-    let wasDirty = dirty
-    // Keep unsaved user edits in memory. A clean session can save immediately.
-    if wasDirty {
-      try file.withWriter {
-        try file.history.record(project, candidate, source: source, summary: summary) {
-          try apply(candidate, restoring: UUID())
+    let record = recordHistory || source == "restore" || accepting != nil
+    // Do not save unrelated unsaved work. For a clean document finish the write
+    // before changing the canvas or registering undo.
+    if dirty {
+      if record {
+        try file.withWriter {
+          try file.history.record(
+            project, candidate, source: source, summary: summary, accepting: accepting
+          ) {
+            try apply(candidate, restoring: UUID())
+          }
         }
+      } else {
+        try apply(candidate, restoring: UUID())
       }
     } else {
-      try apply(candidate, restoring: UUID())
-      try file.save(source: source, summary: summary)
-      markSaved()
+      try file.update { _ in candidate }
+      do {
+        try file.save(
+          source: source, summary: summary, historyEnabled: record, accepting: accepting)
+      } catch {
+        file.cancel()
+        throw error
+      }
+      try apply(candidate, restoring: UUID(), alreadySaved: true)
     }
     undoManager?.setActionName(summary)
   }
