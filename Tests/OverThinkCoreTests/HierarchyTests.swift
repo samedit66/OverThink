@@ -93,18 +93,11 @@ private func example() throws -> Project {
   }
 }
 
-@Test func v3MigrationKeepsPathsAndIDs() throws {
+@Test func rejectLegacyVersions() throws {
   var doc = try example().document
-  doc.version = 3
-  doc.model.packages = nil
-  for i in doc.model.classes.indices {
-    doc.model.classes[i].packageId = nil
-    doc.model.classes[i].enclosingClassId = nil
+  for version in 1...3 {
+    doc.version = version
+    let bytes = try doc.encoded()
+    #expect(throws: ProjectError.self) { try Project(data: bytes) }
   }
-  let data = try doc.encoded()
-  let p = try Project(data: data)
-  #expect(p.document.version == 4)
-  #expect(p.document.model.packages?.map(\.name) == ["app", "core"])
-  #expect(p.document.model.classes.map(\.id) == doc.model.classes.map(\.id))
-  #expect(try p.encoded() == Project(data: data).encoded())
 }

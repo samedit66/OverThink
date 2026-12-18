@@ -17,7 +17,7 @@ private func withFile(_ name: String = "Login", _ test: (URL) throws -> Void) th
   try test(url)
 }
 
-@Test func migrationIsExplicitAndStable() throws {
+@Test func canonicalSaveIsStable() throws {
   try withFile("Domain") { url in
     let bytes = try Data(contentsOf: url)
     let file = try ProjectFile(url)
@@ -37,7 +37,7 @@ private func withFile(_ name: String = "Login", _ test: (URL) throws -> Void) th
   try withFile { url in
     let data = Data(
       try String(contentsOf: url, encoding: .utf8).replacingOccurrences(
-        of: "\"line\": 12", with: "\"line\": 12, \"extra\": 42"
+        of: "\"line\" : 12", with: "\"line\" : 12, \"extra\" : 42"
       ).utf8)
     try data.write(to: url)
     let file = try ProjectFile(url)
@@ -117,10 +117,10 @@ private func withFile(_ name: String = "Login", _ test: (URL) throws -> Void) th
   try withFile { url in
     let source = try String(contentsOf: url, encoding: .utf8)
     for (before, after) in [
-      ("\"operationId\": \"3d6c37f9", "\"operationId\": \"c2765d92"),
-      ("\"style\": \"service\"", "\"style\": \"missing\""),
-      ("\"classId\": \"c68daab7", "\"classId\": \"ffffffff"),
-      ("\"kind\": \"loop\"", "\"kind\": \"self\""),
+      ("\"operationId\" : \"3D6C37F9", "\"operationId\" : \"C2765D92"),
+      ("\"style\" : \"service\"", "\"style\" : \"missing\""),
+      ("\"classId\" : \"C68DAAB7", "\"classId\" : \"FFFFFFFF"),
+      ("\"kind\" : \"loop\"", "\"kind\" : \"self\""),
     ] {
       #expect(throws: ProjectError.self) {
         try Project(data: Data(source.replacingOccurrences(of: before, with: after).utf8))

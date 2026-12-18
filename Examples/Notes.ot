@@ -1,45 +1,49 @@
 {
-  "version": 2,
-  "id": "faf5d54c-e854-47fd-843b-93db52371ade",
-  "name": "Notes",
-  "model": {
-    "classes": [
-      {
-        "id": "8120926b-4147-4f59-a89e-65bcdb4e3863",
-        "kind": "class",
-        "name": "Invoice"
-      }
-    ],
-    "relations": []
-  },
-  "diagrams": [
+  "version" : 4,
+  "diagrams" : [
     {
-      "id": "bfdaf20a-ecab-4ea2-b778-08f8cf66eb88",
-      "name": "Billing",
-      "type": "class",
-      "nodes": [
+      "id" : "BFDAF20A-ECAB-4EA2-B778-08F8CF66EB88",
+      "name" : "Billing",
+      "nodes" : [
         {
-          "elementId": "8120926b-4147-4f59-a89e-65bcdb4e3863",
-          "x": 0,
-          "y": 0
+          "elementId" : "8120926B-4147-4F59-A89E-65BCDB4E3863",
+          "x" : 0,
+          "y" : 0
         }
       ],
-      "relations": [],
-      "notes": [
+      "notes" : [
         {
-          "id": "c7b50d59-133e-4c2c-a00e-c4cab57767f1",
-          "anchorId": "8120926b-4147-4f59-a89e-65bcdb4e3863",
-          "x": 226,
-          "y": 30,
-          "text": "Check the currency"
+          "anchorId" : "8120926B-4147-4F59-A89E-65BCDB4E3863",
+          "id" : "C7B50D59-133E-4C2C-A00E-C4CAB57767F1",
+          "text" : "Check the currency",
+          "x" : 226,
+          "y" : 30
         },
         {
-          "id": "bfec88de-a3ed-4364-b2d8-4f7e123b3b29",
-          "x": 0,
-          "y": 156,
-          "text": "Discuss rounding rules"
+          "id" : "BFEC88DE-A3ED-4364-B2D8-4F7E123B3B29",
+          "text" : "Discuss rounding rules",
+          "x" : 0,
+          "y" : 156
         }
-      ]
+      ],
+      "relations" : [
+
+      ],
+      "type" : "class"
     }
-  ]
+  ],
+  "id" : "FAF5D54C-E854-47FD-843B-93DB52371ADE",
+  "model" : {
+    "classes" : [
+      {
+        "id" : "8120926B-4147-4F59-A89E-65BCDB4E3863",
+        "kind" : "class",
+        "name" : "Invoice"
+      }
+    ],
+    "relations" : [
+
+    ]
+  },
+  "name" : "Notes"
 }

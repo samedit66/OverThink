@@ -1,120 +1,122 @@
 {
-  "version": 3,
-  "id": "1CFB2AC0-C526-4250-9E92-84F712BEA9EA",
-  "name": "Styles",
-  "model": {
-    "classes": [
+  "version" : 4,
+  "diagrams" : [
+    {
+      "id" : "8E2EC575-C938-494E-B14D-851C6E0FE5AA",
+      "name" : "Services",
+      "nodes" : [
+        {
+          "elementId" : "0296D4A1-4B8B-42FD-9077-B70FACDAA511",
+          "style" : "Service",
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "elementId" : "9E794377-C9C5-434A-92C9-16B24B3C9731",
+          "overrides" : {
+            "fill" : "#E4F6EA"
+          },
+          "style" : "Service",
+          "x" : 320,
+          "y" : 0
+        }
+      ],
+      "relations" : [
+        "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37"
+      ],
+      "routes" : [
+        {
+          "overrides" : {
+            "lineWidth" : 2,
+            "stroke" : "#475569"
+          },
+          "points" : [
+
+          ],
+          "relationId" : "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37"
+        }
+      ],
+      "type" : "class"
+    }
+  ],
+  "id" : "1CFB2AC0-C526-4250-9E92-84F712BEA9EA",
+  "model" : {
+    "classes" : [
       {
-        "id": "0296D4A1-4B8B-42FD-9077-B70FACDAA511",
-        "name": "OrderService",
-        "kind": "class",
-        "details": "Пример оформления класса OrderService",
-        "stereotypes": [
-          "service"
-        ],
-        "members": [
+        "details" : "Пример оформления класса OrderService",
+        "id" : "0296D4A1-4B8B-42FD-9077-B70FACDAA511",
+        "kind" : "class",
+        "members" : [
           {
-            "id": "6546CB1B-59FB-4E17-9971-A82D34887DC9",
-            "kind": "attribute",
-            "visibility": "-",
-            "name": "orderId",
-            "type": {
-              "text": "UUID"
-            }
+            "id" : "6546CB1B-59FB-4E17-9971-A82D34887DC9",
+            "kind" : "attribute",
+            "name" : "orderId",
+            "type" : {
+              "text" : "UUID"
+            },
+            "visibility" : "-"
           },
           {
-            "id": "D6007FF0-2D30-4157-85DC-862D6E9C8B06",
-            "kind": "operation",
-            "visibility": "+",
-            "name": "confirm",
-            "type": {
-              "text": "Bool"
-            }
+            "id" : "D6007FF0-2D30-4157-85DC-862D6E9C8B06",
+            "kind" : "operation",
+            "name" : "confirm",
+            "type" : {
+              "text" : "Bool"
+            },
+            "visibility" : "+"
           }
+        ],
+        "name" : "OrderService",
+        "stereotypes" : [
+          "service"
         ]
       },
       {
-        "id": "9E794377-C9C5-434A-92C9-16B24B3C9731",
-        "name": "PaymentService",
-        "kind": "class",
-        "details": "Пример оформления класса PaymentService",
-        "stereotypes": [
-          "service"
-        ],
-        "members": [
+        "details" : "Пример оформления класса PaymentService",
+        "id" : "9E794377-C9C5-434A-92C9-16B24B3C9731",
+        "kind" : "class",
+        "members" : [
           {
-            "id": "D3DF0895-D17A-4E5D-B2F8-F15B03BFF950",
-            "kind": "attribute",
-            "visibility": "-",
-            "name": "paymentId",
-            "type": {
-              "text": "UUID"
-            }
+            "id" : "D3DF0895-D17A-4E5D-B2F8-F15B03BFF950",
+            "kind" : "attribute",
+            "name" : "paymentId",
+            "type" : {
+              "text" : "UUID"
+            },
+            "visibility" : "-"
           },
           {
-            "id": "9A69B7E6-0376-49AF-B55C-036040B1D36B",
-            "kind": "operation",
-            "visibility": "+",
-            "name": "charge",
-            "type": {
-              "text": "Bool"
-            }
+            "id" : "9A69B7E6-0376-49AF-B55C-036040B1D36B",
+            "kind" : "operation",
+            "name" : "charge",
+            "type" : {
+              "text" : "Bool"
+            },
+            "visibility" : "+"
           }
+        ],
+        "name" : "PaymentService",
+        "stereotypes" : [
+          "service"
         ]
       }
     ],
-    "relations": [
+    "relations" : [
       {
-        "id": "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37",
-        "kind": "dependency",
-        "to": "9E794377-C9C5-434A-92C9-16B24B3C9731",
-        "from": "0296D4A1-4B8B-42FD-9077-B70FACDAA511"
+        "from" : "0296D4A1-4B8B-42FD-9077-B70FACDAA511",
+        "id" : "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37",
+        "kind" : "dependency",
+        "to" : "9E794377-C9C5-434A-92C9-16B24B3C9731"
       }
     ]
   },
-  "diagrams": [
-    {
-      "id": "8E2EC575-C938-494E-B14D-851C6E0FE5AA",
-      "name": "Services",
-      "type": "class",
-      "nodes": [
-        {
-          "elementId": "0296D4A1-4B8B-42FD-9077-B70FACDAA511",
-          "x": 0,
-          "y": 0,
-          "style": "Service"
-        },
-        {
-          "elementId": "9E794377-C9C5-434A-92C9-16B24B3C9731",
-          "x": 320,
-          "y": 0,
-          "style": "Service",
-          "overrides": {
-            "fill": "#E4F6EA"
-          }
-        }
-      ],
-      "relations": [
-        "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37"
-      ],
-      "routes": [
-        {
-          "relationId": "CD8398A7-B508-4D8D-84E8-DEC9BF6E7F37",
-          "points": [],
-          "overrides": {
-            "stroke": "#475569",
-            "lineWidth": 2
-          }
-        }
-      ]
-    }
-  ],
-  "styles": {
-    "Service": {
-      "fill": "#E5F0FF",
-      "stroke": "#3478C8",
-      "text": "#172F54",
-      "lineWidth": 2
+  "name" : "Styles",
+  "styles" : {
+    "Service" : {
+      "fill" : "#E5F0FF",
+      "lineWidth" : 2,
+      "stroke" : "#3478C8",
+      "text" : "#172F54"
     }
   }
 }

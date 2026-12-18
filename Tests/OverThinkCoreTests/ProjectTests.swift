@@ -30,11 +30,11 @@ private func example() throws -> String {
   let source = try example()
   for (old, new) in [
     ("LocalStore", "LoginService"),
-    ("d835112d-c82d-49a4-934f-6caf401ab01e", "44431355-1fa5-470c-b1d3-50d5ad32040a"),
-    ("\"from\": \"802780c0", "\"from\": \"ffffffff"),
-    ("\"x\": 20", "\"width\": -1"),
-    ("\"y\": 160", "\"width\": 50"),
-    ("\"elementId\": \"802780c0", "\"elementId\": \"ffffffff"),
+    ("D835112D-C82D-49A4-934F-6CAF401AB01E", "44431355-1FA5-470C-B1D3-50D5AD32040A"),
+    ("\"from\" : \"802780C0", "\"from\" : \"FFFFFFFF"),
+    ("\"x\" : 20", "\"width\" : -1"),
+    ("\"y\" : 160", "\"width\" : 50"),
+    ("\"elementId\" : \"802780C0", "\"elementId\" : \"FFFFFFFF"),
   ] {
     let changed = source.replacingOccurrences(of: old, with: new)
     #expect(throws: ProjectError.self) { try Project(data: Data(changed.utf8)) }
@@ -42,7 +42,7 @@ private func example() throws -> String {
 }
 
 @Test func preserveManualPositionsAndDetectOverlap() throws {
-  let source = try example().replacingOccurrences(of: "\"y\": 160", with: "\"y\": 10")
+  let source = try example().replacingOccurrences(of: "\"y\" : 160", with: "\"y\" : 10")
   let project = try Project(data: Data(source.utf8))
   let preview = try Preview(project: project, diagram: project.select("Storage"))
   #expect(preview.warnings.count == 1)

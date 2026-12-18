@@ -24,7 +24,7 @@ func makeData(_ count: Int, _ links: Int, sequence: Bool = false, copies: Int = 
     return d
   }
   return try JSONSerialization.data(withJSONObject: [
-    "id": UUID().uuidString, "version": 2, "name": "Bench", "model": model, "diagrams": diagrams,
+    "id": UUID().uuidString, "version": 4, "name": "Bench", "model": model, "diagrams": diagrams,
   ])
 }
 

@@ -1,5 +1,5 @@
 {
-  "version" : 2,
+  "version" : 4,
   "diagrams" : [
     {
       "id" : "13142D3B-FEC6-41F0-81DB-D25A8C454AA6",
@@ -150,6 +150,7 @@
         ],
         "name" : "LoginService",
         "package" : "Auth",
+        "packageId" : "9888570E-DC3C-1913-846A-798E85837102",
         "source" : {
           "line" : 12,
           "path" : "Sources/LoginService.swift",
@@ -163,6 +164,12 @@
         "id" : "C68DAAB7-7337-476C-A378-E59112F9479E",
         "kind" : "class",
         "name" : "User"
+      }
+    ],
+    "packages" : [
+      {
+        "id" : "9888570E-DC3C-1913-846A-798E85837102",
+        "name" : "Auth"
       }
     ],
     "relations" : [

@@ -13,36 +13,10 @@ package struct Document: Codable {
   static func read(_ data: Data) throws -> (Document, String?) {
     let decoder = JSONDecoder()
     let version = try decoder.decode(Header.self, from: data).version
-    guard (1...currentVersion).contains(version) else {
+    guard version == currentVersion else {
       throw ProjectError("Unsupported version \(version)")
     }
     var document = try decoder.decode(Document.self, from: data)
-    if version == 1 {
-      // The class-only v1 profile uses the same fields. New fields are optional.
-      guard document.diagrams.allSatisfy({ $0.type == .class }) else {
-        throw ProjectError("Sequence diagrams require version 2")
-      }
-    }
-    if version < 3 {
-      guard document.model.subjects == nil, document.model.links == nil,
-        document.diagrams.allSatisfy({
-          $0.type != .useCase && $0.containers == nil && $0.nodes.allSatisfy { $0.container == nil }
-        })
-      else { throw ProjectError("Use cases and containers require version 3") }
-    }
-    if version < 4 {
-      guard document.model.packages == nil,
-        document.model.classes.allSatisfy({ $0.packageId == nil && $0.enclosingClassId == nil }),
-        document.diagrams.allSatisfy({
-          $0.nesting == nil
-            && ($0.containers ?? []).allSatisfy {
-              $0.parentId == nil && $0.packageId == nil && $0.collapsed == nil
-            }
-        })
-      else { throw ProjectError("Hierarchy requires version 4") }
-      document.version = currentVersion
-      document.model.migratePackages()
-    }
     let input = try JSONSerialization.jsonObject(with: data)
     let known = try JSONSerialization.jsonObject(with: JSONEncoder().encode(document))
     let missing = unknownField(input, known, path: "$")

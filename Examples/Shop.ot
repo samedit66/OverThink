@@ -1,175 +1,189 @@
 {
-  "version": 3,
-  "id": "81D9F95E-B67A-46E8-AB29-11468D134E0C",
-  "name": "Shop",
-  "model": {
-    "classes": [
-      {
-        "id": "A2AF20E5-6DE6-4DD9-873E-F30E0AD4C462",
-        "name": "Order",
-        "kind": "class",
-        "package": "Shop"
-      },
-      {
-        "id": "0D628DD1-19B8-4937-9AE0-EF80D65DD0AC",
-        "name": "Payment",
-        "kind": "interface",
-        "package": "Shop"
-      }
-    ],
-    "relations": [
-      {
-        "id": "BDB3AED3-2E2F-4889-A368-135DA0AF0973",
-        "kind": "dependency",
-        "to": "0D628DD1-19B8-4937-9AE0-EF80D65DD0AC",
-        "from": "A2AF20E5-6DE6-4DD9-873E-F30E0AD4C462"
-      }
-    ],
-    "subjects": [
-      {
-        "id": "1FFE028F-1A06-4B15-9278-9E105C8A66E7",
-        "name": "Покупатель",
-        "actor": true
-      },
-      {
-        "id": "28AE3048-53BF-4349-95C0-58BDB2AAEDBD",
-        "name": "Оформить заказ",
-        "actor": false,
-        "sequences": [
-          "93D534F6-1308-40F0-BC27-AD037840D790"
-        ],
-        "main": "Выбрать адрес и подтвердить заказ."
-      },
-      {
-        "id": "FB93F595-9987-4DCE-B173-BBA1BAA94549",
-        "name": "Оплатить заказ",
-        "actor": false,
-        "points": [
-          "Цена"
-        ]
-      },
-      {
-        "id": "73589424-697B-4BD8-A4A3-CE812576A780",
-        "name": "Применить купон",
-        "actor": false
-      }
-    ],
-    "links": [
-      {
-        "id": "13873849-4D42-4324-ADC4-FB3F1830EE25",
-        "kind": "association",
-        "to": "28AE3048-53BF-4349-95C0-58BDB2AAEDBD",
-        "from": "1FFE028F-1A06-4B15-9278-9E105C8A66E7"
-      },
-      {
-        "id": "A92E0756-0210-4259-9072-AB7C92D50CF9",
-        "kind": "include",
-        "to": "FB93F595-9987-4DCE-B173-BBA1BAA94549",
-        "from": "28AE3048-53BF-4349-95C0-58BDB2AAEDBD"
-      },
-      {
-        "id": "87CA12DB-4827-4189-BEBA-8A843E5EADFA",
-        "kind": "extend",
-        "to": "FB93F595-9987-4DCE-B173-BBA1BAA94549",
-        "from": "73589424-697B-4BD8-A4A3-CE812576A780",
-        "point": "Цена"
-      }
-    ]
-  },
-  "diagrams": [
+  "version" : 4,
+  "diagrams" : [
     {
-      "id": "B5899053-4BAE-4E43-A559-1184A554CF4A",
-      "name": "Shop",
-      "type": "useCase",
-      "nodes": [
+      "containers" : [
         {
-          "elementId": "1FFE028F-1A06-4B15-9278-9E105C8A66E7",
-          "x": 20,
-          "y": 68
-        },
-        {
-          "elementId": "28AE3048-53BF-4349-95C0-58BDB2AAEDBD",
-          "x": 245,
-          "y": 80,
-          "container": "0488CC63-D6F6-4318-BE46-325CF4B85789"
-        },
-        {
-          "elementId": "FB93F595-9987-4DCE-B173-BBA1BAA94549",
-          "x": 245,
-          "y": 264,
-          "container": "0488CC63-D6F6-4318-BE46-325CF4B85789"
-        },
-        {
-          "elementId": "73589424-697B-4BD8-A4A3-CE812576A780",
-          "x": 620,
-          "y": 267,
-          "container": "0488CC63-D6F6-4318-BE46-325CF4B85789"
+          "height" : 420,
+          "id" : "0488CC63-D6F6-4318-BE46-325CF4B85789",
+          "name" : "Интернет-магазин",
+          "width" : 695,
+          "x" : 190,
+          "y" : 10
         }
       ],
-      "relations": [
+      "id" : "B5899053-4BAE-4E43-A559-1184A554CF4A",
+      "name" : "Shop",
+      "nodes" : [
+        {
+          "elementId" : "1FFE028F-1A06-4B15-9278-9E105C8A66E7",
+          "x" : 20,
+          "y" : 68
+        },
+        {
+          "container" : "0488CC63-D6F6-4318-BE46-325CF4B85789",
+          "elementId" : "28AE3048-53BF-4349-95C0-58BDB2AAEDBD",
+          "x" : 245,
+          "y" : 80
+        },
+        {
+          "container" : "0488CC63-D6F6-4318-BE46-325CF4B85789",
+          "elementId" : "FB93F595-9987-4DCE-B173-BBA1BAA94549",
+          "x" : 245,
+          "y" : 264
+        },
+        {
+          "container" : "0488CC63-D6F6-4318-BE46-325CF4B85789",
+          "elementId" : "73589424-697B-4BD8-A4A3-CE812576A780",
+          "x" : 620,
+          "y" : 267
+        }
+      ],
+      "relations" : [
         "13873849-4D42-4324-ADC4-FB3F1830EE25",
         "A92E0756-0210-4259-9072-AB7C92D50CF9",
         "87CA12DB-4827-4189-BEBA-8A843E5EADFA"
       ],
-      "containers": [
-        {
-          "id": "0488CC63-D6F6-4318-BE46-325CF4B85789",
-          "name": "Интернет-магазин",
-          "x": 190,
-          "y": 10,
-          "width": 695,
-          "height": 420
-        }
-      ]
+      "type" : "useCase"
     },
     {
-      "id": "B1839745-11DD-45A4-AC33-2D99C5B9924D",
-      "name": "Domain",
-      "type": "class",
-      "nodes": [
+      "containers" : [
         {
-          "elementId": "A2AF20E5-6DE6-4DD9-873E-F30E0AD4C462",
-          "x": 50,
-          "y": 68,
-          "container": "C6A81171-8D91-41D6-BA30-186B65A33E13"
+          "height" : 245,
+          "id" : "C6A81171-8D91-41D6-BA30-186B65A33E13",
+          "name" : "Shop",
+          "width" : 600,
+          "x" : 0,
+          "y" : 0
+        }
+      ],
+      "id" : "B1839745-11DD-45A4-AC33-2D99C5B9924D",
+      "name" : "Domain",
+      "nodes" : [
+        {
+          "container" : "C6A81171-8D91-41D6-BA30-186B65A33E13",
+          "elementId" : "A2AF20E5-6DE6-4DD9-873E-F30E0AD4C462",
+          "x" : 50,
+          "y" : 68
         },
         {
-          "elementId": "0D628DD1-19B8-4937-9AE0-EF80D65DD0AC",
-          "x": 370,
-          "y": 68,
-          "container": "C6A81171-8D91-41D6-BA30-186B65A33E13"
+          "container" : "C6A81171-8D91-41D6-BA30-186B65A33E13",
+          "elementId" : "0D628DD1-19B8-4937-9AE0-EF80D65DD0AC",
+          "x" : 370,
+          "y" : 68
         }
       ],
-      "relations": [
+      "relations" : [
         "BDB3AED3-2E2F-4889-A368-135DA0AF0973"
       ],
-      "containers": [
-        {
-          "id": "C6A81171-8D91-41D6-BA30-186B65A33E13",
-          "name": "Shop",
-          "x": 0,
-          "y": 0,
-          "width": 600,
-          "height": 245
-        }
-      ]
+      "type" : "class"
     },
     {
-      "id": "93D534F6-1308-40F0-BC27-AD037840D790",
-      "name": "Checkout",
-      "type": "sequence",
-      "nodes": [],
-      "relations": [],
-      "sequence": {
-        "participants": [
-          {
-            "id": "822A1966-11E3-4F97-8AFF-F285C0A7AC8D",
-            "name": "Покупатель",
-            "kind": "actor"
-          }
+      "id" : "93D534F6-1308-40F0-BC27-AD037840D790",
+      "name" : "Checkout",
+      "nodes" : [
+
+      ],
+      "relations" : [
+
+      ],
+      "sequence" : {
+        "events" : [
+
         ],
-        "events": []
-      }
+        "participants" : [
+          {
+            "id" : "822A1966-11E3-4F97-8AFF-F285C0A7AC8D",
+            "kind" : "actor",
+            "name" : "Покупатель"
+          }
+        ]
+      },
+      "type" : "sequence"
     }
-  ]
+  ],
+  "id" : "81D9F95E-B67A-46E8-AB29-11468D134E0C",
+  "model" : {
+    "classes" : [
+      {
+        "id" : "A2AF20E5-6DE6-4DD9-873E-F30E0AD4C462",
+        "kind" : "class",
+        "name" : "Order",
+        "package" : "Shop",
+        "packageId" : "068ADD35-06BF-8633-550F-99F7E9391389"
+      },
+      {
+        "id" : "0D628DD1-19B8-4937-9AE0-EF80D65DD0AC",
+        "kind" : "interface",
+        "name" : "Payment",
+        "package" : "Shop",
+        "packageId" : "068ADD35-06BF-8633-550F-99F7E9391389"
+      }
+    ],
+    "links" : [
+      {
+        "from" : "1FFE028F-1A06-4B15-9278-9E105C8A66E7",
+        "id" : "13873849-4D42-4324-ADC4-FB3F1830EE25",
+        "kind" : "association",
+        "to" : "28AE3048-53BF-4349-95C0-58BDB2AAEDBD"
+      },
+      {
+        "from" : "28AE3048-53BF-4349-95C0-58BDB2AAEDBD",
+        "id" : "A92E0756-0210-4259-9072-AB7C92D50CF9",
+        "kind" : "include",
+        "to" : "FB93F595-9987-4DCE-B173-BBA1BAA94549"
+      },
+      {
+        "from" : "73589424-697B-4BD8-A4A3-CE812576A780",
+        "id" : "87CA12DB-4827-4189-BEBA-8A843E5EADFA",
+        "kind" : "extend",
+        "point" : "Цена",
+        "to" : "FB93F595-9987-4DCE-B173-BBA1BAA94549"
+      }
+    ],
+    "packages" : [
+      {
+        "id" : "068ADD35-06BF-8633-550F-99F7E9391389",
+        "name" : "Shop"
+      }
+    ],
+    "relations" : [
+      {
+        "from" : "A2AF20E5-6DE6-4DD9-873E-F30E0AD4C462",
+        "id" : "BDB3AED3-2E2F-4889-A368-135DA0AF0973",
+        "kind" : "dependency",
+        "to" : "0D628DD1-19B8-4937-9AE0-EF80D65DD0AC"
+      }
+    ],
+    "subjects" : [
+      {
+        "actor" : true,
+        "id" : "1FFE028F-1A06-4B15-9278-9E105C8A66E7",
+        "name" : "Покупатель"
+      },
+      {
+        "actor" : false,
+        "id" : "28AE3048-53BF-4349-95C0-58BDB2AAEDBD",
+        "main" : "Выбрать адрес и подтвердить заказ.",
+        "name" : "Оформить заказ",
+        "sequences" : [
+          "93D534F6-1308-40F0-BC27-AD037840D790"
+        ]
+      },
+      {
+        "actor" : false,
+        "id" : "FB93F595-9987-4DCE-B173-BBA1BAA94549",
+        "name" : "Оплатить заказ",
+        "points" : [
+          "Цена"
+        ]
+      },
+      {
+        "actor" : false,
+        "id" : "73589424-697B-4BD8-A4A3-CE812576A780",
+        "name" : "Применить купон"
+      }
+    ]
+  },
+  "name" : "Shop"
 }
