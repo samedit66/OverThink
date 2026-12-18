@@ -262,23 +262,19 @@ final class Board: NSView {
       if e.clickCount == 2 { editor.properties = .event(message.key) } else { moving = message.key }
       return
     }
+    guard let hit else { return }
     if e.clickCount == 2 {
-      if let hit {
-        if let section = compartment(hit.key, at: p) {
-          if let row = section.member(at: p) {
-            editor.properties = .signature(row)
-          } else {
-            editor.properties = .newMember(hit.key, section.kind)
-          }
-          return
+      if let section = compartment(hit.key, at: p) {
+        if let row = section.member(at: p) {
+          editor.properties = .signature(row)
+        } else {
+          editor.properties = .newMember(hit.key, section.kind)
         }
-        editor.inlineName = editor.selectedName
-        editor.renaming = hit.key
-      } else {
-        editor.pending = p
-        editor.action = "Element"
+        return
       }
-    } else if let hit {
+      editor.inlineName = editor.selectedName
+      editor.renaming = hit.key
+    } else {
       link = !hit.value.insetBy(dx: 8, dy: 8).contains(p)
       draggedID = hit.key
       start = p
