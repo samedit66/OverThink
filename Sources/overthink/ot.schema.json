@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "OverThink project v3",
+  "title": "OverThink project v4",
   "type": "object",
   "required": [
     "version",
@@ -12,7 +12,7 @@
   "additionalProperties": false,
   "properties": {
     "version": {
-      "const": 3
+      "const": 4
     },
     "id": {
       "type": "string",
@@ -53,6 +53,12 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/useLink"
+          }
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/package"
           }
         }
       }
@@ -275,6 +281,16 @@
         },
         "details": {
           "type": "string"
+        },
+        "packageId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+        },
+        "enclosingClassId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
         }
       }
     },
@@ -720,6 +736,13 @@
             "bridge",
             "gap"
           ]
+        },
+        "nesting": {
+          "enum": [
+            "qualified",
+            "linked",
+            "inline"
+          ]
         }
       },
       "if": {
@@ -900,6 +923,19 @@
         },
         "overrides": {
           "$ref": "#/$defs/style"
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+        },
+        "packageId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+        },
+        "collapsed": {
+          "type": "boolean"
         }
       }
     },
@@ -1044,6 +1080,33 @@
         },
         "dy": {
           "type": "number"
+        }
+      }
+    },
+    "package": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parentId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$"
+        },
+        "details": {
+          "type": "string"
         }
       }
     }

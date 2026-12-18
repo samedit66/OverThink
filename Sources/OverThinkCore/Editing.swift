@@ -59,8 +59,8 @@ extension Project {
     return try modifying(diagram) { view, model in
       let bounds =
         view.containers == nil ? [:] : try Preview(project: self, diagram: view).containerFrames
-      let owner = view.containers?.last { box in
-        point.map { (bounds[box.id] ?? box.rect).contains($0) } ?? false
+      let owner = view.orderedContainers.last { box in
+        box.collapsed != true && point.map { bounds[box.id]?.contains($0) == true } == true
       }
       if view.type == .useCase {
         guard ["actor", "useCase"].contains(kind) else {
@@ -93,12 +93,14 @@ extension Project {
         guard matches.count < 2 else { throw ProjectError("Ambiguous class name") }
         let id = matches.first?.id ?? UUID()
         if let owner, let i = model.classes.firstIndex(where: { $0.id == id }) {
-          model.classes[i].package = owner.name
+          model.assign(owner, to: i)
         }
         if matches.isEmpty {
           model.classes.append(
             Classifier(
-              id: id, name: name, kind: kind, package: owner?.name, stereotypes: nil, members: nil,
+              id: id, name: name, kind: kind,
+              package: model.packagePath(owner?.packageId) ?? owner?.name,
+              packageId: owner?.packageId, stereotypes: nil, members: nil,
               source: nil))
         }
         view.nodes.append(
@@ -130,14 +132,16 @@ extension Project {
         view.notes?[i].x = position.x - origin.x
         view.notes?[i].y = position.y - origin.y
       } else if let i = view.nodes.firstIndex(where: { $0.elementId == element }) {
-        let containers = view.containers ?? []
+        let containers = view.orderedContainers
         let bounds =
           containers.isEmpty ? [:] : try Preview(project: self, diagram: view).containerFrames
-        let owner = containers.last { (bounds[$0.id] ?? $0.rect).contains(position) }
+        let owner = containers.last {
+          $0.collapsed != true && bounds[$0.id]?.contains(position) == true
+        }
         if subjects[element]?.actor != true && view.nodes[i].container != owner?.id {
           view.nodes[i].container = owner?.id
           if let j = model.classes.firstIndex(where: { $0.id == element }) {
-            model.classes[j].package = owner?.name
+            model.assign(owner, to: j)
           }
         }
         view.nodes[i].x = position.x
@@ -203,6 +207,10 @@ extension Project {
     try modifying(diagram) { view, model in
       if view.containers?.contains(where: { $0.id == element }) == true {
         view.containers?.removeAll { $0.id == element }
+        if var boxes = view.containers {
+          for i in boxes.indices where boxes[i].parentId == element { boxes[i].parentId = nil }
+          view.containers = boxes
+        }
         for i in view.nodes.indices where view.nodes[i].container == element {
           view.nodes[i].container = nil
         }

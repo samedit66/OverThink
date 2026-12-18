@@ -101,8 +101,19 @@ extension Project {
     }
     if mode == .manual { return self }
     if mode == .automatic {
+      let hidden = diagram.projection(self)
+      if let selection, diagram.type == .class {
+        let baseline = try Preview(project: self, diagram: diagram)
+        for i in diagram.nodes.indices
+        where diagram.nodes[i].x == nil && !selection.contains(diagram.nodes[i].elementId) {
+          if let r = baseline.frames[diagram.nodes[i].elementId] {
+            diagram.nodes[i].x = r.minX
+            diagram.nodes[i].y = r.minY
+          }
+        }
+      }
       for i in diagram.nodes.indices
-      where diagram.nodes[i].pinned != true
+      where diagram.nodes[i].pinned != true && hidden[diagram.nodes[i].elementId] == nil
         && selection?.contains(diagram.nodes[i].elementId) != false
       {
         diagram.nodes[i].x = nil
@@ -115,6 +126,10 @@ extension Project {
         }
         diagram.sequence = sequence
       }
+    }
+    if mode == .automatic && diagram.type == .class {
+      let result = try layered(diagram, selection: selection)
+      return try modifying(diagram.id) { view, _ in view = result }
     }
     var layout = diagram
     if mode == .automatic { layout.nodes = connectedOrder(diagram) }
@@ -138,6 +153,7 @@ extension Project {
     for i in diagram.nodes.indices
     where diagram.nodes[i].x == nil && selection?.contains(diagram.nodes[i].elementId) != false {
       guard let position = positions[diagram.nodes[i].elementId] else {
+        if diagram.projection(self)[diagram.nodes[i].elementId] != nil { continue }
         throw ProjectError("Missing position")
       }
       copy.diagrams[index].nodes[i].x = position.x

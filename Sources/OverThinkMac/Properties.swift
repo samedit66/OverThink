@@ -320,6 +320,11 @@ struct Properties: View {
     case .diagram:
       TextField(localized("Project"), text: $draft.name)
       TextField(localized("Diagram"), text: diagram.name)
+      if diagram.wrappedValue.type == .class {
+        Picker(localized("Nested classes"), selection: diagram.nesting.fallback(.qualified)) {
+          ForEach(Diagram.Nesting.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
+        }
+      }
       if diagram.wrappedValue.type != .sequence {
         Picker(localized("Crossings"), selection: diagram.crossings.fallback(.normal)) {
           ForEach(Crossings.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
@@ -358,12 +363,33 @@ struct Properties: View {
           TextField(localized("Description"), text: boxes[i].details.optionalText, axis: .vertical)
         } else {
           TextField(localized("Name"), text: boxes[i].name)
+          if diagram.wrappedValue.type == .class {
+            Toggle(localized("Collapsed"), isOn: boxes[i].collapsed.fallback(false))
+            if boxes[i].wrappedValue.packageId == nil {
+              Picker(localized("Parent container"), selection: boxes[i].parentId) {
+                Text(localized("None")).tag(UUID?.none)
+                ForEach(boxes.wrappedValue.filter { $0.id != id }, id: \.id) {
+                  Text($0.name).tag(Optional($0.id))
+                }
+              }
+            }
+          }
           TextField(localized("Width"), value: boxes[i].width, format: .number)
           TextField(localized("Height"), value: boxes[i].height, format: .number)
         }
       } else if let i = classes.firstIndex(where: { $0.id == id }),
         let j = diagram.wrappedValue.nodes.firstIndex(where: { $0.elementId == id })
       {
+        if !embedded || metadata {
+          Picker(
+            localized("Enclosing class"), selection: document.model.classes[i].enclosingClassId
+          ) {
+            Text(localized("None")).tag(UUID?.none)
+            ForEach(classes.filter { $0.id != id }, id: \.id) { item in
+              Text((item.package.map { $0 + "::" } ?? "") + item.name).tag(Optional(item.id))
+            }
+          }
+        }
         if embedded {
           let item = document.model.classes[i]
           if metadata {

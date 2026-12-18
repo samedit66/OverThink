@@ -2,7 +2,7 @@ import Foundation
 
 package struct Document: Codable {
   private struct Header: Decodable { let version: Int }
-  static let currentVersion = 3
+  static let currentVersion = 4
   package var version: Int
   package let id: UUID
   package var name: String
@@ -22,7 +22,6 @@ package struct Document: Codable {
       guard document.diagrams.allSatisfy({ $0.type == .class }) else {
         throw ProjectError("Sequence diagrams require version 2")
       }
-      document.version = currentVersion
     }
     if version < 3 {
       guard document.model.subjects == nil, document.model.links == nil,
@@ -30,11 +29,28 @@ package struct Document: Codable {
           $0.type != .useCase && $0.containers == nil && $0.nodes.allSatisfy { $0.container == nil }
         })
       else { throw ProjectError("Use cases and containers require version 3") }
+    }
+    if version < 4 {
+      guard document.model.packages == nil,
+        document.model.classes.allSatisfy({ $0.packageId == nil && $0.enclosingClassId == nil }),
+        document.diagrams.allSatisfy({
+          $0.nesting == nil
+            && ($0.containers ?? []).allSatisfy {
+              $0.parentId == nil && $0.packageId == nil && $0.collapsed == nil
+            }
+        })
+      else { throw ProjectError("Hierarchy requires version 4") }
       document.version = currentVersion
+      document.model.migratePackages()
     }
     let input = try JSONSerialization.jsonObject(with: data)
     let known = try JSONSerialization.jsonObject(with: JSONEncoder().encode(document))
-    return (document, unknownField(input, known, path: "$"))
+    let missing = unknownField(input, known, path: "$")
+    for i in document.model.classes.indices where document.model.classes[i].package == nil {
+      document.model.classes[i].package = document.model.packagePath(
+        document.model.classes[i].packageId)
+    }
+    return (document, missing)
   }
 
   // Compare the original key tree with the typed round trip, including nested arrays.

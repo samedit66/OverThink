@@ -23,7 +23,7 @@ private func example() throws -> String {
 }
 
 @Test func unsupportedVersionBeforeModelDecoding() {
-  #expect(throws: ProjectError.self) { try Project(data: Data(#"{"version":4}"#.utf8)) }
+  #expect(throws: ProjectError.self) { try Project(data: Data(#"{"version":5}"#.utf8)) }
 }
 
 @Test func rejectInvalidGraphsAndFrames() throws {

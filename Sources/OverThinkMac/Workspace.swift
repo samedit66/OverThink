@@ -185,6 +185,13 @@ struct Workspace: View {
           }
           Button(localized("Apply to Diagram")) { editor.layout() }.disabled(
             editor.layoutMode == .manual)
+          if editor.diagram?.type == .class {
+            Button(localized("Group by package")) {
+              let id = editor.current?.uuidString
+              editor.edit { try $0.groupedByPackage(id).laidOut(id, mode: .automatic) }
+              editor.fit()
+            }.disabled(editor.layoutMode == .manual)
+          }
           Button(localized("Apply to Selection")) { editor.layout(selected: true) }.disabled(
             editor.selection == nil || editor.layoutMode == .manual)
         }.disabled(editor.current == nil || editor.readOnly)

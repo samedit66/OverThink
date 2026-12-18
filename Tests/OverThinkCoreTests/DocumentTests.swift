@@ -25,7 +25,7 @@ private func withFile(_ name: String = "Login", _ test: (URL) throws -> Void) th
     try file.update { try $0.laidOut("Domain") }
     try file.save()
     let saved = try Data(contentsOf: url)
-    #expect(String(decoding: saved, as: UTF8.self).hasPrefix("{\n  \"version\" : 3,"))
+    #expect(String(decoding: saved, as: UTF8.self).hasPrefix("{\n  \"version\" : 4,"))
     let reopened = try Project(data: saved)
     #expect(try reopened.encoded() == saved)
     #expect(try reopened.select("Storage").nodes[1].y == 160)

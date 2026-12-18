@@ -381,3 +381,10 @@
 "right" = "Right";
 "left" = "Left";
 "Drop on an element" = "Drop on an element";
+"Group by package" = "Group by package";
+"Nested classes" = "Nested classes";
+"qualified" = "Qualified";
+"linked" = "Linked";
+"inline" = "Inline";
+"Parent container" = "Parent container";
+"Enclosing class" = "Enclosing class";

@@ -34,6 +34,8 @@ package struct Container: Codable, Sendable {
   package var name: String
   package var details, style: String?
   package var overrides: Style?
+  package var parentId, packageId: UUID?
+  package var collapsed: Bool?
   package var x, y, width, height: Double
   package init(id: UUID, name: String, x: Double, y: Double, width: Double, height: Double) {
     self.id = id
@@ -42,6 +44,9 @@ package struct Container: Codable, Sendable {
     self.y = y
     self.width = width
     self.height = height
+  }
+  var foldedFrame: CGRect {
+    CGRect(x: x, y: y, width: max(160, measure(name, 15, true) + 56), height: 64)
   }
   package var rect: CGRect { CGRect(x: x, y: y, width: width, height: height) }
 }
@@ -110,20 +115,47 @@ extension Project {
     return try Project(document: copy, unknownField: unknownField)
   }
   package func framing(_ box: Container, in diagram: UUID) throws -> Project {
-    try modifying(diagram) { view, model in
+    if let id = box.packageId, let i = document.model.packages?.firstIndex(where: { $0.id == id }),
+      document.model.packages?[i].name != box.name
+    {
+      var copy = document
+      copy.model.packages?[i].name = box.name
+      for j in copy.model.classes.indices where copy.model.classes[j].packageId != nil {
+        copy.model.classes[j].package = copy.model.packagePath(copy.model.classes[j].packageId)
+      }
+      for j in copy.diagrams.indices {
+        if let index = copy.diagrams[j].containers?.firstIndex(where: { $0.packageId == id }) {
+          copy.diagrams[j].containers?[index].name = box.name
+        }
+      }
+      return try Project(document: copy, unknownField: unknownField).framing(box, in: diagram)
+    }
+    return try modifying(diagram) { view, model in
       let preview = try Preview(project: self, diagram: view)
       if let i = view.containers?.firstIndex(where: { $0.id == box.id }),
         let old = view.containers?[i]
       {
-        for j in view.nodes.indices where view.nodes[j].container == box.id {
-          if box.x != old.x || box.y != old.y, let r = preview.frames[view.nodes[j].elementId] {
+        let subtree = view.descendants(of: box.id)
+        if var boxes = view.containers {
+          for j in boxes.indices where subtree.contains(boxes[j].id) && j != i {
+            boxes[j].x += box.x - old.x
+            boxes[j].y += box.y - old.y
+          }
+          view.containers = boxes
+        }
+        for j in view.nodes.indices where view.nodes[j].container.map(subtree.contains) == true {
+          if box.x != old.x || box.y != old.y {
+            let node = view.nodes[j]
+            let r =
+              preview.frames[node.elementId]
+              ?? CGRect(x: node.x ?? old.x + 32, y: node.y ?? old.y + 60, width: 0, height: 0)
             view.nodes[j].x = r.minX + box.x - old.x
             view.nodes[j].y = r.minY + box.y - old.y
           }
-          if old.name != box.name,
+          if old.name != box.name, box.packageId == nil, view.nodes[j].container == box.id,
             let k = model.classes.firstIndex(where: { $0.id == view.nodes[j].elementId })
           {
-            model.classes[k].package = box.name
+            model.assign(box, to: k)
           }
         }
         view.containers?[i] = box
@@ -136,7 +168,7 @@ extension Project {
           else { continue }
           view.nodes[j].container = box.id
           if let k = model.classes.firstIndex(where: { $0.id == id }) {
-            model.classes[k].package = box.name
+            model.assign(box, to: k)
           }
         }
       }

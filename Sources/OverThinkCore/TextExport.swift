@@ -95,8 +95,11 @@ extension Project {
       }
       appendEvents(sequence.events)
     } else {
-      for group in [nil] + (diagram.containers ?? []).map(Optional.some) {
+      func emit(_ group: Container?) {
         if let group {
+          if group.collapsed == true {
+            warnings.append("Collapsed package expanded: " + group.name)
+          }
           if mermaid {
             warnings.append("Package omitted: " + group.name)
           } else {
@@ -106,7 +109,7 @@ extension Project {
         for node in diagram.nodes where node.container == group?.id {
           guard let item = classes[node.elementId] else { continue }
           let id = key(item.id)
-          let name = safe(item.name)
+          let name = safe(classTitle(item, in: diagram, grouped: true))
           let kind = item.kind == .enumeration ? "enum" : item.kind.rawValue
           let declaration = mermaid ? "class \(id)[\"\(name)\"]" : "\(kind) \"\(name)\" as \(id)"
           var body: [String] = []
@@ -128,7 +131,20 @@ extension Project {
             warnings.append("Package or stereotypes omitted: \(item.name)")
           }
         }
+        for child in diagram.containers ?? [] where child.parentId == group?.id { emit(child) }
         if group != nil && !mermaid { lines.append("}") }
+      }
+      emit(nil)
+      for node in diagram.nodes {
+        if let owner = classes[node.elementId]?.enclosingClassId,
+          diagram.nodes.contains(where: { $0.elementId == owner })
+        {
+          if mermaid {
+            warnings.append("Nested class ownership omitted: " + key(node.elementId))
+          } else {
+            lines.append("\(key(owner)) +-- \(key(node.elementId))")
+          }
+        }
       }
       for id in diagram.relations {
         guard let edge = relations[id] else { continue }

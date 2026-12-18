@@ -381,3 +381,10 @@
 "right" = "Справа";
 "left" = "Слева";
 "Drop on an element" = "Перетащите конец на элемент";
+"Group by package" = "Сгруппировать по пакетам";
+"Nested classes" = "Вложенные классы";
+"qualified" = "Полное имя";
+"linked" = "Связь с владельцем";
+"inline" = "Внутри владельца";
+"Parent container" = "Родительский контейнер";
+"Enclosing class" = "Внешний класс";

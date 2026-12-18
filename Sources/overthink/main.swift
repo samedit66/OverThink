@@ -14,8 +14,10 @@ let usage = """
          overthink add FILE --diagram ID --kind KIND --name NAME [--x X --y Y]
          overthink connect FILE --diagram ID --kind KIND --from UUID --to UUID [--label TEXT]
          overthink rename FILE --id UUID --name NAME
+         overthink scope FILE --id CLASS_UUID (--package PATH | --owner CLASS_UUID | --root)
+         overthink fold FILE --id CONTAINER_UUID --state collapsed|expanded
          overthink inspect FILE [--json]
-         overthink layout FILE [--diagram ID] [--mode hybrid|automatic|manual] [--selection UUID,UUID] [--json]
+         overthink layout FILE [--diagram ID] [--mode hybrid|automatic|manual] [--packages] [--nesting qualified|linked|inline] [--selection UUID,UUID] [--json]
          overthink render FILE [--diagram ID] --output NEW.png|NEW.pdf|NEW.svg [--scale N] [--margin N] [--transparent] [--json]
   """
 
@@ -29,6 +31,7 @@ struct Summary: Encodable {
     let name: String
   }
   let elements: [Element]
+  let containers: [Element]?
 }
 
 struct Response: Encodable {
@@ -37,6 +40,7 @@ struct Response: Encodable {
   var project: String?
   var diagrams: [Summary]?
   var output: String?
+  var intersections: Int?
   var warnings: [String] = []
 }
 
@@ -53,7 +57,9 @@ func run(_ args: [String]) throws -> Response {
   let allowed: [String: Set<String>] = [
     "add-diagram": ["--kind", "--name"], "add": ["--diagram", "--kind", "--name", "--x", "--y"],
     "connect": ["--diagram", "--kind", "--from", "--to", "--label"], "rename": ["--id", "--name"],
-    "validate": [], "inspect": [], "open": [], "layout": ["--diagram", "--mode", "--selection"],
+    "scope": ["--id", "--package", "--owner", "--root"], "fold": ["--id", "--state"],
+    "validate": [], "inspect": [], "open": [],
+    "layout": ["--diagram", "--mode", "--selection", "--packages", "--nesting"],
     "export": ["--diagram", "--output", "--format", "--all", "--selection"],
     "render": ["--diagram", "--output", "--scale", "--margin", "--transparent"],
   ]
@@ -62,7 +68,7 @@ func run(_ args: [String]) throws -> Response {
   var rest = args.dropFirst(2)
   while let key = rest.popFirst() {
     guard keys.contains(key), options[key] == nil else { throw ProjectError(usage) }
-    if key == "--transparent" || key == "--all" {
+    if key == "--root" || key == "--packages" || key == "--transparent" || key == "--all" {
       options[key] = "true"
       continue
     }
@@ -96,7 +102,7 @@ func run(_ args: [String]) throws -> Response {
     guard process.terminationStatus == 0 else {
       throw ProjectError("Run sh scripts/package.sh after a release build")
     }
-  case "add-diagram", "add", "connect", "rename":
+  case "add-diagram", "add", "connect", "rename", "scope", "fold":
     func required(_ key: String) throws -> String {
       guard let value = options[key] else { throw ProjectError("Missing " + key) }
       return value
@@ -108,6 +114,19 @@ func run(_ args: [String]) throws -> Response {
       return id
     }
     try file.update { current in
+      if command == "scope" {
+        guard options.count == 2,
+          options["--package"]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != true
+        else { throw ProjectError(usage) }
+        return try current.scoped(
+          uuid("--id"), package: options["--package"],
+          enclosing: options["--owner"] == nil ? nil : uuid("--owner"))
+      }
+      if command == "fold" {
+        let state = try required("--state")
+        guard ["collapsed", "expanded"].contains(state) else { throw ProjectError(usage) }
+        return try current.folding(uuid("--id"), collapsed: state == "collapsed")
+      }
       if command == "rename" { return try current.renamed(uuid("--id"), to: required("--name")) }
       let kind = try required("--kind")
       if command == "add-diagram" {
@@ -144,7 +163,22 @@ func run(_ args: [String]) throws -> Response {
           return id
         })
     }
-    try file.update { try $0.laidOut(options["--diagram"], mode: mode, selection: selection) }
+    try file.update { original in
+      var project = original
+      if options["--packages"] != nil {
+        guard mode == .automatic, selection == nil else {
+          throw ProjectError("--packages requires full automatic layout")
+        }
+        project = try project.groupedByPackage(options["--diagram"])
+      }
+      if let value = options["--nesting"] {
+        guard let nesting = Diagram.Nesting(rawValue: value) else {
+          throw ProjectError("Invalid nesting")
+        }
+        project = try project.withNesting(nesting, in: options["--diagram"])
+      }
+      return try project.laidOut(options["--diagram"], mode: mode, selection: selection)
+    }
     response.warnings += try Preview(
       project: file.project, diagram: file.project.select(options["--diagram"])
     ).warnings
@@ -187,13 +221,16 @@ func run(_ args: [String]) throws -> Response {
     response.output = path
   default:
     for diagram in project.diagrams {
-      response.warnings += try Preview(project: project, diagram: diagram).warnings
+      let preview = try Preview(project: project, diagram: diagram)
+      response.warnings += preview.warnings
+      response.intersections = (response.intersections ?? 0) + preview.intersections
     }
     if command == "inspect" {
       response.diagrams = project.diagrams.map {
         Summary(
           id: $0.id, name: $0.name, type: $0.type, nodes: $0.nodeCount, relations: $0.relationCount,
-          elements: project.elements(in: $0).map { Summary.Element(id: $0.id, name: $0.name) })
+          elements: project.elements(in: $0).map { Summary.Element(id: $0.id, name: $0.name) },
+          containers: $0.containers?.map { Summary.Element(id: $0.id, name: $0.name) })
       }
     }
   }

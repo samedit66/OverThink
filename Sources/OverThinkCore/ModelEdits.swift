@@ -212,13 +212,20 @@ extension Project {
 extension Document {
   // A metadata edit must not move existing views or attach them to a distant frame.
   package mutating func reconcilePackage(of id: UUID, from original: Document) {
-    guard let item = model.classes.first(where: { $0.id == id }),
-      item.package != original.model.classes.first(where: { $0.id == id })?.package
+    guard let index = model.classes.firstIndex(where: { $0.id == id }),
+      let previous = original.model.classes.first(where: { $0.id == id }),
+      model.classes[index].package != previous.package
+        || model.classes[index].enclosingClassId != previous.enclosingClassId
     else { return }
+    model.classes[index].packageId = nil
+    if model.classes[index].enclosingClassId != nil { model.classes[index].package = nil }
+    model.migratePackages()
+    let item = model.classes[index]
     for i in diagrams.indices {
       guard let j = diagrams[i].nodes.firstIndex(where: { $0.elementId == id }),
         let owner = diagrams[i].nodes[j].container,
-        diagrams[i].containers?.first(where: { $0.id == owner })?.name != item.package
+        let box = diagrams[i].containers?.first(where: { $0.id == owner }),
+        box.packageId != nil ? box.packageId != item.packageId : box.name != item.package
       else { continue }
       diagrams[i].nodes[j].container = nil
     }

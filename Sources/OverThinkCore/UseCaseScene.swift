@@ -12,8 +12,15 @@ extension Scene {
 
   mutating func backgrounds(_ diagram: Diagram, _ project: Project) {
     var background: [Shape] = []
-    for group in diagram.containers ?? [] {
+    let hidden = diagram.projection(project)
+    let visible = diagram.orderedContainers.filter {
+      hidden[$0.id] == nil || hidden[$0.id] == $0.id
+    }
+    for group in visible.reversed() {
       var r = group.rect
+      for child in visible where child.parentId == group.id {
+        if let bounds = containerFrames[child.id] { r = r.union(bounds.insetBy(dx: -20, dy: -20)) }
+      }
       for node in diagram.nodes where node.container == group.id {
         if let frame = frames[node.elementId] {
           r.size.width = max(r.width, frame.maxX + 24 - r.minX)
@@ -22,7 +29,11 @@ extension Scene {
       }
       let w = measure(group.name, 15, true) + 36
       r.size.width = max(w + 20, r.width)
-      containerFrames[group.id] = r
+      containerFrames[group.id] = group.collapsed == true ? group.foldedFrame : r
+    }
+    for group in visible {
+      guard let r = containerFrames[group.id] else { continue }
+      let w = measure(group.name, 15, true) + 36
       let style = group.resolved(project)
       let stroke = style?.stroke ?? palette.accent
       let width = style?.lineWidth ?? 1.5
@@ -42,6 +53,9 @@ extension Scene {
       } else {
         background.append(
           .box(r, fill: style?.fill ?? "#FAF8FF", stroke: stroke, width: width, radius: 0))
+      }
+      if group.collapsed == true {
+        background.append(.text("[+]", CGPoint(x: x + 12, y: y + 50), ink: stroke))
       }
       background.append(
         .text(

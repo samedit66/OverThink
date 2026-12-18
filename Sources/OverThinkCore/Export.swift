@@ -15,10 +15,27 @@ extension Project {
       else {
         throw ProjectError("Unknown selection")
       }
-      view.containers?.removeAll { $0.id != selection }
-      view.nodes.removeAll { $0.elementId != selection && $0.container != selection }
-      view.relations.removeAll()
-      view.routes = nil
+      let subtree = diagram.descendants(of: selection)
+      view.containers?.removeAll { !subtree.contains($0.id) }
+      if let index = view.containers?.firstIndex(where: { $0.id == selection }) {
+        view.containers?[index].parentId = nil
+      }
+      view.nodes.removeAll {
+        $0.elementId != selection && $0.container.map(subtree.contains) != true
+      }
+      if view.containers?.isEmpty != false, !view.nodes.isEmpty { view.nodes[0].container = nil }
+      let visible = Set(view.nodes.map(\.elementId))
+      view.relations.removeAll { id in
+        if let edge = relations[id] {
+          return !visible.contains(edge.from) || !visible.contains(edge.to)
+        }
+        if let edge = links[id] {
+          return !visible.contains(edge.from) || !visible.contains(edge.to)
+        }
+        return true
+      }
+      let kept = Set(view.relations)
+      view.routes?.removeAll { !kept.contains($0.relationId) }
       view.notes = nil
       view.sequence?.participants.removeAll { $0.id != selection }
       view.sequence?.events = []

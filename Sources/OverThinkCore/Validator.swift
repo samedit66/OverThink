@@ -60,11 +60,16 @@ struct Validator {
     try register(doc.id, doc.name)
     try validateSubjects(doc)
     for (name, value) in styles { try checkStyle(value, name) }
+    for p in doc.model.packages ?? [] { try register(p.id, p.name) }
+    try doc.model.validateHierarchy()
     var names: [String: Set<String>] = [:]
     for item in doc.model.classes {
       try register(item.id, item.name)
       try require(
-        names[item.package ?? "", default: []].insert(item.name).inserted,
+        names[
+          item.enclosingClassId?.uuidString ?? doc.model.packagePath(item.packageId) ?? item.package
+            ?? "", default: []
+        ].insert(item.name).inserted,
         "Duplicate class in package: \(item.name)")
       classes[item.id] = item
     }
@@ -101,6 +106,7 @@ struct Validator {
             && [box.x, box.y, box.width, box.height].allSatisfy { abs($0) < 1e9 },
           "Invalid container")
       }
+      try diagram.validateContainers(doc.model)
       for note in diagram.notes ?? [] {
         try register(note.id, note.text)
         try style(note.style, note.overrides)
@@ -141,7 +147,8 @@ struct Validator {
           throw ProjectError("Unknown class \(node.elementId)")
         }
         try require(
-          visible.insert(item.name).inserted, "Duplicate class \(item.name) in \(diagram.name)")
+          visible.insert(item.id.uuidString).inserted,
+          "Duplicate class \(item.name) in \(diagram.name)")
       }
       try require(
         abs(node.x ?? 0) < 1e9 && abs(node.y ?? 0) < 1e9 && (node.x == nil) == (node.y == nil)

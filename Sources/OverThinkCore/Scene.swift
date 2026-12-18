@@ -147,6 +147,7 @@ struct Scene {
   var relationShapes: [(id: UUID, shapes: [Shape])] = []
   var messageFrames: [UUID: CGRect] = [:]
   var frames: [UUID: CGRect] = [:]
+  var intersections = 0
   var warnings: [String] = []
 
   mutating func centered(

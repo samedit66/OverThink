@@ -11,14 +11,25 @@
 | skill uninstall | Удаляет только ссылку на skill этой копии OverThink |
 | validate FILE | Проверяет модель, ссылки, компоновку и выдаёт предупреждения |
 | inspect FILE | Возвращает список диаграмм. У sequence поля nodes и relations считают участников и сообщения, включая вложенные. |
-| layout FILE --diagram ID | Сохраняет рассчитанные позиции в исходном файле v3 через ProjectFile. Учитывает блокировку, снимок и неизвестные поля. |
+| layout FILE --diagram ID | Сохраняет рассчитанные позиции в исходном файле v4 через ProjectFile. Учитывает блокировку, снимок и неизвестные поля. |
 | render FILE --diagram ID --output NEW.png | Выбирает PNG, PDF или SVG по расширению. --margin задаёт поля в пунктах, --transparent убирает фон, --scale задаёт масштаб PNG от значения больше нуля до 16, по умолчанию 2. |
 | export FILE --diagram ID --format puml --output NEW.puml | Поддерживает puml, mermaid (mmd), svg, pdf, png. Необязательный --selection принимает UUID одного элемента. |
 | export FILE --all --format svg --output NEW_DIRECTORY | Создаёт новую папку с файлами по UUID диаграмм. Сначала готовит результаты во временной папке. |
 | open FILE | Просит Launch Services открыть файл в собранном приложении. Успех подтверждает отправку запроса. |
-| schema | Печатает JSON Schema v3 без обёртки. |
+| schema | Печатает JSON Schema v4 без обёртки. |
 
-У layout режим --mode hybrid по умолчанию сохраняет заданные координаты и достраивает отсутствующие. manual при явном вызове тоже заполняет только пропуски. automatic перерассчитывает незакреплённые классы и участников. --selection UUID,UUID ограничивает запись позиций выбранными элементами. При первом сохранении возможно переформатирование JSON.
+У `inspect --json` есть список `containers` с UUID рамок. Поле `intersections` в ответах inspect и validate суммирует обнаруженные пересечения отрезков связей классов. Одна связь может пересечь несколько других и дать одно предупреждение.
+
+```sh
+overthink scope project.ot --id "$class" --package model.entities
+overthink scope project.ot --id "$inner" --owner "$outer"
+overthink layout project.ot --diagram Model --mode automatic --packages --nesting linked
+overthink fold project.ot --id "$container" --state collapsed
+```
+
+Команда scope с `--root` снимает владельца и пакет. Для раскрытия укажите `--state expanded`. Ключ `--packages` требует automatic без частичного выделения. Варианты `--nesting` — qualified, linked и inline. PlantUML экспортирует вложенные пакеты, Mermaid сообщает о потерях. Свёрнутые пакеты в текстовом экспорте раскрываются.
+
+У layout режим --mode hybrid по умолчанию сохраняет заданные координаты и достраивает отсутствующие. manual оставляет координаты без изменений. automatic перерассчитывает незакреплённые классы и участников. --selection UUID,UUID ограничивает запись позиций выбранными элементами. При первом сохранении возможно переформатирование JSON.
 
 Файлы экспорта создаются только по свободному пути. GUI и CLI показывают предупреждения об ограничениях текстовой конвертации. Через --json команды работы с проектами возвращают объект в stdout. Проверяйте ok, error при сбое и warnings даже при успехе. Код выхода 0 означает успех, 1 — ошибку. Служебные команды установки выводят текст без --json.
 

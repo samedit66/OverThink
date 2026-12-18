@@ -21,6 +21,11 @@ package struct Compartment {
 extension Scene {
   mutating func classes(_ diagram: Diagram, _ project: Project) throws -> [Box] {
     var boxes: [Box] = []
+    let proxies = diagram.projection(project)
+    for box in diagram.orderedContainers where proxies[box.id] == box.id {
+      frames[box.id] = box.foldedFrame
+    }
+    defer { for box in diagram.containers ?? [] { frames[box.id] = nil } }
     let startX = diagram.containers?.map(\.rect.maxX).max().map { $0 + 96 } ?? 0
     var x = startX
     var y = 0.0
@@ -28,6 +33,7 @@ extension Scene {
     let columns = max(3, Int(ceil(sqrt(Double(diagram.nodes.count)))))
     var column = 0
     for node in diagram.nodes.sorted(by: { $0.x != nil && $1.x == nil }) {
+      if proxies[node.elementId] != nil { continue }
       guard let item = project.classes[node.elementId] else { throw ProjectError("Unknown class") }
       let style = node.resolved(project)
       var captions = item.stereotypes ?? []
@@ -41,15 +47,25 @@ extension Scene {
       if node.hideOperations != true {
         sections.append((.operation, members.filter { $0.kind == .operation }))
       }
-      let title =
-        node.container != nil ? item.name : item.package.map { $0 + "::" + item.name } ?? item.name
+      let title = project.classTitle(item, in: diagram, grouped: node.container != nil)
+      var inner = [[String]]()
+      for child in diagram.nodes where proxies[child.elementId] == item.id {
+        guard let c = project.classes[child.elementId] else { continue }
+        let rows = (c.members ?? []).filter {
+          !(child.hiddenMembers ?? []).contains($0.id)
+            && ($0.kind == .operation ? child.hideOperations : child.hideAttributes) != true
+        }
+        inner.append([c.name] + rows.map(project.signature))
+      }
+      let extra = inner.reduce(CGFloat.zero) { $0 + CGFloat($1.count) * 22 + 30 }
       let width = max(
-        node.width ?? 176, measure(title, 16, true) + 40, measure(caption, 13) + 40,
+        node.width ?? 176, (inner.flatMap { $0 }.map { measure($0, 15, true) }.max() ?? 0) + 64,
+        measure(title, 16, true) + 40, measure(caption, 13) + 40,
         (sections.flatMap { $0.rows }.map { measure(project.signature($0)) }.max() ?? 0) + 32)
       let header = caption.isEmpty ? 50.0 : 68.0
       let height = max(
         node.height ?? 76,
-        header + sections.reduce(0.0) { $0 + Compartment.height($1.rows.count) })
+        header + extra + sections.reduce(0.0) { $0 + Compartment.height($1.rows.count) })
       var rect = CGRect(x: node.x ?? x, y: node.y ?? y, width: width, height: height)
       guard [rect.minX, rect.maxX, rect.minY, rect.maxY].allSatisfy({ abs($0) < 1e9 }) else {
         throw ProjectError("Invalid frame")
@@ -93,7 +109,7 @@ extension Scene {
           fill: style?.fill
             ?? (caption.isEmpty ? "#FFFFFF" : palette.fill),
           stroke: style?.stroke ?? palette.accent, width: style?.lineWidth ?? 1.5))
-      let center = sections.isEmpty ? rect.midY : rect.minY + header / 2
+      let center = sections.isEmpty && inner.isEmpty ? rect.midY : rect.minY + header / 2
       if !caption.isEmpty {
         centered(caption, rect.midX, center - 8, 13, false, style?.text ?? palette.accent)
       }
@@ -104,7 +120,7 @@ extension Scene {
       for (index, section) in sections.enumerated() {
         let bottom =
           index == sections.count - 1
-          ? rect.maxY : baseline + Compartment.height(section.rows.count)
+          ? rect.maxY - extra : baseline + Compartment.height(section.rows.count)
         compartments[item.id, default: []].append(
           Compartment(
             kind: section.kind,
@@ -124,21 +140,83 @@ extension Scene {
         }
         baseline = bottom
       }
+      for rows in inner {
+        let h = CGFloat(rows.count) * 22 + 14
+        let child = CGRect(x: rect.minX + 12, y: baseline + 6, width: rect.width - 24, height: h)
+        shapes.append(.box(child, fill: palette.fill, stroke: palette.accent, width: 1))
+        for (i, text) in rows.enumerated() {
+          shapes.append(
+            .text(
+              text, CGPoint(x: child.minX + 10, y: child.minY + 21 + CGFloat(i) * 22), size: 14,
+              bold: i == 0, ink: palette.foreground))
+        }
+        baseline += h + 16
+      }
     }
+    let base = self
+    let conflicts = drawRelations(diagram, project, proxies)
+    if !conflicts.isEmpty && diagram.relations.count <= 100 {
+      // Give constrained connectors first choice of corridors on the second pass.
+      var retry = base
+      var alternate = diagram
+      alternate.relations =
+        diagram.relations.filter(conflicts.contains)
+        + diagram.relations.filter { !conflicts.contains($0) }
+      _ = retry.drawRelations(alternate, project, proxies)
+      if retry.intersections < intersections
+        && retry.warnings.count - retry.routeWarnings <= warnings.count - routeWarnings
+      {
+        self = retry
+      }
+    }
+    return boxes
+  }
+
+  private var routeWarnings: Int { warnings.filter { $0.hasPrefix("Route intersection:") }.count }
+
+  private mutating func drawRelations(
+    _ diagram: Diagram, _ project: Project, _ proxies: [UUID: UUID]
+  ) -> Set<UUID> {
+    var conflicts = Set<UUID>()
     var lines: [CGRect] = []
     var labels: [CGRect] = []
+    if diagram.nesting == .linked {
+      for node in diagram.nodes {
+        guard let parent = project.classes[node.elementId]?.enclosingClassId,
+          let a = frames[parent], let b = frames[node.elementId]
+        else { continue }
+        let path = connector(a, b, [], node.elementId, lines)
+        lines += segments(path)
+        shapes.append(.path(path, stroke: palette.foreground, width: 1.5))
+        let p = path[0]
+        shapes.append(
+          .ellipse(
+            CGRect(x: p.x - 7, y: p.y - 7, width: 14, height: 14), palette.fill, palette.foreground,
+            1.5))
+        centered("+", p.x, p.y + 5, 16, true, palette.foreground)
+      }
+    }
     for id in diagram.relations {
-      guard let edge = project.relations[id], let a = frames[edge.from], let b = frames[edge.to]
+      guard let edge = project.relations[id] else { continue }
+      let source = proxies[edge.from] ?? edge.from
+      let target = proxies[edge.to] ?? edge.to
+      guard source != target || (source == edge.from && target == edge.to), let a = frames[source],
+        let b = frames[target]
       else { continue }
-      let route = diagram.routes?.first { $0.relationId == id }
+      let route =
+        source != edge.from || target != edge.to
+        ? nil : diagram.routes?.first { $0.relationId == id }
       let edgeStyle = route?.resolved(project)
-      let fallback = connector(a, b, route?.points ?? [], id, lines)
+      let fallback = connector(a, b, route?.points ?? [], id, lines, labels)
       let geometry = ArrowGeometry(
         a, b, route: route, style: edgeStyle, fallback: fallback, lane: lane(edge.from, edge.to))
       vertices[id] = geometry.vertices
       let points = geometry.path
       let segments = segments(points)
-      if segments.contains(where: { r in lines.contains { crosses(r, $0) } }) {
+      let count = segments.reduce(0) { total, r in total + lines.filter { crosses(r, $0) }.count }
+      intersections += count
+      if count > 0 {
+        conflicts.insert(id)
         warnings.append("Route intersection: \(id)")
       }
       if segments.contains(where: { part in labels.contains(where: part.intersects) }) {
@@ -158,10 +236,16 @@ extension Scene {
         if !text.isEmpty {
           let tx = p.x + (q.x < p.x ? -measure(text, 12) - 8 : 8)
           let ty = p.y + (q.y > p.y ? 22 : -10)
-          let positions = [
+          var positions = [
             CGPoint(x: tx, y: ty), CGPoint(x: tx, y: p.y + 22), CGPoint(x: tx, y: p.y - 28),
             CGPoint(x: tx, y: p.y + 40),
           ]
+          if p.x == q.x {
+            positions += positions.map { CGPoint(x: p.x - measure(text, 12) - 8, y: $0.y) }
+          } else {
+            let x = tx + (q.x < p.x ? -20 : 20)
+            positions += [CGPoint(x: x, y: p.y - 10), CGPoint(x: x, y: p.y + 24)]
+          }
           let candidates = positions.map {
             Shape.text(text, $0, size: 12, ink: edgeStyle?.text ?? palette.foreground)
           }
@@ -178,7 +262,7 @@ extension Scene {
       }
       relationShapes.append((id, Array(shapes[firstShape...])))
     }
-    return boxes
+    return conflicts
   }
 
   // Segments include one point of padding. Shared ports and bends aren't crossings.
@@ -199,7 +283,8 @@ extension Scene {
   }
 
   private mutating func connector(
-    _ a: CGRect, _ b: CGRect, _ via: [Route.Point], _ id: UUID, _ previous: [CGRect]
+    _ a: CGRect, _ b: CGRect, _ via: [Route.Point], _ id: UUID, _ previous: [CGRect],
+    _ labels: [CGRect] = []
   )
     -> [CGPoint]
   {
@@ -283,13 +368,14 @@ extension Scene {
       else { continue }
       var score = Double(parts.count) * 24 + (path.count == 2 ? 40 : 0)
       for part in parts {
+        if labels.contains(where: part.intersects) { score += 3000 }
         score += part.width + part.height
         for existing in previous where existing.intersects(part) {
           let overlap = part.intersection(existing)
           if max(overlap.width, overlap.height) > 6 {
-            score += 150
+            score += 450
           } else if crosses(part, existing) {
-            score += 80
+            score += 2400
           }
         }
         if score >= best { break }
@@ -298,6 +384,16 @@ extension Scene {
         best = score
         winner = path
       }
+    }
+    let shortest =
+      max(0, abs(a.midX - b.midX) - (a.width + b.width) / 2)
+      + max(0, abs(a.midY - b.midY) - (a.height + b.height) / 2)
+    if best > shortest + 180,
+      let path = OrthogonalSearch(
+        obstacles: Array(frames.values), existing: previous, labels: labels
+      ).path(from: a, to: b, limit: best)
+    {
+      return path
     }
     if let winner { return winner }
     warnings.append("Route crosses an obstacle: \(id)")

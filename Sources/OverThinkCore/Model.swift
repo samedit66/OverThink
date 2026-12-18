@@ -60,6 +60,7 @@ package struct Classifier: Codable, Sendable {
   package var kind: Kind
   package var details: String?
   package var package: String?
+  package var packageId, enclosingClassId: UUID?
   package var stereotypes: [String]?
   package var members: [Member]?
   package var source: SourceLink?
@@ -80,6 +81,7 @@ package struct Relation: Codable, Sendable {
 }
 
 package struct Model: Codable, Sendable {
+  package var packages: [Package]?
   package var subjects: [Subject]?
   package var links: [UseLink]?
   package var classes: [Classifier]
@@ -177,6 +179,8 @@ package struct SequenceDiagram: Codable, Sendable {
 }
 
 public struct Diagram: Codable, Sendable {
+  package enum Nesting: String, Codable, Sendable, CaseIterable { case qualified, linked, inline }
+  package var nesting: Nesting?
   package var crossings: Crossings?
   package var containers: [Container]?
   public enum Kind: String, Codable, Sendable, CaseIterable { case `class`, sequence, useCase }

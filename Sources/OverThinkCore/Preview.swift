@@ -58,6 +58,7 @@ public struct Preview {
 
   public var messageFrames: [UUID: CGRect] { scene.messageFrames }
   var boxes: [Box] = []
+  public var intersections: Int { scene.intersections }
   public var warnings: [String] { scene.warnings }
   public var frames: [UUID: CGRect] { scene.frames }
   public private(set) var bounds = CGRect.null
@@ -77,7 +78,9 @@ public struct Preview {
       }
       scene.backgrounds(diagram, project)
     }
+    let hidden = diagram.projection(project)
     for note in diagram.notes ?? [] {
+      if let id = note.anchorId, hidden[id] != nil { continue }
       let anchor = note.anchorId.flatMap { scene.frames[$0] }
       var rect = CGRect(x: 0, y: 0, width: measure(note.text) + 28, height: 40)
       if let x = note.x, let y = note.y {

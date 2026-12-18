@@ -30,9 +30,9 @@ check 0 render "$tmp/input.ot" --diagram Storage --output "$tmp/storage.pdf"
 test -s "$tmp/storage.pdf"
 cmp Examples/Domain.ot "$tmp/input.ot"
 
-"$cli" schema | plutil -extract properties.version.const raw - | grep -qx 3
+"$cli" schema | plutil -extract properties.version.const raw - | grep -qx 4
 check 0 layout "$tmp/input.ot" --diagram Domain
-test "$(plutil -extract version raw "$tmp/input.ot")" = 3
+test "$(plutil -extract version raw "$tmp/input.ot")" = 4
 cp Examples/Login.ot "$tmp/input.ot"
 check 0 inspect "$tmp/input.ot"
 test "$(plutil -extract diagrams.1.relations raw "$tmp/result.json")" = 3
@@ -43,4 +43,17 @@ grep -q 'alt valid' "$tmp/flow.mmd"
 check 0 export "$tmp/input.ot" --diagram Auth --format puml --output "$tmp/domain.puml"
 grep -q '@enduml' "$tmp/domain.puml"
 cmp Examples/Login.ot "$tmp/input.ot"
+cp Examples/Domain.ot "$tmp/input.ot"
+first=$(plutil -extract diagrams.0.nodes.0.elementId raw "$tmp/input.ot")
+second=$(plutil -extract diagrams.0.nodes.1.elementId raw "$tmp/input.ot")
+check 0 scope "$tmp/input.ot" --id "$first" --package demo.api
+check 0 scope "$tmp/input.ot" --id "$second" --owner "$first"
+check 1 scope "$tmp/input.ot" --id "$first" --owner "$second"
+check 0 layout "$tmp/input.ot" --diagram Domain --mode automatic --packages --nesting inline
+check 0 inspect "$tmp/input.ot"
+box=$(plutil -extract diagrams.0.containers.0.id raw "$tmp/result.json")
+check 0 fold "$tmp/input.ot" --id "$box" --state collapsed
+check 0 validate "$tmp/input.ot"
+check 0 fold "$tmp/input.ot" --id "$box" --state expanded
+check 0 scope "$tmp/input.ot" --id "$second" --root
 echo "CLI checks passed"

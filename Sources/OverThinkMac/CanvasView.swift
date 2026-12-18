@@ -237,12 +237,12 @@ final class Board: NSView {
     }
     if hit == nil,
       var box = editor.diagram?.containers?.last(where: { item in
-        let r = state.preview?.containerFrames[item.id] ?? item.rect
+        guard let r = state.preview?.containerFrames[item.id] else { return false }
         return r.insetBy(dx: -6, dy: -6).contains(p)
           && (p.y < item.y + 32 || !r.insetBy(dx: 10, dy: 10).contains(p))
       })
     {
-      if let rect = state.preview?.containerFrames[box.id] {
+      if box.collapsed != true, let rect = state.preview?.containerFrames[box.id] {
         box.width = rect.width
         box.height = rect.height
       }
