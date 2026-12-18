@@ -45,15 +45,6 @@ open "$HOME/Applications/OverThink.app"
 
 Готовые сборки можно скачать из [GitHub Releases](https://github.com/samedit66/OverThink/releases/latest). Для установки приложения вместе с CLI и skill выполните `sh install.sh` из распакованного каталога. [Подробнее об установке и удалении](docs/installation.md).
 
-## Первый экспорт через CLI
-
-Из корня репозитория после установки выполните команды ниже. Для результата выберите свободное имя файла.
-
-```sh
-overthink diagram list Examples/Login.ot
-overthink render Examples/Login.ot --diagram "Sign in" --output Login.svg
-```
-
 ## Скриншоты
 
 ### Начало работы
