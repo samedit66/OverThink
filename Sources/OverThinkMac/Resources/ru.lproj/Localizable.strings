@@ -423,3 +423,17 @@
 "Show details" = "Показать детали";
 "Model changes" = "Изменения модели";
 "Diagram changes" = "Изменения на диаграммах";
+"System theme" = "Системная";
+"Light" = "Светлая";
+"Dark" = "Тёмная";
+"Theme" = "Тема";
+"Tool palette" = "Панель инструментов";
+"Top" = "Сверху";
+"Bottom" = "Снизу";
+"Left" = "Слева";
+"Right" = "Справа";
+"Double-click empty canvas to create an element" = "Создавать элемент двойным щелчком по фону";
+"Select an element to inspect its properties." = "Выберите элемент, чтобы увидеть его свойства.";
+"The project changed. Copy your edits before closing." = "Проект изменился. Скопируйте правки перед закрытием.";
+"Deselect" = "Снять выделение";
+"Close Window" = "Закрыть окно";

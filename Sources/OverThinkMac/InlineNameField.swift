@@ -25,13 +25,26 @@ struct InlineNameField: View {
 /// Empty sidebar space and toolbar buttons don't necessarily take keyboard focus.
 /// Finish the edit before the original click reaches its destination.
 struct CommitOnOutsideClick: NSViewRepresentable {
-  let commit: () -> Void
+  let submit: () -> Bool
+
+  init(commit: @escaping () -> Void) {
+    submit = {
+      commit()
+      return true
+    }
+  }
+
+  static func validating(_ submit: @escaping () -> Bool) -> Self {
+    Self(submit: submit)
+  }
+
+  private init(submit: @escaping () -> Bool) { self.submit = submit }
 
   func makeNSView(context: Context) -> Observer { Observer() }
-  func updateNSView(_ view: Observer, context: Context) { view.commit = commit }
+  func updateNSView(_ view: Observer, context: Context) { view.submit = submit }
 
   final class Observer: NSView {
-    var commit: (() -> Void)?
+    var submit: (() -> Bool)?
     private var monitor: Any?
 
     override func viewDidMoveToWindow() {
@@ -47,8 +60,7 @@ struct CommitOnOutsideClick: NSViewRepresentable {
             ? (event.modifierFlags.contains(.command) && event.charactersIgnoringModifiers == "s")
             : !bounds.contains(convert(event.locationInWindow, from: nil))
         else { return event }
-        commit?()
-        return event
+        return submit?() == false ? nil : event
       }
     }
   }

@@ -19,7 +19,7 @@ struct Inspector: View {
                 editor.selection = nil
                 editor.connectionTool = nil
               } label: {
-                Label(localized("Elements"), systemImage: "chevron.left")
+                Label(localized("Deselect"), systemImage: "chevron.left")
               }.buttonStyle(.plain)
               Spacer()
               Menu {
@@ -71,7 +71,8 @@ struct Inspector: View {
             }.id(target.id + String(editor.metadata)).frame(
               maxWidth: .infinity, alignment: .leading)
           } else {
-            ToolGrid(editor: editor).disabled(editor.readOnly)
+            Text(localized("Select an element to inspect its properties.")).foregroundStyle(
+              .secondary)
             if diagram.type == .useCase {
               let remaining = (project.document.model.subjects ?? []).filter { item in
                 !diagram.nodes.contains { $0.elementId == item.id }

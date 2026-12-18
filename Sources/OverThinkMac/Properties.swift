@@ -36,6 +36,29 @@ extension Binding where Value == String? {
   }
 }
 
+private struct ClassifierPicker: View {
+  @Binding var kind: Classifier.Kind
+  var body: some View {
+    Picker(
+      localized("Kind"),
+      selection: Binding(
+        get: { kind == .abstract ? Classifier.Kind.class : kind },
+        set: { kind = $0 }
+      )
+    ) {
+      ForEach(Classifier.Kind.allCases.filter { $0 != .abstract }, id: \.self) {
+        Text(localized($0.rawValue)).tag($0)
+      }
+    }
+    if kind == .class || kind == .abstract {
+      Toggle(
+        localized("Abstract"),
+        isOn: Binding(
+          get: { kind == .abstract }, set: { kind = $0 ? .abstract : .class }))
+    }
+  }
+}
+
 struct KindPicker<T: RawRepresentable & CaseIterable & Hashable>: View where T.RawValue == String {
   @Binding var kind: T
   var body: some View {
@@ -168,7 +191,7 @@ struct ClassForm: View {
   var body: some View {
     Section(localized("Shared model")) {
       TextField(localized("Name"), text: $item.name)
-      KindPicker(kind: $item.kind)
+      ClassifierPicker(kind: $item.kind)
       TextField(localized("Package"), text: $item.package.optionalText)
       TextField(
         localized("Stereotypes"),
@@ -294,6 +317,8 @@ struct Properties: View {
 
       }.frame(maxWidth: .infinity, alignment: .leading).onDisappear {
         if changed && editor.revision == revision { editor.rebuild() }
+      }.onChange(of: editor.canvasPalette) {
+        if changed { apply(previewOnly: true) }
       }.onSubmit { if changed { apply() } }.background(
         CommitOnOutsideClick {
           if changed && !editor.readOnly && revision == editor.revision { apply() }
@@ -413,7 +438,7 @@ struct Properties: View {
           } else {
             Text(localized("Name")).font(.caption)
             TextField(localized("Name"), text: item.name)
-            KindPicker(kind: item.kind)
+            ClassifierPicker(kind: item.kind)
             DisclosureGroup(localized("Position and size")) {
               GeometryFields(node: diagram.nodes[j], frame: editor.preview?.frames[id])
             }
@@ -546,7 +571,7 @@ struct Properties: View {
       guard revision == editor.revision else { return }
       if previewOnly {
         editor.preview = try OverThinkCore.Preview(
-          project: result, diagram: result.diagrams[index], palette: .editor)
+          project: result, diagram: result.diagrams[index], palette: editor.canvasPalette)
         failure = nil
         return
       }

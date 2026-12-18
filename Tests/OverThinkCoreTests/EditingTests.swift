@@ -119,6 +119,12 @@ import Testing
   for diagram in project.diagrams {
     let normal = try Preview(project: project, diagram: diagram)
     let editor = try Preview(project: project, diagram: diagram, palette: .editor)
+    let dark = try Preview(project: project, diagram: diagram, palette: .dark)
+    #expect(normal.frames == dark.frames)
+    #expect(normal.bounds == dark.bounds)
+    let darkSVG = String(decoding: try dark.render(format: "svg"), as: UTF8.self)
+    #expect(darkSVG.contains("#BF8CFF"))
+    #expect(darkSVG.contains("#49217E"))
     #expect(normal.frames == editor.frames)
     #expect(normal.bounds == editor.bounds)
     let svg = String(decoding: try editor.render(format: "svg"), as: UTF8.self)

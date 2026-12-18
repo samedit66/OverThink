@@ -35,7 +35,7 @@ extension Scene {
     for node in diagram.nodes.sorted(by: { $0.x != nil && $1.x == nil }) {
       if proxies[node.elementId] != nil { continue }
       guard let item = project.classes[node.elementId] else { throw ProjectError("Unknown class") }
-      let style = node.resolved(project)
+      let style = palette.readable(node.resolved(project))
       var captions = item.stereotypes ?? []
       if item.kind != .class { captions.insert(item.kind.rawValue, at: 0) }
       let caption = captions.map { "«\($0)»" }.joined(separator: " ")
@@ -107,7 +107,7 @@ extension Scene {
         .box(
           rect,
           fill: style?.fill
-            ?? (caption.isEmpty ? "#FFFFFF" : palette.fill),
+            ?? (caption.isEmpty ? palette.surface : palette.fill),
           stroke: style?.stroke ?? palette.accent, width: style?.lineWidth ?? 1.5))
       let center = sections.isEmpty && inner.isEmpty ? rect.midY : rect.minY + header / 2
       if !caption.isEmpty {
@@ -129,7 +129,8 @@ extension Scene {
         shapes.append(
           .path(
             [CGPoint(x: rect.minX, y: baseline), CGPoint(x: rect.maxX, y: baseline)],
-            stroke: style?.stroke ?? palette.foreground, width: 1))
+            stroke: style?.stroke ?? (palette == .dark ? style?.text : nil) ?? palette.foreground,
+            width: 1))
         baseline += Compartment.inset
         for member in section.rows {
           shapes.append(

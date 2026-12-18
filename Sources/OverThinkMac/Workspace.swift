@@ -20,6 +20,7 @@ private struct InspectorSplit: ViewModifier {
 
 struct Workspace: View {
   @Bindable var editor: Editor
+  @Environment(\.colorScheme) var scheme
   @Environment(\.undoManager) var undo
   @AppStorage("showArrowBar") var showArrowBar = true
   @State var showInspector = true
@@ -68,7 +69,12 @@ struct Workspace: View {
           selectedConnection: editor.selectedConnection, zoom: editor.zoom,
           offset: editor.offset
         )
-        .background(.white)
+        .background(scheme == .dark ? Color(white: 0.11) : Color.white)
+        .overlay(alignment: .topLeading) {
+          if let draft = editor.sectionEdit {
+            SectionOverlay(editor: editor, draft: draft).id(draft.id)
+          }
+        }
         .overlay(alignment: .topLeading) {
           if showArrowBar, editor.captionEdit == nil, !editor.readOnly,
             let id = editor.selectedConnection,
@@ -189,8 +195,13 @@ struct Workspace: View {
             Button("+") { editor.zoom = min(5, editor.zoom * 1.2) }
           }.padding(10).background(.bar)
         }
+        .modifier(ToolInset(editor: editor))
         .modifier(InspectorSplit(editor: editor, isPresented: showInspector))
       }
+    }
+    .onChange(of: scheme, initial: true) {
+      editor.canvasPalette = scheme == .dark ? .dark : .editor
+      editor.rebuild()
     }
     .frame(minWidth: 820, minHeight: 500)
     .navigationTitle(editor.file?.url.lastPathComponent ?? editor.project?.name ?? "OverThink")

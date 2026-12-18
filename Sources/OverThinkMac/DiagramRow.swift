@@ -2,6 +2,7 @@ import OverThinkCore
 import SwiftUI
 
 struct DiagramRow: View {
+  @Environment(\.colorScheme) var scheme
   let editor: Editor
   let diagram: Diagram
   @State private var name = ""
@@ -27,7 +28,7 @@ struct DiagramRow: View {
         .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
         .padding(8).contentShape(Rectangle())
       }.buttonStyle(.plain)
-        .foregroundStyle(selected ? Color.white : Color.primary)
+        .foregroundStyle(selected ? (scheme == .dark ? Color.black : Color.white) : Color.primary)
         .background(selected ? Brand.violet : Color.clear, in: RoundedRectangle(cornerRadius: 7))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .simultaneousGesture(TapGesture(count: 2).onEnded { rename() })

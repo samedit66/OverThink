@@ -110,7 +110,7 @@ public struct Preview {
             [edge(anchor, toward: rect), edge(rect, toward: anchor)], dash: true,
             stroke: palette.noteStroke, width: 1))
       }
-      let style = note.resolved(project)
+      let style = palette.readable(note.resolved(project))
       if scene.frames.values.contains(where: { $0.intersects(rect) }) {
         scene.warnings.append("Note overlaps element: \(note.id)")
       }

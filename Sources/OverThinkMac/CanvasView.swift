@@ -81,7 +81,7 @@ final class Board: NSView {
     if let kind = state.editor.connectionTool, state.editor.diagram?.type == .useCase, let preview {
       for (id, rect) in preview.frames
       where !state.editor.accepts(id, kind: kind) && id != state.editor.connectionSource {
-        c.setFillColor(NSColor.white.withAlphaComponent(0.65).cgColor)
+        c.setFillColor(NSColor.textBackgroundColor.withAlphaComponent(0.65).cgColor)
         c.fill(rect)
       }
     }
@@ -262,13 +262,22 @@ final class Board: NSView {
       if e.clickCount == 2 { editor.properties = .event(message.key) } else { moving = message.key }
       return
     }
-    guard let hit else { return }
+    guard let hit else {
+      if e.clickCount == 2, editor.creation == nil, editor.sectionEdit == nil,
+        UserDefaults.standard.object(forKey: "doubleClickCreation") as? Bool ?? true
+      {
+        editor.begin(editor.defaultElement, at: p)
+      }
+      return
+    }
     if e.clickCount == 2 {
       if let section = compartment(hit.key, at: p) {
-        if let row = section.member(at: p) {
-          editor.properties = .signature(row)
-        } else {
-          editor.properties = .newMember(hit.key, section.kind)
+        if let project = editor.project,
+          let item = project.document.model.classes.first(where: { $0.id == hit.key })
+        {
+          editor.sectionEdit = SectionEdit(
+            editor: editor, project: project, item: item,
+            section: section, point: p)
         }
         return
       }
@@ -339,7 +348,8 @@ final class Board: NSView {
         let draft = try? state.editor.project?.positioned(id, in: current, at: origin),
         let diagram = draft.diagrams.first(where: { $0.id == current })
       {
-        dragPreview = try? OverThinkCore.Preview(project: draft, diagram: diagram, palette: .editor)
+        dragPreview = try? OverThinkCore.Preview(
+          project: draft, diagram: diagram, palette: state.editor.canvasPalette)
       }
       needsDisplay = true
     } else {

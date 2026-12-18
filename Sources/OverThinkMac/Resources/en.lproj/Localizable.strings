@@ -423,3 +423,17 @@
 "Show details" = "Show details";
 "Model changes" = "Model changes";
 "Diagram changes" = "Diagram changes";
+"System theme" = "System theme";
+"Light" = "Light";
+"Dark" = "Dark";
+"Theme" = "Theme";
+"Tool palette" = "Tool palette";
+"Top" = "Top";
+"Bottom" = "Bottom";
+"Left" = "Left";
+"Right" = "Right";
+"Double-click empty canvas to create an element" = "Double-click empty canvas to create an element";
+"Select an element to inspect its properties." = "Select an element to inspect its properties.";
+"The project changed. Copy your edits before closing." = "The project changed. Copy your edits before closing.";
+"Deselect" = "Deselect";
+"Close Window" = "Close Window";

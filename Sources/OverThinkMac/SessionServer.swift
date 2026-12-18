@@ -93,7 +93,8 @@ extension Editor {
       return try ["base": proposal.base.object, "candidate": proposal.candidate.object]
     }
     guard agentMode != .observe, !readOnly else { throw ProjectError("read_only") }
-    guard action == nil, properties == nil, renaming == nil, editingDiagram == nil,
+    guard sectionEdit == nil, action == nil, properties == nil, renaming == nil,
+      editingDiagram == nil,
       captionEdit == nil,
       !showProposals, NSApp.keyWindow?.firstResponder is NSTextView == false,
       NSEvent.pressedMouseButtons == 0

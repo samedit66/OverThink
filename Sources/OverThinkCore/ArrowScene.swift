@@ -39,7 +39,7 @@ extension Scene {
       }
       let triangle = [p(l, -w), tip, p(l, w)]
       let filled = spec.headFill ?? color
-      let hollow = spec.free == true ? spec.headFill ?? "#FFFFFF" : "#FFFFFF"
+      let hollow = spec.free == true ? spec.headFill ?? palette.background : palette.background
       switch type {
       case .plain: return []
       case .open: return [line(triangle)]
@@ -91,7 +91,8 @@ extension Scene {
     func oriented(_ shape: Shape) -> Shape {
       options?.aligned == true ? .rotated(shape, center, angle) : shape
     }
-    let box = oriented(.box(rect, stroke: "#FFFFFF", width: 0, radius: 4))
+    let box = oriented(
+      .box(rect, fill: palette.background, stroke: palette.background, width: 0, radius: 4))
     labelFrames[id] = box.frame
     if options?.background ?? background { shapes.append(box) }
     shapes.append(

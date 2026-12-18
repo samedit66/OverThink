@@ -147,19 +147,28 @@ struct MemberEditor: View {
       let project = editor.project
     else { return }
     do {
-      let value = try project.replacingMembers(text, of: owner, operations: operations)
-      let ids = Set(value.members(of: owner).map(\.id))
-      if project.members(of: owner).contains(where: { !ids.contains($0.id) }) {
-        let alert = NSAlert()
-        alert.messageText = localized("Delete members and preserve messages as text?")
-        alert.addButton(withTitle: localized("Cancel"))
-        alert.addButton(withTitle: localized("Delete"))
-        guard alert.runModal() == .alertSecondButtonReturn else {
-          text = original
-          return
-        }
+      if try !editor.applyMembers(text, project: project, owner: owner, operations: operations) {
+        text = original
       }
-      try editor.apply(value)
     } catch { failure = errorMessage(error) }
+  }
+}
+
+extension Editor {
+  func applyMembers(_ text: String, project: Project, owner: UUID, operations: Bool) throws -> Bool
+  {
+    let value = try project.replacingMembers(text, of: owner, operations: operations)
+    let ids = Set(value.members(of: owner).map(\.id))
+    if project.members(of: owner).contains(where: { !ids.contains($0.id) }) {
+      let alert = NSAlert()
+      alert.messageText = localized("Delete members and preserve messages as text?")
+      alert.addButton(withTitle: localized("Cancel"))
+      alert.addButton(withTitle: localized("Delete"))
+      guard alert.runModal() == .alertSecondButtonReturn else {
+        return false
+      }
+    }
+    try apply(value)
+    return true
   }
 }
