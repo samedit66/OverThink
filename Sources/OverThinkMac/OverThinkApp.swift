@@ -4,7 +4,15 @@ import UniformTypeIdentifiers
 
 @main
 struct OverThinkApp: App {
-  @State private var editor = Editor()
+  @State private var editor: Editor
+  init() {
+    let model = Editor()
+    _editor = State(initialValue: model)
+    SessionServer.shared.start(model)
+    if CommandLine.arguments.count == 2, CommandLine.arguments[1].hasSuffix(".ot") {
+      model.open(URL(fileURLWithPath: CommandLine.arguments[1]))
+    }
+  }
   @NSApplicationDelegateAdaptor(Termination.self) private var termination
   var body: some Scene {
     Window("OverThink", id: "project") {
@@ -29,9 +37,6 @@ struct OverThinkApp: App {
           termination.editor = editor
           NSApplication.shared.setActivationPolicy(.regular)
           NSApplication.shared.activate(ignoringOtherApps: true)
-          if CommandLine.arguments.count == 2, CommandLine.arguments[1].hasSuffix(".ot") {
-            editor.open(URL(fileURLWithPath: CommandLine.arguments[1]))
-          }
         }
         .task {
           while !Task.isCancelled {
@@ -87,6 +92,9 @@ struct OverThinkApp: App {
 
 @MainActor @Observable
 final class Editor {
+  var showHistory = false
+  var pendingProposals = false
+  var agentMode = AgentMode.review
   var welcomeQuote = WelcomeQuote.next()
   var project: Project?
   var current: UUID? {
@@ -225,6 +233,8 @@ final class Editor {
     stylesTab = false
     metadata = false
     self.file = file
+    pendingProposals = (try? file?.history.proposals.isEmpty) == false
+    agentMode = .review
     project = value
     selection = nil
     renaming = nil
@@ -409,6 +419,10 @@ final class Editor {
       self.selectedConnection = nil
     }
   }
+  func markSaved() {
+    clearDraft()
+    savedRevision = revision
+  }
   func clearDraft() {
     try? draft?.discard()
     draft = nil
@@ -451,7 +465,11 @@ final class Editor {
         }
         try project.encoded().write(to: url, options: .withoutOverwriting)
         if !copy {
-          self.file = try ProjectFile(url)
+          let created = try ProjectFile(url)
+          self.file = created
+          try created.withWriter {
+            try created.history.record(project, project, source: "gui", summary: "Create")
+          }
           clearDraft()
           savedRevision = revision
         }

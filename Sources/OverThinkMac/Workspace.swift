@@ -189,6 +189,12 @@ struct Workspace: View {
         Button(localized("Open"), systemImage: "folder") { editor.choose() }
         Button(localized("Save"), systemImage: "square.and.arrow.down") { editor.save() }.disabled(
           editor.project == nil || editor.readOnly)
+        Button(
+          localized("Project history"),
+          systemImage: editor.pendingProposals
+            ? "clock.badge.exclamationmark" : "clock.arrow.circlepath"
+        ) { editor.showHistory = true }.disabled(editor.file == nil).help(
+          localized("Project history"))
         Button(localized("Add Element"), systemImage: "plus") { editor.addElement() }
           .keyboardShortcut("k")
           .disabled(editor.current == nil || editor.readOnly)
@@ -247,6 +253,7 @@ struct Workspace: View {
     .onChange(of: editor.project != nil, initial: true) {
       columns = editor.project == nil ? .detailOnly : .all
     }
+    .sheet(isPresented: $editor.showHistory) { HistoryPanel(editor: editor) }
     .sheet(isPresented: $editor.showExportOptions) {
       Form {
         Picker(localized("PNG scale"), selection: $editor.exportScale) {
