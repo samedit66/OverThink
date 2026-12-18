@@ -30,7 +30,7 @@ export PATH="$HOME/.local/bin:$PATH"
 ```sh
 overthink --version
 overthink doctor
-overthink schema > /dev/null
+overthink schema document > /dev/null
 ```
 
 Если агент выполняет установку, проверь архитектуру (`uname -m`) и систему (`sw_vers -productVersion`). Используй готовый ZIP, если он доступен и пользователь не просил сборку. Иначе проверь `xcodebuild -version`, `swift --version`, `git --version` и `just --version`, затем собери из исходников. При конфликте skill сохрани существующие файлы и сообщи точный путь. Проверь [подключение skill](agents.md) и сообщи результат диагностики.
