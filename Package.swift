@@ -17,6 +17,7 @@ let package = Package(
       resources: [.copy("ot.schema.json"), .copy("../../VERSION")]),
     .executableTarget(
       name: "OverThinkMac", dependencies: ["OverThinkCore"], resources: [.process("Resources")]),
+    .testTarget(name: "OverThinkMacTests", dependencies: ["OverThinkMac", "OverThinkCore"]),
     .testTarget(name: "OverThinkCoreTests", dependencies: ["OverThinkCore"]),
   ]
 )

@@ -50,7 +50,7 @@ struct Command {
   var path: String?
   let flags: Set<String> = [
     "--active", "--stdin", "--strict", "--all", "--packages", "--transparent", "--root",
-    "--cascade", "--dry-run", "--propose", "--no-history", "--full",
+    "--cascade", "--dry-run", "--propose", "--full",
   ]
   init(_ args: [String]) throws {
     var rest = args[...]
@@ -58,7 +58,7 @@ struct Command {
     var parts = [group]
     if [
       "project", "diagram", "element", "member", "relation", "sequence", "style", "container",
-      "session", "selection", "proposal", "history",
+      "session", "selection", "proposal",
     ].contains(group) {
       guard let action = rest.popFirst() else { throw ProjectError(usage) }
       parts.append(action)
@@ -75,9 +75,7 @@ struct Command {
           "diagram.activate", "element.list", "element.inspect", "element.references",
           "element.reveal", "member.list", "style.list", "style.inspect", "validate", "render",
           "export", "session.list", "session.inspect", "selection.inspect", "selection.set",
-          "apply", "history.list", "history.inspect", "history.restore", "history.revert",
-          "history.checkpoint", "history.export", "history.prune", "diff", "proposal.list",
-          "proposal.inspect", "proposal.accept", "proposal.reject",
+          "apply", "diff", "proposal.list", "proposal.inspect",
         ].contains(name)
     else { throw ProjectError(usage) }
     if let first = rest.first, !first.hasPrefix("--") { path = rest.popFirst() }
@@ -91,9 +89,9 @@ struct Command {
       options[key] = value
     }
     if !Project.operations.contains(name) {
-      let edit = "revision summary dry-run propose no-history"
+      let edit = "revision summary dry-run propose"
       let permitted: [String: String] = [
-        "project.create": "name dry-run no-history", "project.inspect": "full diagram",
+        "project.create": "name dry-run", "project.inspect": "full diagram",
         "diagram.list": "diagram", "diagram.inspect": "diagram",
         "diagram.activate": "diagram", "element.list": "diagram", "element.inspect": "id",
         "element.references": "id", "element.reveal": "id",
@@ -101,18 +99,13 @@ struct Command {
         "validate": "strict diagram",
         "render": "output diagram scale transparent margin",
         "export": "diagram output all format selection",
-        "apply": "stdin file " + edit, "history.list": "diagram source",
-        "history.checkpoint": "name", "history.inspect": "revision",
-        "history.restore": edit, "history.revert": edit, "history.export": "revision output",
-        "history.prune": "keep",
-        "diff": "from to against diagram output", "proposal.inspect": "id",
-        "proposal.accept": "id dry-run revision", "proposal.reject": "id",
+        "apply": "stdin file " + edit,
+        "diff": "proposal against diagram output", "proposal.inspect": "id",
       ]
       let allowed = Set(
         (permitted[name] ?? "").split(separator: " ").map { "--" + $0 } + ["--active"])
       guard Set(options.keys).isSubset(of: allowed) else { throw ProjectError(usage) }
     }
-    guard !(has("no-history") && has("propose")) else { throw ProjectError(usage) }
     guard !(has("active") && path != nil), !(has("dry-run") && has("propose")) else {
       throw ProjectError(usage)
     }
@@ -127,7 +120,7 @@ struct Command {
     for (flag, value) in options {
       let key = String(flag.dropFirst(2))
       switch key {
-      case "active", "dry-run", "propose", "no-history", "revision", "summary": continue
+      case "active", "dry-run", "propose", "revision", "summary": continue
       case "fields": op[key] = try jsonObject(Data(value.utf8))
       case "x", "y", "width", "height", "line-width":
         guard let n = Double(value), n.isFinite else { throw ProjectError(usage) }
@@ -169,8 +162,9 @@ struct Command {
     }
     let url = URL(fileURLWithPath: target).resolvingSymlinksInPath().standardizedFileURL
     let live = livePath == url.path
-    if live, has("no-history") {
-      throw ProjectError("Use editor history settings for live sessions")
+    if live && session["protocol"] as? Int != 2 { throw ProjectError("session_unavailable") }
+    if !live && (has("propose") || has("proposal") || name.hasPrefix("proposal.")) {
+      throw ProjectError("session_unavailable")
     }
     func request(_ body: JSONObject) throws -> JSONObject {
       guard live,
@@ -192,10 +186,6 @@ struct Command {
       let p = try Project.empty(named: require("name"))
       if !has("dry-run") {
         try p.encoded().write(to: url, options: .withoutOverwriting)
-        if !has("no-history") {
-          let f = try ProjectFile(url)
-          try f.withWriter { try f.history.record(p, p, source: "cli", summary: "Create") }
-        }
       }
       response["revision"] = try p.revisionHash
       response["result"] = try p.object
@@ -215,13 +205,10 @@ struct Command {
     if let unknown = project.unknownField {
       response["warnings"] = ["Read-only: unknown field " + unknown]
     }
-    var h: History { file.history }
     let diagram = options["--diagram"]
-    var proposed: Project?
+    let prepared: TransactionResult
     var summary = options["--summary"] ?? name
     var expected = options["--revision"]
-    var accepted: UUID?
-    var prepared: TransactionResult?
     switch name {
     case "project.open":
       try openProject(file)
@@ -237,75 +224,31 @@ struct Command {
       response["locked"] = file.isLocked && !live
       response["live"] = live
       return response
-    case "history.list":
-      response["bytes"] = try h.bytes
-      let d = try diagram.map { try project.select($0).id }
-      response["result"] = try encoded(
-        h.entries.filter { item in
-          (d.map { item.diagrams.contains($0) } ?? true)
-            && (options["--source"].map { $0 == item.source } ?? true)
-        })
+    case "proposal.list":
+      response["result"] = try request(["action": name])["result"]
       return response
-    case "history.inspect", "history.export", "history.restore", "history.revert":
-      let key = try require("revision")
-      expected = nil
-      let item = try h.entry(key)
-      let saved = try h.load(item.snapshot)
-      if name == "history.inspect" {
-        response["result"] = try saved.object
-        return response
-      }
-      if name == "history.export" {
-        try saved.encoded().write(
-          to: URL(fileURLWithPath: require("output")), options: .withoutOverwriting)
-        return response
-      }
-      proposed = try name == "history.restore" ? saved : h.reverting(key, in: project)
-      summary += " " + key
-    case "history.checkpoint", "history.prune", "proposal.reject":
-      guard !has("dry-run"), !has("propose") else { throw ProjectError(usage) }
-      if live { return try request(["action": name, "options": options]) }
-      try file.withWriter {
-        if name == "history.checkpoint" {
-          try h.record(project, project, source: "cli", summary: require("name"), checkpoint: true)
-        } else if name == "history.prune" {
-          guard let n = Int(try require("keep")) else { throw ProjectError(usage) }
-          try h.prune(keeping: n)
-        } else {
-          guard let id = UUID(uuidString: try require("id")) else { throw ProjectError(usage) }
-          try h.dismiss(id)
+    case "proposal.inspect", "diff":
+      let before: Project
+      let after: Project
+      if let other = options["--against"] {
+        guard !has("proposal") else { throw ProjectError(usage) }
+        before = project
+        after = try ProjectFile(URL(fileURLWithPath: other)).project
+      } else {
+        let id = try require(name == "diff" ? "proposal" : "id")
+        let pair = try request(["action": "proposal.inspect", "id": id])
+        guard let base = pair["base"], let candidate = pair["candidate"] else {
+          throw ProjectError("session_unavailable")
         }
+        before = try Project(data: jsonData(base))
+        after = try Project(data: jsonData(candidate))
       }
-      return response
-    case "diff":
-      let before = try options["--from"].map { try h.version($0) } ?? project
-      let after =
-        try options["--against"].map { try ProjectFile(URL(fileURLWithPath: $0)).project }
-        ?? options["--to"].map { try h.version($0) } ?? project
       response["result"] = try encoded(before.changes(to: after))
       if let output = options["--output"] {
         try before.comparison(to: after, selector: diagram).write(
           to: URL(fileURLWithPath: output), options: .withoutOverwriting)
       }
       return response
-    case "proposal.list":
-      response["result"] = try encoded(h.proposals)
-      return response
-    case "proposal.inspect", "proposal.accept":
-      let key = try require("id")
-      guard let proposal = try h.proposals.first(where: { $0.id == UUID(uuidString: key) }) else {
-        throw ProjectError("Unknown proposal")
-      }
-      let base = try h.load(proposal.base)
-      let candidate = try h.load(proposal.candidate)
-      if name == "proposal.inspect" {
-        response["result"] = try encoded(base.changes(to: candidate))
-        return response
-      }
-      if live { throw ProjectError("Accept in editor") }
-      proposed = try project.merging(from: base, to: candidate)
-      accepted = proposal.id
-      summary = proposal.summary
     default:
       let ops: [JSONObject]
       if name == "apply" {
@@ -330,29 +273,15 @@ struct Command {
       } else {
         ops = try [operation()]
       }
-      let base: Project
-      if let expected, expected != revision {
-        guard let prior = try? h.version(expected) else { throw ProjectFile.Failure.conflict }
-        base = prior
-      } else {
-        base = project
-      }
-      let tx = try base.transaction(ops)
-      if expected == nil || expected == revision { prepared = tx }
-      proposed =
-        try expected == nil || expected == revision
-        ? tx.project : project.merging(from: base, to: tx.project)
-      response["refs"] = tx.refs
-      expected = revision
+      if let expected, expected != revision { throw ProjectFile.Failure.conflict }
+      prepared = try project.transaction(ops)
+      response["refs"] = prepared.refs
     }
-    guard let next = proposed, project.unknownField == nil, next.document.id == project.document.id
+    let next = prepared.project
+    guard project.unknownField == nil, next.document.id == project.document.id
     else { throw ProjectError("Read-only or unrelated project") }
-    guard expected == nil || expected == revision else { throw ProjectFile.Failure.conflict }
-    let warnings =
-      try prepared?.warnings
-      ?? next.diagrams.flatMap { try Preview(project: next, diagram: $0).warnings }
-    response["warnings"] = warnings
-    response["result"] = try encoded(prepared?.changes ?? project.changes(to: next))
+    response["warnings"] = prepared.warnings
+    response["result"] = try encoded(prepared.changes)
     response["applied"] = false
     if has("dry-run") { return response }
     if live {
@@ -362,17 +291,8 @@ struct Command {
       ])
       return response.merging(reply) { _, v in v }
     }
-    if has("propose") {
-      let proposal = try file.withWriter {
-        try h.propose(project, next, summary: summary, warnings: warnings)
-      }
-      response["proposal"] = proposal.id.uuidString
-      return response
-    }
     try file.update { _ in next }
-    try file.save(
-      source: name.hasPrefix("history.") ? "restore" : "cli", summary: summary,
-      historyEnabled: !has("no-history"), accepting: accepted)
+    try file.save()
     response["revision"] = try next.revisionHash
     response["applied"] = true
     return response

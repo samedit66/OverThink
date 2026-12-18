@@ -45,7 +45,9 @@ editor and CLI share a Swift core.
 Follow skills/overthink/SKILL.md. Inspect the intended project, lock state,
 active session and current revision with the matching CLI before editing.
 Preview transactions with --dry-run. Respect session permissions and review
-decisions. Never overwrite user JSON directly, bypass locks or edit .history.
+decisions. Proposals live only in the open editor session. Only the user
+accepts or rejects them in the GUI. Never overwrite user JSON directly or
+bypass locks.
 
 ## Verification
 

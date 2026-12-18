@@ -87,7 +87,7 @@ private func exampleProject() throws -> Project {
   }
   first.cancel()
   let draft = try RecoveryDraft(directory: dir, project: first.project)
-  try draft.checkpoint(try first.project.addingDiagram("Recovered", kind: .class))
+  try draft.save(try first.project.addingDiagram("Recovered", kind: .class))
   #expect(try RecoveryDraft.read(draft.url).diagrams.count == 3)
   try draft.discard()
   #expect(!FileManager.default.fileExists(atPath: draft.url.path))

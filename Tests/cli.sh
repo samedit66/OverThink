@@ -60,10 +60,10 @@ echo "CLI checks passed"
 
 mkdir "$tmp/standalone"
 doc="$tmp/standalone/Test.ot"
-check 0 project create "$doc" --name Test --no-history
+check 0 project create "$doc" --name Test
 check 0 project inspect "$doc"
 base=$(plutil -extract revision raw "$tmp/result.json")
-test ! -e "$tmp/standalone/.history"
+test "$(ls -A "$tmp/standalone")" = Test.ot
 cat > "$tmp/batch.json" <<EOF_BATCH
 {"version":1,"baseRevision":"$base","operations":[
  {"op":"diagram.create","name":"API","type":"class","ref":"d"},
@@ -74,21 +74,24 @@ cat > "$tmp/batch.json" <<EOF_BATCH
 EOF_BATCH
 cp "$doc" "$tmp/before"
 check 0 apply "$doc" --file "$tmp/batch.json" --dry-run
-test ! -e "$tmp/standalone/.history"
+test "$(ls -A "$tmp/standalone")" = Test.ot
 cmp "$doc" "$tmp/before"
-check 0 apply "$doc" --file "$tmp/batch.json" --propose
-proposal=$(plutil -extract proposal raw "$tmp/result.json")
+check 3 apply "$doc" --file "$tmp/batch.json" --propose
+test "$(plutil -extract error.code raw "$tmp/result.json")" = session_unavailable
+check 3 proposal list "$doc"
+check 3 proposal inspect "$doc" --id unknown
+check 3 diff "$doc" --proposal unknown
 cmp "$doc" "$tmp/before"
-check 0 proposal accept "$doc" --id "$proposal"
-check 0 history list "$doc"
-initial=$(plutil -extract result.0.id raw "$tmp/result.json")
-check 0 history checkpoint "$doc" --name Saved
-check 0 diff "$doc" --from "$initial" --diagram API --output "$tmp/changes.png"
+check 0 apply "$doc" --file "$tmp/batch.json"
+check 0 diff "$tmp/before" --against "$doc" --diagram API --output "$tmp/changes.png"
 test -s "$tmp/changes.png"
-check 0 history restore "$doc" --revision "$initial"
-cmp "$doc" "$tmp/before"
+check 0 project update "$doc" --name Updated
+test "$(ls -A "$tmp/standalone")" = Test.ot
+cp "$doc" "$tmp/before"
+check 3 apply "$doc" --file "$tmp/batch.json"
+test "$(plutil -extract error.code raw "$tmp/result.json")" = revision_conflict
 check 3 project update "$doc" --name Failed --revision unknown
 check 2 inspect "$doc"
 check 2 apply "$doc" --file "$tmp/batch.json" --dryrun
 cmp "$doc" "$tmp/before"
-echo "History and review checks passed"
+echo "Standalone transaction checks passed"

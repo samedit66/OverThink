@@ -54,34 +54,11 @@ public final class ProjectFile {
     project = next
   }
 
-  package var history: History { History(url, project: project) }
-  package func withWriter<T>(_ body: () throws -> T) throws -> T {
-    let owned = isEditing
-    try update { $0 }
-    defer { if !owned { cancel() } }
-    try history.adoptRename()
-    return try body()
-  }
-  public func save(
-    source: String = "gui", summary: String = "Edit", historyEnabled: Bool = true,
-    accepting: UUID? = nil
-  )
-    throws
-  {
+  public func save() throws {
     guard isEditing else { return }
     let data = try project.encoded()
     try verify()
-    func replace() throws {
-      try verify()
-      try data.write(to: url, options: .atomic)
-    }
-    if historyEnabled, let original {
-      try history.adoptRename()
-      try history.record(
-        original, project, source: source, summary: summary, accepting: accepting, commit: replace)
-    } else {
-      try replace()
-    }
+    try data.write(to: url, options: .atomic)
     snapshot = data
     original = nil
     release()
@@ -135,7 +112,7 @@ public struct RecoveryDraft {
     url = directory.appending(path: "Draft-\(UUID()).ot")
     try project.encoded().write(to: url, options: .withoutOverwriting)
   }
-  public func checkpoint(_ project: Project) throws {
+  public func save(_ project: Project) throws {
     try project.encoded().write(to: url, options: .atomic)
   }
   public func discard() throws { try FileManager.default.removeItem(at: url) }

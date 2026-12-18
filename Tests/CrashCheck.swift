@@ -10,7 +10,7 @@ if CommandLine.arguments.count == 3 {
   try session.update { try $0.addingDiagram("Unsaved work", kind: .sequence) }
   let draft = try RecoveryDraft(directory: folder, project: session.project)
   try session.update { try $0.addingDiagram("Second edit", kind: .class) }
-  try draft.checkpoint(session.project)
+  try draft.save(session.project)
   // Abrupt exit bypasses deinit, as with a process crash.
   _exit(70)
 }

@@ -1,11 +1,9 @@
 import OverThinkCore
 import SwiftUI
 
-struct HistoryPanel: View {
+struct ProposalsPanel: View {
   @Bindable var editor: Editor
   @Environment(\.dismiss) private var dismiss
-  @State private var entries = [HistoryEntry]()
-  @State private var proposals = [Proposal]()
   @State private var selected: UUID?
   @State private var before: Project?
   @State private var after: Project?
@@ -16,17 +14,10 @@ struct HistoryPanel: View {
   @State private var page = 1
   @State private var model = true
   @State private var relations = true
-  @State private var keep = 50
-  @State private var confirmPrune = false
-  @State private var size = ""
   @State private var geometry = true
   @State private var styles = true
-  @State private var filter = false
-  @State private var name = ""
   @State private var problem: String?
-  @State private var confirmRestore = false
-  private var proposal: Proposal? { proposals.first { $0.id == selected } }
-  private var entry: HistoryEntry? { entries.first { $0.id == selected } }
+  private var proposal: PendingProposal? { editor.proposals.first { $0.id == selected } }
   private var categories: Set<String> {
     var set = Set<String>()
     if model { set.insert("model") }
@@ -41,17 +32,6 @@ struct HistoryPanel: View {
   }
   private func run(_ body: () throws -> Void) {
     do { try body() } catch { problem = errorMessage(error) }
-  }
-  private func refresh() {
-    guard let file = editor.file else { return }
-    run {
-      entries = try file.history.entries.reversed()
-      size = ByteCountFormatter.string(fromByteCount: try file.history.bytes, countStyle: .file)
-      proposals = try file.history.proposals.reversed()
-      editor.pendingProposals = !proposals.isEmpty
-      selected = proposals.first?.id ?? entries.first?.id
-      load()
-    }
   }
   private func indexNames(_ item: Any) {
     if let object = item as? JSONObject {
@@ -86,22 +66,11 @@ struct HistoryPanel: View {
     return raw
   }
   private func load() {
-    before = nil
-    after = nil
     image = nil
     changes = []
-    guard let h = editor.file?.history else { return }
+    before = proposal?.base
+    after = proposal?.candidate
     run {
-      if let proposal {
-        before = try h.load(proposal.base)
-        after = try h.load(proposal.candidate)
-      } else if let entry {
-        after = try h.load(entry.snapshot)
-        before =
-          try entry.parent.flatMap { id in
-            try entries.first(where: { $0.id == id }).map { try h.load($0.snapshot) }
-          } ?? after
-      }
       if let before, let after {
         names = [:]
         try indexNames(after.object)
@@ -129,70 +98,16 @@ struct HistoryPanel: View {
       }
     }
   }
-  private func apply(_ revert: Bool = false) {
-    guard let file = editor.file, let current = editor.project, let after else { return }
-    run {
-      if let proposal, let before {
-        let merged = try current.merging(from: before, to: after)
-        _ = try merged.diagrams.map { try OverThinkCore.Preview(project: merged, diagram: $0) }
-        try editor.commitReviewed(
-          merged, summary: proposal.summary, source: "agent", accepting: proposal.id)
-        editor.pendingProposals = try !file.history.proposals.isEmpty
-      } else if let entry {
-        let target = try revert ? file.history.reverting(entry.id.uuidString, in: current) : after
-        try editor.commitReviewed(
-          target,
-          summary: localized(revert ? "Revert change" : "Restore version") + " · " + entry.summary,
-          source: "restore")
-      }
-      dismiss()
-    }
-  }
-  private var timeline: some View {
+  private var sidebar: some View {
     VStack(alignment: .leading) {
-      Toggle(localized("Current diagram only"), isOn: $filter)
-      List(selection: $selected) {
-        if !proposals.isEmpty {
-          Section(localized("Proposals")) {
-            ForEach(proposals) { p in
-              Label(localized(p.summary), systemImage: "sparkles").tag(p.id)
-            }
-          }
-        }
-        Section(localized("Versions")) {
-          ForEach(entries.filter { !filter || $0.diagrams.contains(editor.current ?? UUID()) }) {
-            e in
-            VStack(alignment: .leading, spacing: 4) {
-              Label(localized(e.summary), systemImage: e.checkpoint ? "bookmark.fill" : "clock")
-              Text(e.date.formatted() + " · " + localized(e.source)).font(.caption).foregroundStyle(
-                .secondary)
-            }.tag(e.id).padding(.vertical, 3)
-          }
-        }
+      List(editor.proposals, selection: $selected) { p in
+        VStack(alignment: .leading, spacing: 4) {
+          Label(localized(p.summary), systemImage: "sparkles")
+          Text(p.date.formatted()).font(.caption).foregroundStyle(.secondary)
+        }.padding(.vertical, 3)
       }.listStyle(.sidebar)
-      HStack {
-        TextField(localized("Checkpoint name"), text: $name)
-        Button(localized("Create checkpoint"), systemImage: "bookmark") {
-          run {
-            try editor.checkpoint(name)
-            name = ""
-            refresh()
-          }
-        }.labelStyle(.iconOnly).disabled(
-          name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || editor.readOnly)
-      }
-      HStack {
-        Text(size).foregroundStyle(.secondary)
-        Spacer()
-        Menu(localized("Prune history")) {
-          ForEach([10, 50, 100], id: \.self) { n in
-            Button(localized("Keep recent versions") + " · " + String(n)) {
-              keep = n
-              confirmPrune = true
-            }
-          }
-        }.fixedSize().disabled(editor.readOnly || entries.isEmpty)
-      }
+      Text(localized("Proposals are discarded when the project closes."))
+        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }.frame(width: 245)
   }
   private var review: some View {
@@ -239,18 +154,15 @@ struct HistoryPanel: View {
         Spacer()
         if let proposal {
           Button(localized("Reject")) {
-            run {
-              if let file = editor.file {
-                try file.withWriter { try file.history.dismiss(proposal.id) }
-                refresh()
-              }
-            }
+            editor.discardProposal(proposal)
+            selected = editor.proposals.first?.id
           }
-          Button(localized("Accept")) { apply() }.buttonStyle(.borderedProminent)
-        } else if let entry {
-          Button(localized("Revert change")) { apply(true) }.disabled(
-            !entries.contains { $0.id == entry.parent })
-          Button(localized("Restore version")) { confirmRestore = true }
+          Button(localized("Accept")) {
+            run {
+              try editor.accept(proposal)
+              dismiss()
+            }
+          }.buttonStyle(.borderedProminent)
         }
       }.disabled(editor.readOnly || after == nil)
     }
@@ -258,7 +170,7 @@ struct HistoryPanel: View {
   var body: some View {
     VStack {
       HStack {
-        Text(localized("Project history")).font(.title2.bold())
+        Text(localized("Agent proposals")).font(.title2.bold())
         Spacer()
         Picker(localized("Agent access"), selection: $editor.agentMode) {
           ForEach(AgentMode.allCases, id: \.self) { mode in Text(localized(mode.rawValue)).tag(mode)
@@ -268,37 +180,22 @@ struct HistoryPanel: View {
       }
       Divider()
       HStack(spacing: 18) {
-        timeline
-        Divider()
-        review
+        if editor.proposals.isEmpty {
+          ContentUnavailableView(localized("No pending proposals"), systemImage: "tray")
+        } else {
+          sidebar
+          Divider()
+          review
+        }
       }
     }.padding(20).frame(minWidth: 870, minHeight: 580)
-      .onAppear { refresh() }
+      .onAppear { selected = editor.proposals.first?.id }
       .onChange(of: selected) { load() }
       .onChange(of: diagram) { render() }
       .onChange(of: page) { render() }
       .onChange(of: categories) { render() }
-      .alert(localized("Prune history"), isPresented: $confirmPrune) {
-        Button(localized("Prune history"), role: .destructive) {
-          run {
-            if let file = editor.file {
-              try file.withWriter { try file.history.prune(keeping: keep) }
-              refresh()
-            }
-          }
-        }
-        Button(localized("Cancel"), role: .cancel) {}
-      } message: {
-        Text(localized("Remove older automatic versions? Checkpoints will be kept."))
-      }
-      .alert(localized("Restore version"), isPresented: $confirmRestore) {
-        Button(localized("Restore version"), role: .destructive) { apply() }
-        Button(localized("Cancel"), role: .cancel) {}
-      } message: {
-        Text(localized("Restore the entire project as a new version?"))
-      }
       .alert(
-        localized("Project history"),
+        localized("Agent proposals"),
         isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })
       ) {
         Button("OK") { problem = nil }

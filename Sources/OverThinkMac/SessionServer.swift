@@ -38,13 +38,23 @@ final class SessionServer {
   }
 }
 
+struct PendingProposal: Identifiable {
+  let id = UUID()
+  let date = Date()
+  let summary: String
+  let base: Project
+  let candidate: Project
+  let warnings: [String]
+}
+
 extension Editor {
   func handleSession(_ body: JSONObject) throws -> JSONObject {
     let command = body["action"] as? String
+    // The transport broadcasts to every editor, including empty welcome windows.
+    guard let project, let file else { return [:] }
     if command == "context" {
-      guard let project, let file else { return [:] }
       var result: JSONObject = [
-        "path": file.url.path, "project": project.name, "dirty": dirty, "history": recordHistory,
+        "path": file.url.path, "project": project.name, "dirty": dirty, "protocol": 2,
         "mode": agentMode.rawValue,
       ]
       if project.unknownField == nil {
@@ -63,17 +73,32 @@ extension Editor {
       }
       return result
     }
-    guard let project, let file, body["path"] as? String == file.url.path else {
+    guard body["path"] as? String == file.url.path else {
       throw ProjectError("session_unavailable")
     }
+    if command == "proposal.list" {
+      let items: [JSONObject] = try proposals.map { p in
+        [
+          "id": p.id.uuidString, "date": p.date.timeIntervalSinceReferenceDate,
+          "summary": p.summary, "warnings": p.warnings,
+          "base": try p.base.revisionHash, "candidate": try p.candidate.revisionHash,
+        ]
+      }
+      return ["result": items]
+    }
+    if command == "proposal.inspect" {
+      guard let key = body["id"] as? String,
+        let proposal = proposals.first(where: { $0.id == UUID(uuidString: key) })
+      else { throw ProjectError("Unknown proposal") }
+      return try ["base": proposal.base.object, "candidate": proposal.candidate.object]
+    }
+    guard agentMode != .observe, !readOnly else { throw ProjectError("read_only") }
     guard action == nil, properties == nil, renaming == nil, editingDiagram == nil,
       captionEdit == nil,
-      !showHistory, NSApp.keyWindow?.firstResponder is NSTextView == false,
+      !showProposals, NSApp.keyWindow?.firstResponder is NSTextView == false,
       NSEvent.pressedMouseButtons == 0
     else { throw ProjectError("project_locked") }
-    guard agentMode != .observe, !readOnly else { throw ProjectError("read_only") }
     var result: JSONObject = ["ok": true, "warnings": [String]()]
-    let options = body["options"] as? [String: String] ?? [:]
     switch command {
     case "diagram.activate":
       guard let s = body["selector"] as? String else { throw ProjectError("Missing diagram") }
@@ -86,14 +111,6 @@ extension Editor {
       else { throw ProjectError("Unknown element") }
       selection = id
       if command == "element.reveal" { reveal(id) }
-    case "history.checkpoint":
-      guard let name = options["--name"] else { throw ProjectError("Missing name") }
-      try checkpoint(name)
-    case "proposal.reject":
-      guard agentMode == .direct, let key = options["--id"], let id = UUID(uuidString: key) else {
-        throw ProjectError("Reject in editor")
-      }
-      try file.withWriter { try file.history.dismiss(id) }
     case "apply":
       guard let data = body["document"] as? JSONObject,
         let base = body["base"] as? String, try project.revisionHash == base
@@ -107,13 +124,12 @@ extension Editor {
         try OverThinkCore.Preview(project: candidate, diagram: $0).warnings
       }
       if agentMode == .review || body["propose"] as? Bool == true {
-        let proposal = try file.withWriter {
-          try file.history.propose(project, candidate, summary: summary, warnings: warnings)
-        }
+        let proposal = PendingProposal(
+          summary: summary, base: project, candidate: candidate, warnings: warnings)
+        proposals.insert(proposal, at: 0)
         result["proposal"] = proposal.id.uuidString
-        pendingProposals = true
       } else {
-        try commitReviewed(candidate, summary: summary, source: "agent")
+        try commitReviewed(candidate, summary: summary)
         result["applied"] = true
         result["revision"] = try candidate.revisionHash
       }
@@ -122,39 +138,34 @@ extension Editor {
     return result
   }
 
-  func checkpoint(_ name: String) throws {
-    guard let file, let project, !readOnly else { throw ProjectError("read_only") }
-    try file.withWriter {
-      try file.history.record(project, project, source: "gui", summary: name, checkpoint: true)
-    }
+  func discardProposal(_ proposal: PendingProposal) {
+    proposals.removeAll { $0.id == proposal.id }
   }
 
-  func commitReviewed(_ candidate: Project, summary: String, source: String, accepting: UUID? = nil)
-    throws
-  {
+  func accept(_ proposal: PendingProposal) throws {
+    guard let project, proposals.contains(where: { $0.id == proposal.id }) else {
+      throw ProjectError("Unknown proposal")
+    }
+    let merged = try project.merging(from: proposal.base, to: proposal.candidate)
+    for diagram in merged.diagrams {
+      _ = try OverThinkCore.Preview(project: merged, diagram: diagram)
+    }
+    try commitReviewed(merged, summary: proposal.summary)
+    discardProposal(proposal)
+  }
+
+  private func commitReviewed(_ candidate: Project, summary: String) throws {
     guard let file, let project, !readOnly, candidate.document.id == project.document.id else {
       throw ProjectError("read_only")
     }
-    let record = recordHistory || source == "restore" || accepting != nil
     // Do not save unrelated unsaved work. For a clean document finish the write
     // before changing the canvas or registering undo.
     if dirty {
-      if record {
-        try file.withWriter {
-          try file.history.record(
-            project, candidate, source: source, summary: summary, accepting: accepting
-          ) {
-            try apply(candidate, restoring: UUID())
-          }
-        }
-      } else {
-        try apply(candidate, restoring: UUID())
-      }
+      try apply(candidate, restoring: UUID())
     } else {
       try file.update { _ in candidate }
       do {
-        try file.save(
-          source: source, summary: summary, historyEnabled: record, accepting: accepting)
+        try file.save()
       } catch {
         file.cancel()
         throw error

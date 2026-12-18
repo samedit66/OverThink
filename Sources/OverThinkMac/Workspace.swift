@@ -209,11 +209,11 @@ struct Workspace: View {
         .disabled(!editor.canSave)
         .help(localized("Save") + " (⌘S)")
         Button(
-          localized("Project history"),
-          systemImage: editor.pendingProposals
-            ? "clock.badge.exclamationmark" : "clock.arrow.circlepath"
-        ) { editor.showHistory = true }.disabled(editor.file == nil).help(
-          localized("Project history"))
+          localized("Agent proposals"),
+          systemImage: editor.hasPendingProposals
+            ? "tray.full.fill" : "tray"
+        ) { editor.showProposals = true }.disabled(editor.file == nil).help(
+          localized("Agent proposals"))
         Button(localized("Add Element"), systemImage: "plus") { editor.addElement() }
           .keyboardShortcut("k")
           .disabled(editor.current == nil || editor.readOnly)
@@ -272,7 +272,7 @@ struct Workspace: View {
     .onChange(of: editor.project != nil, initial: true) {
       columns = editor.project == nil ? .detailOnly : .all
     }
-    .sheet(isPresented: $editor.showHistory) { HistoryPanel(editor: editor) }
+    .sheet(isPresented: $editor.showProposals) { ProposalsPanel(editor: editor) }
     .sheet(isPresented: $editor.showExportOptions) {
       Form {
         Picker(localized("PNG scale"), selection: $editor.exportScale) {

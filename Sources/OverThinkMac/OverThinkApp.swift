@@ -83,9 +83,6 @@ struct OverThinkApp: App {
         Button(localized("Save")) { editor.save() }.keyboardShortcut("s").disabled(!editor.canSave)
         Button(localized("Save a Copy…")) { editor.save(copy: true) }.keyboardShortcut(
           "s", modifiers: [.command, .shift])
-        Toggle(
-          localized("Record version history"),
-          isOn: Binding(get: { editor.recordHistory }, set: { editor.recordHistory = $0 }))
         Button(localized("Revert to Saved")) { editor.revert() }
         Button(localized("Recover Draft…")) { editor.recover() }
       }
@@ -95,9 +92,9 @@ struct OverThinkApp: App {
 
 @MainActor @Observable
 final class Editor {
-  var recordHistory = true
-  var showHistory = false
-  var pendingProposals = false
+  var showProposals = false
+  var proposals = [PendingProposal]()
+  var hasPendingProposals: Bool { !proposals.isEmpty }
   var agentMode = AgentMode.review
   var welcomeQuote = WelcomeQuote.next()
   var project: Project?
@@ -136,7 +133,7 @@ final class Editor {
   var viewOnly = false
   var preview: OverThinkCore.Preview?
   var file: ProjectFile?
-  // History can cross a save in both directions. Keep the saved revision independent of Undo.
+  // Undo can cross a save in both directions. Keep the saved revision independent of Undo.
   private(set) var revision = UUID()
   private var savedRevision: UUID?
   var canSave: Bool { project != nil && !readOnly && (file == nil || dirty) }
@@ -239,9 +236,12 @@ final class Editor {
     stylesTab = false
     metadata = false
     saveConfirmation = nil
+    if file == nil || self.file !== file || project?.document.id != value?.document.id {
+      proposals.removeAll()
+      showProposals = false
+      agentMode = .review
+    }
     self.file = file
-    pendingProposals = (try? file?.history.proposals.isEmpty) == false
-    agentMode = .review
     project = value
     selection = nil
     renaming = nil
@@ -360,9 +360,7 @@ final class Editor {
         let connection = selectedConnection
         let previousZoom = zoom
         let previousOffset = offset
-        let mode = agentMode
         reset(file.project, file: file)
-        agentMode = mode
         if let id, project?.diagrams.contains(where: { $0.id == id }) == true {
           current = id
           zoom = previousZoom
@@ -431,7 +429,7 @@ final class Editor {
     } else {
       attempt {
         if let draft {
-          try draft.checkpoint(value)
+          try draft.save(value)
         } else {
           draft = try RecoveryDraft(directory: recovery, project: value)
         }
@@ -478,7 +476,7 @@ final class Editor {
     guard let project, copy || canSave else { return }
     attempt {
       if let file, !copy {
-        try file.save(historyEnabled: recordHistory)
+        try file.save()
       } else {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = project.name + (copy ? " Copy.ot" : ".ot")
@@ -490,11 +488,6 @@ final class Editor {
         if copy { return }
         let created = try ProjectFile(url)
         self.file = created
-        if recordHistory {
-          try created.withWriter {
-            try created.history.record(project, project, source: "gui", summary: "Create")
-          }
-        }
       }
       clearDraft()
       savedRevision = revision

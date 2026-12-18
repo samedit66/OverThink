@@ -82,19 +82,9 @@ struct Installation {
       .first { files.isExecutableFile(atPath: $0.path) }
     let path = try link
     var ipc = true
-    var storage = true
-    do {
-      if let context = try SessionPort.request(["action": "context"]),
-        let path = context["path"] as? String
-      {
-        let root = URL(fileURLWithPath: path).deletingLastPathComponent()
-        let folder = root.appending(path: ".history")
-        storage = files.isWritableFile(
-          atPath: files.fileExists(atPath: folder.path) ? folder.path : root.path)
-      }
-    } catch { ipc = false }
+    do { _ = try SessionPort.request(["action": "context"]) } catch { ipc = false }
     let checks = [
-      ("Session transport", ipc), ("Active history location", storage),
+      ("Session transport", ipc),
       (
         "Application",
         files.isExecutableFile(
@@ -109,9 +99,9 @@ struct Installation {
       ("JSON schema", Bundle.module.url(forResource: "ot.schema", withExtension: "json") != nil),
       ("Bundled skill", (try? checkSkill()) != nil),
       (
-        "Skill protocol v1 / document v4",
+        "Skill protocol v2 / document v4",
         (try? String(contentsOf: skill.appending(path: "SKILL.md"), encoding: .utf8))?.contains(
-          "OverThink protocol 1, document v4") == true
+          "OverThink protocol 2, document v4") == true
       ),
       (
         "Document v4",
@@ -127,7 +117,7 @@ struct Installation {
       let pass = checks.allSatisfy { $0.1 }
       try respond([
         "ok": pass, "warnings": [String](), "result": Dictionary(uniqueKeysWithValues: checks),
-        "protocol": 1, "version": version,
+        "protocol": 2, "version": version,
       ])
       if !pass { exit(1) }
       return

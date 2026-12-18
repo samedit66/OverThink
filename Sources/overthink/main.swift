@@ -8,13 +8,12 @@ let usage = """
          overthink doctor | skill path|install|uninstall | --version
   Read: project inspect|open, diagram list|inspect, element list|inspect|references,
         member list, style list|inspect, session list|inspect, selection inspect|set
-  History: history list|inspect|checkpoint|restore|revert|export|prune
-  Review: diff, proposal list|inspect|accept|reject
+  Review: diff (--against FILE | --proposal UUID), proposal list|inspect
   Output: render, export, validate [--strict]
   Edit: project create, diagram activate, element reveal and
   \(Project.operations.map{$0.replacingOccurrences(of:".",with:" ")}.joined(separator:", "))
   Options: --diagram NAME|UUID --id UUID --name NAME --type TYPE --fields JSON
-           --revision HASH --summary TEXT --dry-run --propose --no-history
+           --revision HASH --summary TEXT --dry-run --propose
   """
 
 func encoded<T: Encodable>(_ value: T) throws -> Any {
@@ -57,8 +56,8 @@ do {
     case "responses": try respond(responseSchema)
     case "capabilities":
       try respond([
-        "document": 4, "protocol": 1, "operations": Project.operations, "session": true,
-        "history": true,
+        "document": 4, "protocol": 2, "operations": Project.operations, "session": true,
+        "proposals": "session",
       ])
     default: throw ProjectError(usage)
     }
