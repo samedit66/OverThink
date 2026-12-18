@@ -70,34 +70,6 @@ struct Inspector: View {
               }
             }.id(target.id + String(editor.metadata)).frame(
               maxWidth: .infinity, alignment: .leading)
-          } else {
-            Text(localized("Select an element to inspect its properties.")).foregroundStyle(
-              .secondary)
-            if diagram.type == .useCase {
-              let remaining = (project.document.model.subjects ?? []).filter { item in
-                !diagram.nodes.contains { $0.elementId == item.id }
-              }
-              if !remaining.isEmpty {
-                DisclosureGroup(localized("Model elements")) {
-                  ForEach(remaining, id: \.id) { item in
-                    Button(item.name) {
-                      editor.edit {
-                        try $0.adding(
-                          item.name, kind: item.actor ? "actor" : "useCase", in: diagram.id)
-                      }
-                      editor.fit()
-                    }
-                  }
-                }.disabled(editor.readOnly)
-              }
-            }
-            if diagram.type == .sequence {
-              let events = project.timeline(in: diagram)
-              if !events.isEmpty {
-                Divider()
-                eventControls(events)
-              }
-            }
           }
         }
       }.frame(maxWidth: .infinity, alignment: .leading).padding(16).controlSize(.small)
@@ -115,41 +87,76 @@ struct Inspector: View {
     }
     return nil
   }
-  private func eventControls(_ events: [TimelineEntry]) -> some View {
-    DisclosureGroup(localized("Events")) {
-      VStack(alignment: .leading, spacing: 6) {
-        ForEach(events) { row in
-          Menu(localized(row.kind) + " " + row.detail) {
-            Button(localized("Properties…")) { editor.properties = .event(row.id) }
-            Button(localized("Move To…")) {
-              editor.event = row.id
-              editor.action = "Move Event"
-            }
-            Button(localized("Move Up")) { change(row, .move(-1)) }
-            Button(localized("Move Down")) { change(row, .move(1)) }
-            Button(localized("Increase Gap")) { change(row, .gap(row.gap + 12)) }
-            Button(localized("Decrease Gap")) { change(row, .gap(max(0, row.gap - 12))) }
-            if row.isFragment {
-              Button(localized("Collapse / Expand")) { change(row, .toggle) }
-              Button(localized("Unwrap")) { change(row, .unwrap) }
-            }
-            Menu(localized("Wrap")) {
-              ForEach(["opt", "loop", "alt", "par"], id: \.self) { kind in
-                Button(
-                  kind + (["alt", "par"].contains(kind) ? localized(" with next event") : "")
-                ) {
-                  editor.event = row.id
-                  editor.fragment = kind
-                  editor.action = "Guard"
+  var hasContent: Bool {
+    editor.editingStyle != nil || target != nil
+  }
+}
+
+struct DiagramActions: View {
+  let editor: Editor
+
+  var body: some View {
+    if let project = editor.project, let diagram = editor.diagram {
+      if diagram.type == .useCase {
+        let remaining = (project.document.model.subjects ?? []).filter { item in
+          !diagram.nodes.contains { $0.elementId == item.id }
+        }
+        if !remaining.isEmpty {
+          Menu(localized("Model elements")) {
+            ForEach(remaining, id: \.id) { item in
+              Button(item.name) {
+                editor.edit {
+                  try $0.adding(
+                    item.name, kind: item.actor ? "actor" : "useCase", in: diagram.id)
                 }
+                editor.fit()
               }
             }
-            if !row.isFragment {
-              Button(localized("Remove"), role: .destructive) { change(row, .remove) }
-            }
-          }.padding(.leading, CGFloat(row.depth) * 8)
+          }.disabled(editor.readOnly)
         }
-      }.frame(maxWidth: .infinity, alignment: .leading)
+      }
+      if diagram.type == .sequence {
+        let events = project.timeline(in: diagram)
+        if !events.isEmpty {
+          eventControls(events)
+        }
+      }
+    }
+  }
+
+  private func eventControls(_ events: [TimelineEntry]) -> some View {
+    Menu(localized("Events")) {
+      ForEach(events) { row in
+        Menu(localized(row.kind) + " " + row.detail) {
+          Button(localized("Properties…")) { editor.properties = .event(row.id) }
+          Button(localized("Move To…")) {
+            editor.event = row.id
+            editor.action = "Move Event"
+          }
+          Button(localized("Move Up")) { change(row, .move(-1)) }
+          Button(localized("Move Down")) { change(row, .move(1)) }
+          Button(localized("Increase Gap")) { change(row, .gap(row.gap + 12)) }
+          Button(localized("Decrease Gap")) { change(row, .gap(max(0, row.gap - 12))) }
+          if row.isFragment {
+            Button(localized("Collapse / Expand")) { change(row, .toggle) }
+            Button(localized("Unwrap")) { change(row, .unwrap) }
+          }
+          Menu(localized("Wrap")) {
+            ForEach(["opt", "loop", "alt", "par"], id: \.self) { kind in
+              Button(
+                kind + (["alt", "par"].contains(kind) ? localized(" with next event") : "")
+              ) {
+                editor.event = row.id
+                editor.fragment = kind
+                editor.action = "Guard"
+              }
+            }
+          }
+          if !row.isFragment {
+            Button(localized("Remove"), role: .destructive) { change(row, .remove) }
+          }
+        }
+      }
     }.disabled(editor.readOnly)
   }
 

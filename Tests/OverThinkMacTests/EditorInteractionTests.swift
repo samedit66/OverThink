@@ -61,3 +61,20 @@ import Testing
   #expect(Set(originalIDs).isSubset(of: Set(members.map(\.id))))
   #expect(updated.document.model.classes.first?.kind == .abstract)
 }
+
+@MainActor @Test func inspectorFollowsSelection() {
+  let editor = Editor()
+  let inspector = Inspector(editor: editor)
+  #expect(!inspector.hasContent)
+  editor.selection = UUID()
+  #expect(inspector.hasContent)
+  editor.selection = nil
+  #expect(!inspector.hasContent)
+  editor.selectedConnection = UUID()
+  #expect(inspector.hasContent)
+  editor.selectedConnection = nil
+  editor.editingStyle = "Primary"
+  #expect(inspector.hasContent)
+  editor.editingStyle = nil
+  #expect(!inspector.hasContent)
+}

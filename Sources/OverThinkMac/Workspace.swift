@@ -23,7 +23,8 @@ struct Workspace: View {
   @Environment(\.colorScheme) var scheme
   @Environment(\.undoManager) var undo
   @AppStorage("showArrowBar") var showArrowBar = true
-  @State var showInspector = true
+  @State private var showInspector = false
+  @State private var hadInspector = false
   @State private var columns: NavigationSplitViewVisibility = .detailOnly
 
   private func finishRename(_ id: UUID) {
@@ -57,9 +58,6 @@ struct Workspace: View {
         }
       }.navigationSplitViewColumnWidth(min: 190, ideal: 225)
         .onChange(of: editor.stylesTab) { if editor.stylesTab { columns = .all } }
-        .onChange(of: editor.editingStyle) {
-          if editor.editingStyle != nil { showInspector = true }
-        }
     } detail: {
       if editor.diagram == nil {
         Welcome(editor: editor)
@@ -174,7 +172,12 @@ struct Workspace: View {
           $0.size
         } action: { size in
           editor.viewport = size
-          editor.fit()
+          if hadInspector != showInspector {
+            hadInspector = showInspector
+            if showInspector, let id = editor.selection ?? editor.selectedNote { editor.reveal(id) }
+          } else {
+            editor.fit()
+          }
         }
         .safeAreaInset(edge: .bottom) {
           HStack {
@@ -187,6 +190,7 @@ struct Workspace: View {
                 systemImage: "lock")
             }
             if editor.abandonedOwner != nil { Button(localized("Unlock…")) { editor.reclaim() } }
+            DiagramActions(editor: editor).fixedSize()
             if editor.dirty { Text(localized("Unsaved changes")) }
             Text(editor.preview?.warnings.first.map(diagnostic) ?? "").lineLimit(1)
             Spacer()
@@ -197,6 +201,17 @@ struct Workspace: View {
         }
         .modifier(ToolInset(editor: editor))
         .modifier(InspectorSplit(editor: editor, isPresented: showInspector))
+        .task(id: Inspector(editor: editor).hasContent) {
+          let visible = Inspector(editor: editor).hasContent
+          if visible && !showInspector {
+            // Keep the original hit target under the pointer until the gesture finishes.
+            try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+            while !Task.isCancelled && NSEvent.pressedMouseButtons != 0 {
+              try? await Task.sleep(for: .milliseconds(50))
+            }
+          }
+          if !Task.isCancelled { showInspector = visible }
+        }
       }
     }
     .onChange(of: scheme, initial: true) {
@@ -274,10 +289,12 @@ struct Workspace: View {
             }
           }
         }.disabled(editor.preview == nil)
-        Button(localized("Inspector"), systemImage: "sidebar.right") { showInspector.toggle() }
         Toggle(localized("View Only"), systemImage: "eye", isOn: $editor.viewOnly).disabled(
           editor.dirty)
       }
+      SettingsLink {
+        Label(localized("Settings…"), systemImage: "gearshape")
+      }.help(localized("Settings…") + " (⌘,)")
     }
     .onAppear { editor.undoManager = undo }
     .onChange(of: editor.project != nil, initial: true) {
