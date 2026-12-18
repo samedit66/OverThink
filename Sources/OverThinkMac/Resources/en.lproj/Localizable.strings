@@ -11,7 +11,6 @@
 "Zoom to Fit" = "Zoom to Fit";
 "Locked" = "Locked";
 "Unknown fields" = "Unknown fields";
-"View only" = "View only";
 "Unlock…" = "Unlock…";
 "Unsaved changes" = "Unsaved changes";
 "Open" = "Open";
@@ -29,7 +28,6 @@
 "Selection" = "Selection";
 "All Diagrams" = "All Diagrams";
 "Copy PNG" = "Copy PNG";
-"View Only" = "View Only";
 "PNG scale" = "PNG scale";
 "Margin · %lld pt" = "Margin · %lld pt";
 "Transparent background" = "Transparent background";

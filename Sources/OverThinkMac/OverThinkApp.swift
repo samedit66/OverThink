@@ -141,7 +141,6 @@ final class Editor {
   var renaming: UUID?
   var inlineName = ""
   var palette = false
-  var viewOnly = false
   var preview: OverThinkCore.Preview?
   var file: ProjectFile?
   // Undo can cross a save in both directions. Keep the saved revision independent of Undo.
@@ -230,7 +229,7 @@ final class Editor {
       $0.id == selection
     }?.name ?? ""
   }
-  var readOnly: Bool { viewOnly || locked || project?.unknownField != nil }
+  var readOnly: Bool { locked || project?.unknownField != nil }
   func attempt(_ body: () throws -> Void) {
     do { try body() } catch { self.error = errorMessage(error) }
   }
@@ -259,7 +258,6 @@ final class Editor {
     sectionEdit = nil
     renaming = nil
     editingDiagram = nil
-    viewOnly = false
     current = value?.diagrams.first?.id
     savedRevision = revision
     locked = file?.isLocked ?? false

@@ -15,10 +15,10 @@ import Testing
     #expect(editor.defaultElement == tool)
     #expect(!editor.elementKinds.contains("abstract"))
     let point = CGPoint(x: 120, y: 80)
-    editor.viewOnly = true
+    editor.locked = true
     editor.begin(tool, at: point)
     #expect(editor.creation == nil)
-    editor.viewOnly = false
+    editor.locked = false
     editor.begin(tool, at: point)
     #expect(editor.creation?.point == point)
     #expect(!editor.dirty)

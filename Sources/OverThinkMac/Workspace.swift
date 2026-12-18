@@ -184,10 +184,7 @@ struct Workspace: View {
           HStack {
             if editor.readOnly {
               Label(
-                localized(
-                  editor.locked
-                    ? "Locked"
-                    : (editor.project?.unknownField != nil ? "Unknown fields" : "View only")),
+                localized(editor.locked ? "Locked" : "Unknown fields"),
                 systemImage: "lock")
             }
             if editor.abandonedOwner != nil { Button(localized("Unlock…")) { editor.reclaim() } }
@@ -290,8 +287,6 @@ struct Workspace: View {
             }
           }
         }.disabled(editor.preview == nil)
-        Toggle(localized("View Only"), systemImage: "eye", isOn: $editor.viewOnly).disabled(
-          editor.dirty)
       }
       SettingsLink {
         Label(localized("Settings…"), systemImage: "gearshape")

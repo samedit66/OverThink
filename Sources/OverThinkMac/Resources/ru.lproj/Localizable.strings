@@ -11,7 +11,6 @@
 "Zoom to Fit" = "Вписать в окно";
 "Locked" = "Заблокировано";
 "Unknown fields" = "Неизвестные поля";
-"View only" = "Только просмотр";
 "Unlock…" = "Снять блокировку…";
 "Unsaved changes" = "Есть несохранённые изменения";
 "Open" = "Открыть";
@@ -29,7 +28,6 @@
 "Selection" = "Выделение";
 "All Diagrams" = "Все диаграммы";
 "Copy PNG" = "Скопировать PNG";
-"View Only" = "Только просмотр";
 "PNG scale" = "Масштаб PNG";
 "Margin · %lld pt" = "Отступ · %lld пт";
 "Transparent background" = "Прозрачный фон";
