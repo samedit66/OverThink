@@ -95,7 +95,7 @@ struct Inspector: View {
           }
         }
       }.frame(maxWidth: .infinity, alignment: .leading).padding(16).controlSize(.small)
-    }.inspectorColumnWidth(min: 280, ideal: 312, max: 440)
+    }
   }
   var target: PropertyTarget? {
     if editor.connectionTool != nil { return nil }

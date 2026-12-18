@@ -1,6 +1,23 @@
 import OverThinkCore
 import SwiftUI
 
+// Keep the resize handle inside the detail area. A window-level inspector
+// can intercept toolbar clicks on the same vertical line as its divider.
+private struct InspectorSplit: ViewModifier {
+  let editor: Editor
+  let isPresented: Bool
+
+  func body(content: Content) -> some View {
+    HSplitView {
+      content.frame(minWidth: 200, maxWidth: .infinity)
+      if isPresented {
+        Inspector(editor: editor)
+          .frame(minWidth: 280, idealWidth: 312, maxWidth: 440)
+      }
+    }
+  }
+}
+
 struct Workspace: View {
   @Bindable var editor: Editor
   @Environment(\.undoManager) var undo
@@ -172,9 +189,7 @@ struct Workspace: View {
             Button("+") { editor.zoom = min(5, editor.zoom * 1.2) }
           }.padding(10).background(.bar)
         }
-        .inspector(isPresented: $showInspector) {
-          Inspector(editor: editor)
-        }
+        .modifier(InspectorSplit(editor: editor, isPresented: showInspector))
       }
     }
     .frame(minWidth: 820, minHeight: 500)
