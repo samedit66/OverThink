@@ -132,8 +132,24 @@ final class Editor {
   var editingStyle: String?
   var recentColors: [String] = []
   var metadata = false
+  private(set) var group = Set<UUID>()
+  var selectedObjects: Set<UUID> {
+    if let id = selection ?? selectedNote { return [id] }
+    return group
+  }
+
+  func selectObjects(_ ids: Set<UUID>) {
+    selection = nil
+    if ids.count > 1 {
+      group = ids
+    } else if let id = ids.first {
+      if preview?.noteFrames[id] != nil { selectedNote = id } else { selection = id }
+    }
+  }
+
   var selection: UUID? {
     didSet {
+      group = []
       editingStyle = nil
       selectedConnection = nil
       selectedNote = nil
@@ -368,7 +384,7 @@ final class Editor {
       if try file.reload() {
         // An external writer cannot share Undo snapshots, but the viewport is still valid.
         let id = current
-        let selected = selection
+        let selected = selectedObjects
         let connection = selectedConnection
         let previousZoom = zoom
         let previousOffset = offset
@@ -377,12 +393,11 @@ final class Editor {
           current = id
           zoom = previousZoom
           offset = previousOffset
-          if let selected,
-            elements.contains(where: { $0.id == selected })
-              || diagram?.containers?.contains(where: { $0.id == selected }) == true
-          {
-            selection = selected
-          }
+          selectObjects(
+            selected.filter {
+              preview?.frames[$0] != nil || preview?.noteFrames[$0] != nil
+                || preview?.containerFrames[$0] != nil
+            })
           if let connection, preview?.connectionPoints(connection) != nil {
             selectedConnection = connection
           }
@@ -415,7 +430,7 @@ final class Editor {
     if let file, !alreadySaved { try file.update { _ in value } }
     if let previous = project {
       let previousRevision = revision
-      let previousSelection = selection
+      let previousSelection = selectedObjects
       let previousConnection = selectedConnection
       let previousDiagram = current
       undoManager?.registerUndo(withTarget: self) { editor in
@@ -423,7 +438,7 @@ final class Editor {
           editor.attempt {
             try editor.apply(previous, restoring: previousRevision)
             if editor.current == previousDiagram {
-              editor.selection = previousSelection
+              editor.selectObjects(previousSelection)
               editor.selectedConnection = previousConnection
             }
           }
@@ -453,6 +468,9 @@ final class Editor {
       self.selection = nil
     }
     rebuild()
+    if !group.isEmpty {
+      selectObjects(group.filter { preview?.frames[$0] != nil || preview?.noteFrames[$0] != nil })
+    }
     if let selectedConnection, preview?.connectionPoints(selectedConnection) == nil {
       self.selectedConnection = nil
     }

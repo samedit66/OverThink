@@ -117,6 +117,7 @@ extension Board {
             {
               actions.addItem(
                 CanvasAction("Add bend here") {
+                  editor.selection = nil
                   editor.selectedConnection = id
                   editor.edit {
                     try $0.editArrow(

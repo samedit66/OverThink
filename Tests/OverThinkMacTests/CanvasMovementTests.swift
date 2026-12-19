@@ -1,0 +1,128 @@
+import AppKit
+import OverThinkCore
+import Testing
+
+@testable import OverThinkMac
+
+@MainActor @Test func marqueeAndGroupDrag() throws {
+  let editor = Editor()
+  defer { editor.discardProject() }
+  let empty = try Project.empty().addingDiagram("Demo", kind: .class)
+  let id = empty.diagrams[0].id
+  let project = try empty.adding("A", kind: "class", in: id, at: .zero)
+    .adding("B", kind: "class", in: id, at: CGPoint(x: 300, y: 0))
+    .adding("C", kind: "class", in: id, at: CGPoint(x: 600, y: 0))
+  editor.reset(project, file: nil)
+  let ids = editor.elements.map(\.id)
+  let board = Board(frame: CGRect(x: 0, y: 0, width: 1800, height: 800))
+  func refresh() {
+    board.state = CanvasView(
+      editor: editor, preview: editor.preview, selection: editor.selectedObjects,
+      selectedConnection: nil, zoom: 2, offset: CGSize(width: 50, height: 60))
+  }
+  func event(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, shift: Bool = false) throws
+    -> NSEvent
+  {
+    let point = board.convert(CGPoint(x: x * 2 + 50, y: y * 2 + 60), to: nil)
+    return try #require(
+      NSEvent.mouseEvent(
+        with: type, location: point, modifierFlags: shift ? .shift : [],
+        timestamp: 0, windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+  }
+  refresh()
+  board.mouseDown(with: try event(.leftMouseDown, 510, 150))
+  board.mouseDragged(with: try event(.leftMouseDragged, -10, -10))
+  board.mouseUp(with: try event(.leftMouseUp, -10, -10))
+  #expect(editor.group == [ids[0], ids[1]])
+  #expect(!editor.dirty)
+  refresh()
+  let undo = UndoManager()
+  editor.undoManager = undo
+  undo.groupsByEvent = false
+  undo.beginUndoGrouping()
+  board.mouseDown(with: try event(.leftMouseDown, 40, 40))
+  board.mouseDragged(with: try event(.leftMouseDragged, 60, 60))
+  board.mouseDragged(with: try event(.leftMouseDragged, 80, 90))
+  #expect(!editor.dirty)
+  board.mouseUp(with: try event(.leftMouseUp, 80, 90))
+  undo.endUndoGrouping()
+  #expect(editor.preview?.frames[ids[0]]?.origin == CGPoint(x: 40, y: 50))
+  #expect(editor.preview?.frames[ids[1]]?.origin == CGPoint(x: 340, y: 50))
+  #expect(editor.preview?.frames[ids[2]]?.origin == CGPoint(x: 600, y: 0))
+  undo.undo()
+  #expect(editor.preview?.frames[ids[0]]?.origin == .zero)
+  #expect(editor.group == [ids[0], ids[1]])
+  refresh()
+  board.mouseDown(with: try event(.leftMouseDown, 40, 40, shift: true))
+  board.mouseUp(with: try event(.leftMouseUp, 40, 40, shift: true))
+  #expect(editor.selection == ids[1])
+  board.mouseDown(with: try event(.leftMouseDown, 40, 40, shift: true))
+  board.mouseUp(with: try event(.leftMouseUp, 40, 40, shift: true))
+  refresh()
+  board.mouseDown(with: try event(.leftMouseDown, 40, 40))
+  board.mouseDragged(with: try event(.leftMouseDragged, 100, 100))
+  let escape = try #require(
+    NSEvent.keyEvent(
+      with: .keyDown, location: .zero, modifierFlags: [],
+      timestamp: 0, windowNumber: 0, context: nil, characters: "\u{1B}",
+      charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53))
+  board.keyDown(with: escape)
+  board.mouseUp(with: try event(.leftMouseUp, 100, 100))
+  #expect(editor.selectedObjects.isEmpty)
+  #expect(editor.preview?.frames[ids[0]]?.origin == .zero)
+  #expect(!editor.dirty)
+}
+
+@Test func groupRoutesAndNotes() throws {
+  let empty = try Project.empty().addingDiagram("Demo", kind: .class)
+  let id = empty.diagrams[0].id
+  let nodes = try empty.adding("A", kind: "class", in: id, at: .zero)
+    .adding("B", kind: "class", in: id, at: CGPoint(x: 400, y: 0))
+    .adding("C", kind: "class", in: id, at: CGPoint(x: 800, y: 0))
+  let ids = nodes.elements(in: nodes.diagrams[0]).map(\.id)
+  let connected = try nodes.connecting(ids[0], ids[1], kind: "association", label: "AB", in: id)
+    .connecting(ids[1], ids[2], kind: "association", label: "BC", in: id)
+    .addingNote("Note", in: id, at: CGPoint(x: 30, y: 200), anchor: ids[0])
+  let edges = connected.diagrams[0].relations
+  let project = try connected.changingRoute(edges[0], in: id) {
+    $0.points = [.init(x: 250, y: 120)]
+  }
+  let diagram = project.diagrams[0]
+  let note = try #require(diagram.notes?.first?.id)
+  let base = try OverThinkCore.Preview(project: project, diagram: diagram)
+  let move = CanvasMove([ids[0], ids[1], note], by: CGSize(width: 20, height: 40), from: base)
+  let live = try move.preview(in: diagram, project: project)
+  let result = try move.apply(to: project, in: id)
+  let final = try OverThinkCore.Preview(project: result, diagram: result.diagrams[0])
+  #expect(live.frames == final.frames)
+  #expect(live.noteFrames[note]?.origin == CGPoint(x: 50, y: 240))
+  #expect(live.noteFrames == final.noteFrames)
+  #expect(live.connectionPoints(edges[0]) == final.connectionPoints(edges[0]))
+  #expect(live.connectionPoints(edges[1])?.last == base.connectionPoints(edges[1])?.last)
+  #expect(live.connectionPoints(edges[1])?.first != base.connectionPoints(edges[1])?.first)
+  #expect(result.diagrams[0].route(edges[0]).points.first?.x == 270)
+  #expect(result.diagrams[0].route(edges[0]).points.first?.y == 160)
+}
+
+@Test func groupMovementRespectsDiagramAxes() throws {
+  for (type, kind) in [(Diagram.Kind.useCase, "useCase"), (.sequence, "participant")] {
+    let empty = try Project.empty().addingDiagram("Demo", kind: type)
+    let id = empty.diagrams[0].id
+    let project = try empty.adding("First", kind: kind, in: id)
+      .adding("Second", kind: kind, in: id)
+      .adding("Other", kind: kind, in: id)
+    let diagram = project.diagrams[0]
+    let ids = project.elements(in: diagram).map(\.id)
+    let base = try OverThinkCore.Preview(project: project, diagram: diagram)
+    let move = CanvasMove([ids[0], ids[1]], by: CGSize(width: -55, height: 75), from: base)
+    let live = try move.preview(in: diagram, project: project)
+    let saved = try move.apply(to: project, in: id)
+    let final = try OverThinkCore.Preview(project: saved, diagram: saved.diagrams[0])
+    #expect(live.frames == final.frames)
+    for key in ids.prefix(2) {
+      let expected = base.frames[key]?.offsetBy(dx: -55, dy: type == .sequence ? 0 : 75)
+      #expect(final.frames[key] == expected)
+    }
+    #expect(final.frames[ids[2]] == base.frames[ids[2]])
+  }
+}

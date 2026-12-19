@@ -19,7 +19,10 @@ package struct Compartment {
 }
 
 extension Scene {
-  mutating func classes(_ diagram: Diagram, _ project: Project, expansion: Preview.Expansion? = nil)
+  mutating func classes(
+    _ diagram: Diagram, _ project: Project, expansion: Preview.Expansion? = nil,
+    move: CanvasMove? = nil
+  )
     throws -> [Box]
   {
     var boxes: [Box] = []
@@ -166,8 +169,8 @@ extension Scene {
       }
     }
     let base = self
-    let conflicts = drawRelations(diagram, project, proxies)
-    if !conflicts.isEmpty && diagram.relations.count <= 100 {
+    let conflicts = drawRelations(diagram, project, proxies, move: move)
+    if move == nil, !conflicts.isEmpty && diagram.relations.count <= 100 {
       // Give constrained connectors first choice of corridors on the second pass.
       var retry = base
       var alternate = diagram
@@ -187,7 +190,7 @@ extension Scene {
   private var routeWarnings: Int { warnings.filter { $0.hasPrefix("Route intersection:") }.count }
 
   private mutating func drawRelations(
-    _ diagram: Diagram, _ project: Project, _ proxies: [UUID: UUID]
+    _ diagram: Diagram, _ project: Project, _ proxies: [UUID: UUID], move: CanvasMove? = nil
   ) -> Set<UUID> {
     var conflicts = Set<UUID>()
     var lines: [CGRect] = []
@@ -219,20 +222,23 @@ extension Scene {
         source != edge.from || target != edge.to
         ? nil : diagram.routes?.first { $0.relationId == id }
       let edgeStyle = route?.resolved(project)
-      let fallback = connector(a, b, route?.points ?? [], id, lines, labels)
+      let cached = route?.points.isEmpty != false ? move?.path(id, from: source, to: target) : nil
+      let fallback = cached ?? connector(a, b, route?.points ?? [], id, lines, labels)
       let geometry = ArrowGeometry(
         a, b, route: route, style: edgeStyle, fallback: fallback, lane: lane(edge.from, edge.to))
       vertices[id] = geometry.vertices
       let points = geometry.path
       let segments = segments(points)
-      let count = segments.reduce(0) { total, r in total + lines.filter { crosses(r, $0) }.count }
-      intersections += count
-      if count > 0 {
-        conflicts.insert(id)
-        warnings.append("Route intersection: \(id)")
-      }
-      if segments.contains(where: { part in labels.contains(where: part.intersects) }) {
-        warnings.append("Route crosses label: \(id)")
+      if move == nil {
+        let count = segments.reduce(0) { total, r in total + lines.filter { crosses(r, $0) }.count }
+        intersections += count
+        if count > 0 {
+          conflicts.insert(id)
+          warnings.append("Route intersection: \(id)")
+        }
+        if segments.contains(where: { part in labels.contains(where: part.intersects) }) {
+          warnings.append("Route crosses label: \(id)")
+        }
       }
       lines += segments
       let firstShape = shapes.count
