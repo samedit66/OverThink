@@ -192,46 +192,12 @@ struct Workspace: View {
     .navigationTitle(editor.file?.url.lastPathComponent ?? editor.project?.name ?? "OverThink")
     .toolbar {
       if editor.project != nil {
-        if let diagram = editor.diagram {
-          ConnectionMenu(editor: editor, sequence: diagram.type == .sequence)
-        }
-        Button(localized("Close Project"), systemImage: "house") { editor.closeProject() }
-          .help(localized("Close Project"))
-        Button(localized("Open"), systemImage: "folder") { editor.choose() }
-        Button(
-          localized("Save"),
-          systemImage: editor.saveConfirmation == nil ? "square.and.arrow.down" : "checkmark"
-        ) { editor.save() }
-        .disabled(!editor.canSave)
-        .help(localized("Save") + " (⌘S)")
         Button(
           localized("Agent proposals"),
           systemImage: editor.hasPendingProposals
             ? "tray.full.fill" : "tray"
         ) { editor.showProposals = true }.disabled(editor.file == nil).help(
           localized("Agent proposals"))
-        Button(localized("Add Element"), systemImage: "plus") { editor.addElement() }
-          .keyboardShortcut("k")
-          .disabled(editor.current == nil || editor.readOnly)
-        Menu(localized("Layout"), systemImage: "rectangle.3.group") {
-          Toggle(localized("Quick arrow bar"), isOn: $showArrowBar)
-          Picker(localized("Mode"), selection: $editor.layoutMode) {
-            Text(localized("Hybrid")).tag(Project.LayoutMode.hybrid)
-            Text(localized("Automatic")).tag(Project.LayoutMode.automatic)
-            Text(localized("Manual")).tag(Project.LayoutMode.manual)
-          }
-          Button(localized("Apply to Diagram")) { editor.layout() }.disabled(
-            editor.layoutMode == .manual)
-          if editor.diagram?.type == .class {
-            Button(localized("Group by package")) {
-              let id = editor.current?.uuidString
-              editor.edit { try $0.groupedByPackage(id).laidOut(id, mode: .automatic) }
-              editor.fit()
-            }.disabled(editor.layoutMode == .manual)
-          }
-          Button(localized("Apply to Selection")) { editor.layout(selected: true) }.disabled(
-            editor.selection == nil || editor.layoutMode == .manual)
-        }.disabled(editor.current == nil || editor.readOnly)
         Menu(localized("Export"), systemImage: "square.and.arrow.up") {
           Button(localized("Image Options…")) { editor.showExportOptions = true }
           ForEach(["png", "svg", "pdf", "puml", "mmd"], id: \.self) { format in
@@ -260,9 +226,6 @@ struct Workspace: View {
           }
         }.disabled(editor.preview == nil)
       }
-      SettingsLink {
-        Label(localized("Settings…"), systemImage: "gearshape")
-      }.help(localized("Settings…") + " (⌘,)")
     }
     .onAppear { editor.undoManager = undo }
     .onChange(of: editor.project != nil, initial: true) {
@@ -428,14 +391,11 @@ struct EditForm: View {
               text, in: diagram, at: target == nil ? editor.pending : nil, anchor: target))
           if editor.pending == nil || target != nil { editor.fit() }
         } else if editor.action == "Element" {
-          try editor.apply(
-            project.adding(
-              text, kind: kind, in: diagram, at: editor.layoutMode == .manual ? editor.pending : nil
-            ))
+          try editor.apply(project.adding(text, kind: kind, in: diagram, at: editor.pending))
           editor.selection =
             ["system", "package"].contains(kind)
             ? editor.diagram?.containers?.last?.id : editor.elements.last?.id
-          if editor.layoutMode == .manual, let id = editor.selection {
+          if editor.pending != nil, let id = editor.selection {
             editor.reveal(id)
           } else {
             editor.fit()
@@ -472,8 +432,7 @@ struct Palette: View {
         if editor.canSave { commands.append("Save") }
         commands.append("Add Diagram")
         if editor.diagram != nil {
-          commands += ["Add Element", "Add Note"]
-          if editor.layoutMode != .manual { commands.append("Layout") }
+          commands += ["Add Element", "Add Note", "Arrange Diagram"]
         }
         if editor.selection != nil { commands += ["Rename", "Connect", "Duplicate"] }
       }
@@ -505,7 +464,7 @@ struct Palette: View {
       case "Save": editor.save()
       case "Zoom to Fit": editor.fit()
       case "Add Element": editor.addElement()
-      case "Layout":
+      case "Arrange Diagram":
         editor.layout()
       case "Duplicate": editor.duplicate()
       case "Export PNG": editor.export("png")
@@ -513,23 +472,5 @@ struct Palette: View {
       default: editor.action = command.replacingOccurrences(of: "Add ", with: "")
       }
     }
-  }
-}
-
-private struct ConnectionMenu: View {
-  let editor: Editor
-  let sequence: Bool
-
-  var body: some View {
-    let title = localized(sequence ? "Message" : "Relation")
-    let kinds = editor.connectionKinds
-    Menu(title, systemImage: sequence ? "arrow.right.to.line" : "arrow.left.and.right") {
-      ForEach(kinds, id: \.self) { kind in
-        Button(localized(kind)) {
-          editor.connectionTool = kind
-          editor.selection = nil
-        }
-      }
-    }.disabled(editor.readOnly).help(title).accessibilityLabel(title)
   }
 }

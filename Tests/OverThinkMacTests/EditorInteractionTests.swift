@@ -129,12 +129,8 @@ import Testing
     .adding("Existing", kind: "package", in: id, at: CGPoint(x: 0, y: 200))
     .adding("Owned", kind: "class", in: id, at: CGPoint(x: 50, y: 255))
   editor.reset(project, file: nil)
-  editor.layoutMode = .automatic
   editor.begin("package")
-  guard case .tool("package") = editor.placement else {
-    Issue.record("Package tool must allow drawing even in automatic mode")
-    return
-  }
+  #expect(editor.placement == "package")
   editor.placement = nil
   let size = CGSize(width: 480, height: 410)
   editor.begin("package", at: .zero, size: size)
@@ -155,4 +151,19 @@ import Testing
   #expect(Set(updated.nodes.filter { $0.container == box.id }.map(\.elementId)) == captured)
   #expect(updated.nodes.last?.container == diagram.nodes.last?.container)
   #expect(editor.preview?.frames == preview.frames)
+}
+
+@MainActor @Test func arrangeDiagramIsOneShot() throws {
+  let editor = Editor()
+  defer { editor.discardProject() }
+  let empty = try Project.empty().addingDiagram("Domain", kind: .class)
+  let id = empty.diagrams[0].id
+  let project = try empty.adding("First", kind: "class", in: id, at: CGPoint(x: 900, y: 800))
+  editor.reset(project, file: nil)
+  editor.layout()
+  let arranged = try #require(editor.diagram?.nodes.first)
+  #expect(arranged.x != 900 || arranged.y != 800)
+  editor.edit { try $0.adding("Second", kind: "class", in: id, at: CGPoint(x: 700, y: 600)) }
+  #expect(editor.diagram?.nodes.last?.x == 700)
+  #expect(editor.diagram?.nodes.last?.y == 600)
 }

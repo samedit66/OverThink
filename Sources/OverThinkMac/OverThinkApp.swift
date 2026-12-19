@@ -59,6 +59,16 @@ struct OverThinkApp: App {
         Button(localized("Select Previous Element")) { editor.cycleElement(-1) }.keyboardShortcut(
           "[", modifiers: .command)
         Divider()
+        Button(localized("Add Element…")) { editor.addElement() }
+          .keyboardShortcut("k").disabled(
+            inSettings == true || editor.diagram == nil || editor.readOnly)
+        Button(localized("Arrange Diagram")) { editor.layout() }
+          .disabled(inSettings == true || editor.diagram == nil || editor.readOnly)
+        if editor.diagram?.type == .class {
+          Button(localized("Group by package")) { editor.layout(groupByPackage: true) }
+            .disabled(inSettings == true || editor.readOnly)
+        }
+        Divider()
         Button(localized("Diagram Properties…")) { editor.properties = .diagram }.keyboardShortcut(
           "i", modifiers: [.command, .shift]
         ).disabled(editor.current == nil || editor.readOnly)
@@ -150,7 +160,6 @@ final class Editor {
   private(set) var revision = UUID()
   private var savedRevision: UUID?
   var canSave: Bool { project != nil && !readOnly && (file == nil || dirty) }
-  private(set) var saveConfirmation: UUID?
   var dirty: Bool { project != nil && revision != savedRevision }
   var locked = false
   var error: String?
@@ -158,22 +167,16 @@ final class Editor {
   var exportScale = 2.0
   var exportMargin = 32.0
   var transparent = false
-  var layoutMode = Project.LayoutMode.hybrid { didSet { placement = nil } }
   var showExportOptions = false
   var viewport = CGSize(width: 650, height: 600)
   let recovery = URL.applicationSupportDirectory.appending(path: "OverThink/Drafts")
   var draft: RecoveryDraft?
   var abandonedOwner: String?
   var offset = CGSize(width: 60, height: 72)
-  enum Placement {
-    case tool(String)
-    case element
-    case duplicate(UUID)
-  }
-  var placement: Placement?
+  var placement: String?
   func addElement() {
     connectionTool = nil
-    if layoutMode == .manual { placement = .element } else { action = "Element" }
+    action = "Element"
   }
   var connectionTool: String? {
     didSet {
@@ -198,11 +201,6 @@ final class Editor {
   var fragment = "opt"
   func duplicate() {
     guard let selection, let current else { return }
-    if layoutMode == .manual {
-      connectionTool = nil
-      placement = .duplicate(selection)
-      return
-    }
     edit { try $0.duplicated(selection, in: current) }
     self.selection = elements.last?.id
     fit()
@@ -249,7 +247,6 @@ final class Editor {
     connectionTool = nil
     stylesTab = false
     metadata = false
-    saveConfirmation = nil
     if file == nil || self.file !== file || project?.document.id != value?.document.id {
       proposals.removeAll()
       showProposals = false
@@ -269,10 +266,13 @@ final class Editor {
     rebuild()
     fit()
   }
-  func layout(selected: Bool = false) {
-    guard layoutMode != .manual else { return }
-    let ids: Set<UUID>? = selected ? selection.map { [$0] } : nil
-    edit { try $0.laidOut(current?.uuidString, mode: layoutMode, selection: ids) }
+  func layout(groupByPackage: Bool = false) {
+    guard let current, !readOnly else { return }
+    let id = current.uuidString
+    edit { project in
+      let value = try groupByPackage ? project.groupedByPackage(id) : project
+      return try value.laidOut(id, mode: .automatic)
+    }
     fit()
   }
   /// Pan just enough to expose the selected frame, keeping its model position intact.
@@ -411,7 +411,7 @@ final class Editor {
     guard !readOnly else { throw ProjectError(localized("Read only")) }
     let value: Project
     if restoring == nil, let project, let current {
-      value = try change.arrangingChanges(from: project, in: current, mode: layoutMode)
+      value = try change.arrangingChanges(from: project, in: current, mode: .hybrid)
     } else {
       value = change
     }
@@ -433,7 +433,6 @@ final class Editor {
         }
       }
     }
-    saveConfirmation = nil
     revision = restoring ?? UUID()
     if alreadySaved { savedRevision = revision }
     project = value
@@ -506,16 +505,6 @@ final class Editor {
       }
       clearDraft()
       savedRevision = revision
-      let confirmation = UUID()
-      saveConfirmation = confirmation
-      Task { @MainActor in
-        do {
-          try await Task.sleep(for: .seconds(1))
-        } catch {
-          return
-        }
-        if saveConfirmation == confirmation { saveConfirmation = nil }
-      }
     }
   }
   func export(_ format: String, selected: Bool = false, all: Bool = false) {

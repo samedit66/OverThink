@@ -11,7 +11,7 @@ struct CanvasView: NSViewRepresentable {
   func makeNSView(context: Context) -> Board { Board() }
   func updateNSView(_ board: Board, context: Context) {
     board.state = self
-    if case .tool(let kind) = editor.placement {
+    if let kind = editor.placement {
       board.toolSample = Creation(kind: kind, point: nil, size: nil).sample(editor)
     } else {
       board.toolSample = nil
@@ -187,23 +187,13 @@ final class Board: NSView {
     let p = point(e)
     let hit = state.preview?.frames.first { $0.value.contains(p) }
     let editor = state.editor
-    if !space, !editor.readOnly, let placement = editor.placement, let current = editor.current {
+    if !space, !editor.readOnly, let kind = editor.placement, editor.current != nil {
       editor.placement = nil
-      switch placement {
-      case .tool(let kind):
-        if ["system", "package"].contains(kind) {
-          drawingKind = kind
-          start = p
-        } else {
-          editor.begin(kind, at: p)
-        }
-      case .element:
-        editor.pending = p
-        editor.action = "Element"
-      case .duplicate(let id):
-        editor.edit { try $0.duplicated(id, in: current, at: p) }
-        editor.selection = editor.elements.last?.id
-        if let copy = editor.selection { editor.reveal(copy) }
+      if ["system", "package"].contains(kind) {
+        drawingKind = kind
+        start = p
+      } else {
+        editor.begin(kind, at: p)
       }
       return
     }
