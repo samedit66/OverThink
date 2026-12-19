@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct OverThinkApp: App {
   @FocusedValue(\.inSettings) private var inSettings
   @AppStorage("theme") var theme = Theme.system
+  @AppStorage("autosave") var autosave = true
   @State private var editor: Editor
   init() {
     let model = Editor()
@@ -32,6 +33,7 @@ struct OverThinkApp: App {
             NSApp.terminate(nil)
           }
         }
+        .onChange(of: autosave, initial: true) { editor.autosave = autosave }
         .preferredColorScheme(theme.scheme)
         .tint(Brand.violet)
         .onOpenURL { editor.open($0) }
@@ -101,6 +103,8 @@ struct OverThinkApp: App {
         Button(localized("Save a Copy…")) { editor.save(copy: true) }.keyboardShortcut(
           "s", modifiers: [.command, .shift])
         Button(localized("Revert to Saved")) { editor.revert() }
+        Button(localized("Restore Opening State")) { editor.restoreOpeningState() }
+          .disabled(!editor.canRestoreOpeningState)
         Button(localized("Recover Draft…")) { editor.recover() }
       }
     }
@@ -172,6 +176,40 @@ final class Editor {
   // Undo can cross a save in both directions. Keep the saved revision independent of Undo.
   private(set) var revision = UUID()
   private var savedRevision: UUID?
+  private var opening: (project: Project, revision: UUID)?
+  var canRestoreOpeningState: Bool {
+    !readOnly && opening != nil && opening?.revision != revision
+  }
+  var autosave = true {
+    didSet { scheduleAutosave() }
+  }
+  @ObservationIgnored private var pendingSave: Task<Void, Never>?
+
+  private func scheduleAutosave() {
+    pendingSave?.cancel()
+    pendingSave = nil
+    guard autosave, file != nil, dirty, !readOnly else { return }
+    pendingSave = Task { [weak self] in
+      do {
+        try await Task.sleep(for: .seconds(2))
+        // Let the user decide first if a close or discard prompt is open.
+        while NSApp?.modalWindow != nil || NSApp?.mainWindow?.attachedSheet != nil {
+          try await Task.sleep(for: .milliseconds(200))
+        }
+      } catch { return }
+      guard !Task.isCancelled else { return }
+      self?.save()
+    }
+  }
+
+  func restoreOpeningState() {
+    guard canRestoreOpeningState, let opening else { return }
+    attempt {
+      try apply(opening.project, restoring: opening.revision)
+      undoManager?.setActionName(localized("Restore Opening State"))
+    }
+  }
+
   var canSave: Bool { project != nil && !readOnly && (file == nil || dirty) }
   var dirty: Bool { project != nil && revision != savedRevision }
   var locked = false
@@ -256,6 +294,10 @@ final class Editor {
     }
   }
   func reset(_ value: Project?, file: ProjectFile?) {
+    pendingSave?.cancel()
+    pendingSave = nil
+    revision = UUID()
+    opening = file == nil ? nil : value.map { ($0, revision) }
     clearDraft()
     connectionTool = nil
     stylesTab = false
@@ -449,6 +491,7 @@ final class Editor {
     if alreadySaved { savedRevision = revision }
     project = value
     if let editingStyle, value.document.styles?[editingStyle] == nil { self.editingStyle = nil }
+    scheduleAutosave()
     if !dirty {
       file?.cancel()
       clearDraft()
@@ -497,8 +540,10 @@ final class Editor {
   }
   func revert() {
     guard canReplace(), let file else { return }
+    let baseline = opening
     file.cancel()
     reset(file.project, file: file)
+    opening = baseline
     refresh()
   }
   func save(copy: Bool = false) {
@@ -517,7 +562,10 @@ final class Editor {
         if copy { return }
         let created = try ProjectFile(url)
         self.file = created
+        opening = (project, revision)
       }
+      pendingSave?.cancel()
+      pendingSave = nil
       clearDraft()
       savedRevision = revision
     }
