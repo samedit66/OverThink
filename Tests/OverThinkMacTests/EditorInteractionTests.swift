@@ -44,9 +44,9 @@ import Testing
   let fields = try #require(sections.first { $0.kind == .attribute })
   let draft = SectionEdit(
     editor: editor, project: project, item: item, section: fields,
-    point: CGPoint(x: fields.frame.midX, y: fields.frame.maxY - 14))
+    point: CGPoint(x: fields.frame.midX, y: fields.frame.minY + 14))
   #expect(draft.original == text)
-  #expect(draft.original[draft.cursor...] == "+name: String")
+  #expect(draft.cursor == draft.original.endIndex)
   let originalIDs = project.members(of: owner).map(\.id)
   #expect(throws: ProjectError.self) {
     try editor.applyMembers("+invalid(): Bool", project: project, owner: owner, operations: false)

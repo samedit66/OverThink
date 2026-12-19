@@ -22,7 +22,8 @@ struct SectionEdit: Identifiable {
     let lines = members.map(project.signature)
     let text = lines.joined(separator: "\n")
     original = text
-    if let row = section.member(at: point), let index = members.firstIndex(where: { $0.id == row })
+    if methods, let row = section.member(at: point),
+      let index = members.firstIndex(where: { $0.id == row })
     {
       cursor = text.index(
         text.startIndex, offsetBy: lines.prefix(index).reduce(0) { $0 + $1.count + 1 })
