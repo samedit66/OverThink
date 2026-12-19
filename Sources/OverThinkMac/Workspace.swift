@@ -175,17 +175,12 @@ struct Workspace: View {
           }.padding(10).background(.bar)
         }
         .modifier(ToolInset(editor: editor))
-        .modifier(InspectorSplit(editor: editor, isPresented: showInspector))
-        .task(id: inspectorVisible) {
-          let visible = inspectorVisible
-          if visible && !showInspector {
-            // Keep the original hit target under the pointer until the gesture finishes.
-            try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
-            while !Task.isCancelled && NSEvent.pressedMouseButtons != 0 {
-              try? await Task.sleep(for: .milliseconds(50))
-            }
-          }
-          if !Task.isCancelled { showInspector = inspectorVisible }
+        // Keep the inline editor visible even under the inspector's usual position.
+        .modifier(
+          InspectorSplit(editor: editor, isPresented: showInspector && editor.sectionEdit == nil)
+        )
+        .onChange(of: inspectorVisible, initial: true) { _, visible in
+          showInspector = visible
         }
       }
     }

@@ -122,10 +122,11 @@ final class Editor {
   var editingStyle: String?
   var recentColors: [String] = []
   var metadata = false
-  var selectionWasDragged = false
+  enum SelectionGesture { case idle, pressed, dragged }
+  var selectionGesture = SelectionGesture.idle
   var selection: UUID? {
     didSet {
-      selectionWasDragged = false
+      selectionGesture = .idle
       editingStyle = nil
       selectedConnection = nil
       selectedNote = nil

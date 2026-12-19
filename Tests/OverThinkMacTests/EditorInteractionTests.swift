@@ -67,7 +67,10 @@ import Testing
   let inspector = Inspector(editor: editor)
   let id = UUID()
   editor.selection = id
-  editor.selectionWasDragged = true
+  editor.selectionGesture = .pressed
+  #expect(!inspector.shouldPresent(isPresented: false))
+  #expect(inspector.shouldPresent(isPresented: true))
+  editor.selectionGesture = .dragged
   #expect(!inspector.shouldPresent(isPresented: false))
   #expect(inspector.shouldPresent(isPresented: true))
   editor.selection = id

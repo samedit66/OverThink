@@ -235,6 +235,11 @@ final class Board: NSView {
       }
       return
     }
+    defer {
+      if draggedID != nil || sizing != nil || arrowDrag != nil || moving != nil {
+        editor.selectionGesture = .pressed
+      }
+    }
     if !space, let note = note(at: p) {
       editor.selection = nil
       guard !editor.readOnly else { return }
@@ -252,7 +257,6 @@ final class Board: NSView {
     if !editor.readOnly, let id = state.selectedConnection,
       let h = state.preview?.arrowHandle(id, at: p, tolerance: 8 / state.zoom, zoom: state.zoom)
     {
-      editor.selectionWasDragged = false
       arrowDown(id, at: p, double: e.clickCount == 2, state: state, handle: h)
       return
     }
@@ -320,8 +324,8 @@ final class Board: NSView {
   }
   override func mouseDragged(with e: NSEvent) {
     guard let state else { return }
-    if draggedID != nil || sizing != nil || arrowDrag != nil || moving != nil {
-      state.editor.selectionWasDragged = true
+    if state.editor.selectionGesture == .pressed {
+      state.editor.selectionGesture = .dragged
     }
     if let arrowDrag {
       arrowMoved(arrowDrag, event: e, state: state)
@@ -390,6 +394,9 @@ final class Board: NSView {
   }
   override func mouseUp(with e: NSEvent) {
     defer {
+      if state?.editor.selectionGesture == .pressed {
+        state?.editor.selectionGesture = .idle
+      }
       arrowDrag = nil
       sizing = nil
       drawingKind = nil

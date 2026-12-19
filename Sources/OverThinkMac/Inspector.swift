@@ -88,7 +88,7 @@ struct Inspector: View {
     return nil
   }
   func shouldPresent(isPresented: Bool) -> Bool {
-    hasContent && (isPresented || !editor.selectionWasDragged)
+    hasContent && (isPresented || editor.selectionGesture == .idle)
   }
 
   var hasContent: Bool {
