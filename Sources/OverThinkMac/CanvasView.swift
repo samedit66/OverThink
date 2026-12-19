@@ -252,6 +252,7 @@ final class Board: NSView {
     if !editor.readOnly, let id = state.selectedConnection,
       let h = state.preview?.arrowHandle(id, at: p, tolerance: 8 / state.zoom, zoom: state.zoom)
     {
+      editor.selectionWasDragged = false
       arrowDown(id, at: p, double: e.clickCount == 2, state: state, handle: h)
       return
     }
@@ -319,6 +320,9 @@ final class Board: NSView {
   }
   override func mouseDragged(with e: NSEvent) {
     guard let state else { return }
+    if draggedID != nil || sizing != nil || arrowDrag != nil || moving != nil {
+      state.editor.selectionWasDragged = true
+    }
     if let arrowDrag {
       arrowMoved(arrowDrag, event: e, state: state)
       return

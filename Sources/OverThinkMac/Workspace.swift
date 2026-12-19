@@ -27,6 +27,10 @@ struct Workspace: View {
   @State private var measuredCanvas = false
   @State private var columns: NavigationSplitViewVisibility = .detailOnly
 
+  private var inspectorVisible: Bool {
+    Inspector(editor: editor).shouldPresent(isPresented: showInspector)
+  }
+
   private func finishRename(_ id: UUID) {
     guard editor.renaming == id else { return }
     editor.renaming = nil
@@ -172,8 +176,8 @@ struct Workspace: View {
         }
         .modifier(ToolInset(editor: editor))
         .modifier(InspectorSplit(editor: editor, isPresented: showInspector))
-        .task(id: Inspector(editor: editor).hasContent) {
-          let visible = Inspector(editor: editor).hasContent
+        .task(id: inspectorVisible) {
+          let visible = inspectorVisible
           if visible && !showInspector {
             // Keep the original hit target under the pointer until the gesture finishes.
             try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
@@ -181,7 +185,7 @@ struct Workspace: View {
               try? await Task.sleep(for: .milliseconds(50))
             }
           }
-          if !Task.isCancelled { showInspector = visible }
+          if !Task.isCancelled { showInspector = inspectorVisible }
         }
       }
     }

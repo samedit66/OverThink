@@ -87,6 +87,10 @@ struct Inspector: View {
     }
     return nil
   }
+  func shouldPresent(isPresented: Bool) -> Bool {
+    hasContent && (isPresented || !editor.selectionWasDragged)
+  }
+
   var hasContent: Bool {
     editor.editingStyle != nil || target != nil
   }

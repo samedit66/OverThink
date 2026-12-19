@@ -62,6 +62,20 @@ import Testing
   #expect(updated.document.model.classes.first?.kind == .abstract)
 }
 
+@MainActor @Test func draggingPreservesInspectorVisibilityUntilNextClick() {
+  let editor = Editor()
+  let inspector = Inspector(editor: editor)
+  let id = UUID()
+  editor.selection = id
+  editor.selectionWasDragged = true
+  #expect(!inspector.shouldPresent(isPresented: false))
+  #expect(inspector.shouldPresent(isPresented: true))
+  editor.selection = id
+  #expect(inspector.shouldPresent(isPresented: false))
+  editor.selection = nil
+  #expect(!inspector.shouldPresent(isPresented: true))
+}
+
 @MainActor @Test func inspectorFollowsSelection() {
   let editor = Editor()
   let inspector = Inspector(editor: editor)

@@ -122,8 +122,10 @@ final class Editor {
   var editingStyle: String?
   var recentColors: [String] = []
   var metadata = false
+  var selectionWasDragged = false
   var selection: UUID? {
     didSet {
+      selectionWasDragged = false
       editingStyle = nil
       selectedConnection = nil
       selectedNote = nil
