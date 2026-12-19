@@ -18,7 +18,7 @@ private func withDocument(_ test: (Editor, URL) async throws -> Void) async thro
   try await test(editor, url)
 }
 
-@MainActor @Test func autosaveAndRestoreAcrossUndo() async throws {
+@MainActor @Test(.timeLimit(.minutes(1))) func autosaveAndRestoreAcrossUndo() async throws {
   try await withDocument { editor, url in
     let undo = UndoManager()
     editor.undoManager = undo
@@ -29,14 +29,16 @@ private func withDocument(_ test: (Editor, URL) async throws -> Void) async thro
     undo.endUndoGrouping()
     let edited = editor.revision
     #expect(editor.dirty)
-    try await Task.sleep(for: .milliseconds(2400))
+    let save = try #require(editor.pendingSave)
+    await save.value
     #expect(!editor.dirty)
     #expect(editor.revision == edited)
     #expect(try ProjectFile(url).project.name == "Edited")
     undo.undo()
     #expect(editor.dirty)
     #expect(!editor.canRestoreOpeningState)
-    try await Task.sleep(for: .milliseconds(2400))
+    let undoSave = try #require(editor.pendingSave)
+    await undoSave.value
     #expect(try ProjectFile(url).project.name == "Original")
     undo.redo()
     editor.save()
@@ -54,12 +56,14 @@ private func withDocument(_ test: (Editor, URL) async throws -> Void) async thro
   }
 }
 
-@MainActor @Test func disablingAutosaveCancelsPendingWrite() async throws {
+@MainActor @Test(.timeLimit(.minutes(1))) func disablingAutosaveCancelsPendingWrite() async throws {
   try await withDocument { editor, url in
     let base = try #require(editor.project)
     try editor.apply(base.renamed(base.document.id, to: "Edited"))
+    let save = try #require(editor.pendingSave)
     editor.autosave = false
-    try await Task.sleep(for: .milliseconds(2400))
+    #expect(save.isCancelled)
+    await save.value
     #expect(editor.dirty)
     #expect(try ProjectFile(url).project.name == "Original")
     editor.restoreOpeningState()
@@ -68,12 +72,13 @@ private func withDocument(_ test: (Editor, URL) async throws -> Void) async thro
   }
 }
 
-@MainActor @Test func autosavePreservesExternalChanges() async throws {
+@MainActor @Test(.timeLimit(.minutes(1))) func autosavePreservesExternalChanges() async throws {
   try await withDocument { editor, url in
     let base = try #require(editor.project)
     try editor.apply(base.renamed(base.document.id, to: "Local"))
     try base.renamed(base.document.id, to: "External").encoded().write(to: url)
-    try await Task.sleep(for: .milliseconds(2400))
+    let save = try #require(editor.pendingSave)
+    await save.value
     #expect(editor.error != nil)
     #expect(editor.dirty)
     #expect(editor.draft != nil)

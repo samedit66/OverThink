@@ -183,7 +183,7 @@ final class Editor {
   var autosave = true {
     didSet { scheduleAutosave() }
   }
-  @ObservationIgnored private var pendingSave: Task<Void, Never>?
+  @ObservationIgnored private(set) var pendingSave: Task<Void, Never>?
 
   private func scheduleAutosave() {
     pendingSave?.cancel()
