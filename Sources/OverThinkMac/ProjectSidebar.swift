@@ -31,9 +31,10 @@ struct ProjectSidebar: View {
       Picker("", selection: $editor.stylesTab) {
         Text(localized("Diagrams")).tag(false)
         Text(localized("Styles")).tag(true)
-      }.labelsHidden().pickerStyle(.segmented).padding(12)
+      }.labelsHidden().pickerStyle(.segmented).buttonSizing(.flexible).padding(12)
       if !editor.stylesTab {
         Button(localized("Add Diagram"), systemImage: "plus") { editor.action = "Diagram" }
+          .buttonSizing(.flexible).padding(.horizontal, 12)
           .disabled(editor.project == nil || editor.readOnly).padding(.bottom, 12)
       }
       ScrollView {
