@@ -165,6 +165,10 @@ final class Board: NSView {
   override func keyDown(with e: NSEvent) {
     guard let state else { return }
     let editor = state.editor
+    if editor.showExportOptions {
+      if e.keyCode == 53 { editor.showExportOptions = false } else { super.keyDown(with: e) }
+      return
+    }
     switch e.keyCode {
     case 51, 117:
       guard !e.isARepeat, editor.renaming == nil,

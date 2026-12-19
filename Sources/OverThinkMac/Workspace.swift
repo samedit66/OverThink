@@ -155,33 +155,12 @@ struct Workspace: View {
             ? "tray.full.fill" : "tray"
         ) { editor.showProposals = true }.disabled(editor.file == nil).help(
           localized("Agent proposals"))
-        Menu(localized("Export"), systemImage: "square.and.arrow.up") {
-          Button(localized("Image Options…")) { editor.showExportOptions = true }
-          ForEach(["png", "svg", "pdf", "puml", "mmd"], id: \.self) { format in
-            Button(format.uppercased()) { editor.export(format) }
-          }
-          Menu(localized("Selection")) {
-            ForEach(["png", "svg", "pdf", "puml", "mmd"], id: \.self) { format in
-              Button(format.uppercased()) { editor.export(format, selected: true) }
-            }
-          }.disabled(editor.selection == nil)
-          Menu(localized("All Diagrams")) {
-            ForEach(["png", "svg", "pdf", "puml", "mmd"], id: \.self) { format in
-              Button(format.uppercased()) { editor.export(format, all: true) }
-            }
-          }
-          Button(localized("Copy PNG")) {
-            editor.attempt {
-              guard let project = editor.project, let diagram = editor.diagram else { return }
-              let data = try project.export(
-                diagram, format: "png", margin: editor.exportMargin, scale: editor.exportScale,
-                transparent: editor.transparent
-              ).data
-              NSPasteboard.general.clearContents()
-              NSPasteboard.general.setData(data, forType: .png)
-            }
-          }
-        }.disabled(editor.preview == nil)
+        Button(localized("Export"), systemImage: "square.and.arrow.up") {
+          editor.showExportOptions.toggle()
+        }
+        .help(localized("Export"))
+        .disabled(editor.preview == nil)
+        .popover(isPresented: $editor.showExportOptions) { ExportPopover(editor: editor) }
       }
     }
     .onAppear { editor.undoManager = undo }
@@ -190,20 +169,6 @@ struct Workspace: View {
     }
     .sheet(isPresented: $editor.showProposals) {
       ProposalsPanel(editor: editor).overlay { Snowfall() }
-    }
-    .sheet(isPresented: $editor.showExportOptions) {
-      Form {
-        Picker(localized("PNG scale"), selection: $editor.exportScale) {
-          ForEach([1.0, 2.0, 3.0, 4.0], id: \.self) { Text("\(Int($0))×").tag($0) }
-        }
-        Stepper(
-          String(format: localized("Margin · %lld pt"), Int(editor.exportMargin)),
-          value: $editor.exportMargin, in: 0...256,
-          step: 4)
-        Toggle(localized("Transparent background"), isOn: $editor.transparent)
-        Button(localized("Done")) { editor.showExportOptions = false }.keyboardShortcut(
-          .defaultAction)
-      }.padding(24).frame(width: 380).overlay { Snowfall() }
     }
     .sheet(item: $editor.properties) { target in
       if let project = editor.project,

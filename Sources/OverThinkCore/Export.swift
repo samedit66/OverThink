@@ -7,6 +7,15 @@ extension Project {
   ) throws -> (
     data: Data, warnings: [String]
   ) {
+    let view = try exportDiagram(diagram, selection: selection)
+    if ["puml", "mmd", "mermaid"].contains(format) { return try textExport(view, format: format) }
+    let preview = try Preview(project: self, diagram: view, margin: margin)
+    return (
+      try preview.render(format: format, transparent: transparent, scale: scale), preview.warnings
+    )
+  }
+
+  package func exportDiagram(_ diagram: Diagram, selection: UUID?) throws -> Diagram {
     var view = diagram
     if let selection {
       guard
@@ -40,11 +49,7 @@ extension Project {
       view.sequence?.participants.removeAll { $0.id != selection }
       view.sequence?.events = []
     }
-    if ["puml", "mmd", "mermaid"].contains(format) { return try textExport(view, format: format) }
-    let preview = try Preview(project: self, diagram: view, margin: margin)
-    return (
-      try preview.render(format: format, transparent: transparent, scale: scale), preview.warnings
-    )
+    return view
   }
 
   /// Use UUIDs as filenames. Diagram names may repeat or contain path separators.
