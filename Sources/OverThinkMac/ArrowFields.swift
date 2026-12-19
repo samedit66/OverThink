@@ -94,14 +94,18 @@ struct ArrowFields: View {
     }.labelsHidden().pickerStyle(.segmented)
     if active.free == true {
       Text(localized("Appearance may differ from UML")).foregroundStyle(.secondary).font(.caption)
-      Picker(localized("Pattern"), selection: bind(\.pattern, .solid)) {
+      let patterns = Picker(localized("Pattern"), selection: bind(\.pattern, .solid)) {
         ForEach(LinePattern.allCases, id: \.self) { pattern in
           Text(
             ["solid": "━━━━", "dashed": "┄┄┄┄", "dotted": "·······", "dashDot": "━·━·━"][
               pattern.rawValue] ?? ""
           ).tag(pattern).help(localized(pattern.rawValue))
         }
-      }.pickerStyle(.segmented)
+      }
+      ViewThatFits(in: .horizontal) {
+        patterns.pickerStyle(.segmented).fixedSize()
+        patterns.pickerStyle(.menu)
+      }
     }
     if active.pattern != .solid {
       if active.pattern != .dotted { number("Dash", \.dash, 6) }
@@ -130,9 +134,7 @@ struct ArrowFields: View {
     -> some View
   {
     Stepper(value: bind(key, defaultValue), in: 1...96, step: 1) {
-      HStack {
-        Text(localized(title))
-        Spacer()
+      InspectorRow(title: localized(title)) {
         Text(active[keyPath: key] ?? defaultValue, format: .number).monospacedDigit()
       }
     }
@@ -145,9 +147,7 @@ struct ArrowFields: View {
     }.disabled(active.free != true)
   }
   func headColor(_ title: String, _ key: WritableKeyPath<ArrowStyle, String?>) -> some View {
-    HStack {
-      Text(localized(title))
-      Spacer()
+    InspectorRow(title: localized(title)) {
       HexControl(
         editor: editor, title: localized(title),
         color: active[keyPath: key] ?? active.headStroke ?? shown.stroke ?? "#19171E"

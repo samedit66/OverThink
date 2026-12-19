@@ -1,35 +1,14 @@
 import OverThinkCore
 import SwiftUI
 
-// Keep the resize handle inside the detail area. A window-level inspector
-// can intercept toolbar clicks on the same vertical line as its divider.
-private struct InspectorSplit: ViewModifier {
-  let editor: Editor
-  let isPresented: Bool
-
-  func body(content: Content) -> some View {
-    HSplitView {
-      content.frame(minWidth: 200, maxWidth: .infinity)
-      if isPresented {
-        Inspector(editor: editor)
-          .frame(minWidth: 280, idealWidth: 312, maxWidth: 440)
-      }
-    }
-  }
-}
-
 struct Workspace: View {
   @Bindable var editor: Editor
   @Environment(\.colorScheme) var scheme
   @Environment(\.undoManager) var undo
   @AppStorage("showArrowBar") var showArrowBar = true
-  @State private var showInspector = false
+  @AppStorage("sidebarWidth") private var sidebarWidth = 280.0
   @State private var measuredCanvas = false
-  @State private var columns: NavigationSplitViewVisibility = .detailOnly
-
-  private var inspectorVisible: Bool {
-    Inspector(editor: editor).shouldPresent(isPresented: showInspector)
-  }
+  @State private var columns: NavigationSplitViewVisibility = .all
 
   private func finishRename(_ id: UUID) {
     guard editor.renaming == id else { return }
@@ -40,28 +19,13 @@ struct Workspace: View {
 
   var body: some View {
     NavigationSplitView(columnVisibility: $columns) {
-      VStack(spacing: 0) {
-        Picker("", selection: $editor.stylesTab) {
-          Text(localized("Diagrams")).tag(false)
-          Text(localized("Styles")).tag(true)
-        }.labelsHidden().pickerStyle(.segmented).padding(12)
-        ScrollView {
-          if editor.stylesTab {
-            StyleLibrary(editor: editor)
-          } else {
-            LazyVStack(alignment: .leading, spacing: 4) {
-              ForEach(editor.project?.diagrams ?? [], id: \.id) { diagram in
-                DiagramRow(editor: editor, diagram: diagram)
-              }
-            }.padding(.horizontal, 12)
-          }
+      ProjectSidebar(editor: editor)
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.width
+        } action: { width in
+          if (225...440).contains(width) { sidebarWidth = width }
         }
-        if !editor.stylesTab {
-          Button(localized("Add Diagram"), systemImage: "plus") { editor.action = "Diagram" }
-            .disabled(editor.project == nil || editor.readOnly).padding()
-        }
-      }.navigationSplitViewColumnWidth(min: 190, ideal: 225)
-        .onChange(of: editor.stylesTab) { if editor.stylesTab { columns = .all } }
+        .navigationSplitViewColumnWidth(min: 225, ideal: sidebarWidth, max: 440)
     } detail: {
       if editor.diagram == nil {
         Welcome(editor: editor)
@@ -150,7 +114,7 @@ struct Workspace: View {
         } action: { size in
           editor.viewport = size
           // Only the first measurement replaces the provisional size used on open.
-          // Resizing the window or inspector must preserve the user's pan and zoom.
+          // Resizing the window or sidebar must preserve the user's pan and zoom.
           if !measuredCanvas, size.width > 0, size.height > 0 {
             measuredCanvas = true
             editor.fit()
@@ -175,13 +139,6 @@ struct Workspace: View {
           }.padding(10).background(.bar)
         }
         .modifier(ToolInset(editor: editor))
-        // Keep the inline editor visible even under the inspector's usual position.
-        .modifier(
-          InspectorSplit(editor: editor, isPresented: showInspector && editor.sectionEdit == nil)
-        )
-        .onChange(of: inspectorVisible, initial: true) { _, visible in
-          showInspector = visible
-        }
       }
     }
     .onChange(of: scheme, initial: true) {

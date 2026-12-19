@@ -436,8 +436,9 @@ struct Properties: View {
               .lineLimit(2...6)
             SourceFields(source: item.source)
           } else {
-            Text(localized("Name")).font(.caption)
-            TextField(localized("Name"), text: item.name)
+            InspectorRow(title: localized("Name")) {
+              TextField(localized("Name"), text: item.name).labelsHidden()
+            }
             ClassifierPicker(kind: item.kind)
             DisclosureGroup(localized("Position and size")) {
               GeometryFields(node: diagram.nodes[j], frame: editor.preview?.frames[id])
