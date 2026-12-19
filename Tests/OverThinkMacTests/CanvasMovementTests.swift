@@ -126,3 +126,86 @@ import Testing
     #expect(final.frames[ids[2]] == base.frames[ids[2]])
   }
 }
+
+@MainActor @Test func classMarkerClickPreviewCancelAndUndo() throws {
+  let editor = Editor()
+  defer { editor.discardProject() }
+  let empty = try Project.empty().addingDiagram("Demo", kind: .class)
+  let diagram = empty.diagrams[0].id
+  let project = try empty.adding("A", kind: "class", in: diagram, at: .zero)
+    .adding("B", kind: "class", in: diagram, at: CGPoint(x: 500, y: 120))
+  editor.reset(project, file: nil)
+  let source = editor.elements[0].id
+  let target = editor.elements[1].id
+  let frame = try #require(editor.preview?.frames[source])
+  let board = Board(frame: CGRect(x: 0, y: 0, width: 1600, height: 800))
+  let undo = UndoManager()
+  editor.undoManager = undo
+  undo.groupsByEvent = false
+  func event(_ p: CGPoint, _ type: NSEvent.EventType) throws -> NSEvent {
+    let event = NSEvent.mouseEvent(
+      with: type, location: board.convert(CGPoint(x: p.x * 2, y: p.y * 2), to: nil),
+      modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 1,
+      clickCount: 1,
+      pressure: 1)
+    guard let event else { throw ProjectError("Could not create mouse event") }
+    return event
+  }
+  func click(_ p: CGPoint) throws {
+    board.state = CanvasView(
+      editor: editor, preview: editor.preview, selection: editor.selectedObjects,
+      selectedConnection: editor.selectedConnection, zoom: 2, offset: .zero)
+    board.mouseDown(with: try event(p, .leftMouseDown))
+    board.mouseUp(with: try event(p, .leftMouseUp))
+  }
+  let destination = CGPoint(x: 510, y: 140)
+  for side in Side.allCases {
+    editor.selection = source
+    try click(OverThinkCore.Anchor(side).point(in: frame))
+    #expect(editor.markerAnchor?.side == side)
+    board.mouseMoved(with: try event(destination, .mouseMoved))
+    #expect(board.connectionTarget(at: destination, state: try #require(board.state)) == target)
+    if side == .top {
+      let escape = try #require(
+        NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: [],
+          timestamp: 0, windowNumber: 0, context: nil, characters: "\u{1B}",
+          charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53))
+      board.keyDown(with: escape)
+    } else {
+      try click(side == .left ? CGPoint(x: 20, y: 20) : CGPoint(x: 360, y: 240))
+    }
+    #expect(editor.connectionTool == nil)
+    #expect(!editor.dirty && !undo.canUndo)
+  }
+  editor.selection = source
+  try click(CGPoint(x: frame.maxX, y: frame.midY))
+  undo.beginUndoGrouping()
+  try click(destination)
+  undo.endUndoGrouping()
+  let edge = try #require(editor.project?.document.model.relations.first)
+  #expect(edge.kind == .directedAssociation)
+  #expect(editor.selectedConnection == edge.id)
+  #expect(editor.diagram?.route(edge.id).source?.side == .right)
+  undo.undo()
+  #expect(editor.diagram?.relations.isEmpty == true)
+}
+
+@Test func newConnectionDefaultsAreLocalToNewRoute() throws {
+  let name = UUID().uuidString
+  let defaults = try #require(UserDefaults(suiteName: name))
+  defer { defaults.removePersistentDomain(forName: name) }
+  defaults.set("auto", forKey: "newRouting")
+  defaults.set(7.0, forKey: "newRadius")
+  var original = Route.empty(UUID())
+  NewRoute(defaults: defaults).configure(&original, anchor: nil)
+  defaults.set("rounded", forKey: "newRouting")
+  defaults.set(13.0, forKey: "newRadius")
+  var next = Route.empty(UUID())
+  NewRoute(defaults: defaults).configure(&next, anchor: OverThinkCore.Anchor(.bottom))
+  #expect(next.routing == .rounded)
+  #expect(next.source?.side == .bottom)
+  #expect(next.overrides?.arrow?.radius == 13)
+  #expect(original.routing == nil)
+  #expect(original.overrides == nil)
+}

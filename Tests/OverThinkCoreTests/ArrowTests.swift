@@ -196,3 +196,55 @@ private func graph() throws -> Project {
   #expect(text.contains("«include»"))
   #expect(!text.contains("verify"))
 }
+
+@Test func dragUsesFinalGeometryForEveryRoutingMode() throws {
+  let project = try graph()
+  let diagram = project.diagrams[0]
+  let id = diagram.relations[0]
+  for mode in Routing.allCases {
+    let p = try project.changingRoute(id, in: diagram.id) { $0.routing = mode }
+    let d = p.diagrams[0]
+    let base = try Preview(project: p, diagram: d)
+    for dx in [-620.0, -235, 115] {
+      let move = CanvasMove([d.nodes[1].elementId], by: CGSize(width: dx, height: 153), from: base)
+      let live = try move.preview(in: d, project: p)
+      let changed = try move.apply(to: p, in: d.id)
+      let final = try Preview(project: changed, diagram: changed.diagrams[0])
+      #expect(live.connectionPoints(id) == final.connectionPoints(id))
+    }
+  }
+}
+
+@Test func anchoredRouteAvoidsClassDuringDrag() throws {
+  let p = try graph()
+  let d = p.diagrams[0]
+  let id = d.relations[0]
+  let project = try p.adding("Obstacle", kind: "class", in: d.id, at: CGPoint(x: 230, y: 0))
+    .changingRoute(id, in: d.id) {
+      $0.source = Anchor(.right)
+      $0.routing = .orthogonal
+    }
+  let view = project.diagrams[0]
+  let base = try Preview(project: project, diagram: view)
+  let move = CanvasMove([d.nodes[1].elementId], by: CGSize(width: 100, height: -210), from: base)
+  let live = try move.preview(in: view, project: project)
+  let points = try #require(live.connectionPoints(id))
+  let a = try #require(live.frames[d.nodes[0].elementId])
+  let obstacle = try #require(live.frames[view.nodes[2].elementId])
+  #expect(points.first == Anchor(.right).point(in: a))
+  #expect(points.count > 2)
+  for (p, q) in zip(points, points.dropFirst()) {
+    #expect(p.x == q.x || p.y == q.y)
+    let segment = CGRect(
+      x: min(p.x, q.x), y: min(p.y, q.y), width: abs(p.x - q.x), height: abs(p.y - q.y))
+    #expect(!obstacle.intersects(segment.insetBy(dx: -0.5, dy: -0.5)))
+  }
+}
+
+@Test func markerPrefersNearSideOfTarget() throws {
+  let a = CGRect(x: 0, y: 0, width: 176, height: 102)
+  let b = CGRect(x: 500, y: 120, width: 176, height: 102)
+  let path = OrthogonalSearch(obstacles: [a, b], existing: [], labels: [])
+    .path(from: a, to: b, limit: .infinity, source: Anchor(.right))
+  #expect(path?.last == Anchor(.left).point(in: b))
+}

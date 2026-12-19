@@ -1,3 +1,4 @@
+import OverThinkCore
 import SwiftUI
 
 extension FocusedValues {
@@ -30,6 +31,8 @@ struct EditorSettings: View {
   @AppStorage("toolPosition") var position = ToolPosition.top
   @AppStorage("doubleClickCreation") var create = true
   @AppStorage("autosave") var autosave = true
+  @AppStorage("newRouting") var routing = Routing.auto
+  @AppStorage("newRadius") var radius = 7.0
   @AppStorage("showArrowBar") var arrows = true
 
   var body: some View {
@@ -43,7 +46,15 @@ struct EditorSettings: View {
       Toggle(localized("Double-click empty canvas to create an element"), isOn: $create)
       Toggle(localized("Autosave projects"), isOn: $autosave)
       Toggle(localized("Quick arrow bar"), isOn: $arrows)
-    }.formStyle(.grouped).frame(width: 460, height: 270)
+      Section(localized("New connections")) {
+        Picker(localized("Routing"), selection: $routing) {
+          ForEach(Routing.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
+        }
+        Stepper(
+          localized("Corner radius") + " · " + radius.formatted() + " pt", value: $radius,
+          in: 0...512)
+      }
+    }.formStyle(.grouped).frame(width: 460, height: 400)
       .preferredColorScheme(theme.scheme)
       .focusedSceneValue(\.inSettings, true)
   }

@@ -38,11 +38,19 @@ final class Board: NSView {
   }
   override func mouseExited(with event: NSEvent) {
     hoverPoint = nil
-    if toolSample != nil { needsDisplay = true }
+    needsDisplay = true
   }
   override func mouseMoved(with event: NSEvent) {
+    let previous = hoverPoint
     hoverPoint = point(event)
-    if state?.editor.placement != nil { needsDisplay = true }
+    guard let state else { return }
+    if state.editor.placement != nil || state.editor.markerAnchor != nil {
+      needsDisplay = true
+    } else if let frame = markerFrame(state) {
+      let old = previous.flatMap { marker(at: $0, frame: frame, zoom: state.zoom) }
+      let new = hoverPoint.flatMap { marker(at: $0, frame: frame, zoom: state.zoom) }
+      if old != new { needsDisplay = true }
+    }
   }
   var start: CGPoint?
   var marqueeBase: Set<UUID>?
@@ -146,6 +154,7 @@ final class Board: NSView {
       c.setStrokeColor(NSColor(Brand.violet).cgColor)
       c.stroke(frame.insetBy(dx: -4, dy: -4), width: 2 / state.zoom)
     }
+    drawMarkers(c, state: state)
   }
   func point(_ e: NSEvent) -> CGPoint {
     let p = convert(e.locationInWindow, from: nil)
@@ -203,6 +212,7 @@ final class Board: NSView {
       panning = true
       return
     }
+    if markerClick(p, state: state) { return }
     if !editor.readOnly, let kind = editor.placement, editor.current != nil {
       editor.placement = nil
       if ["system", "package"].contains(kind) {
@@ -229,7 +239,11 @@ final class Board: NSView {
         editor.selection = source
         editor.connectionTool = nil
         if diagram.type != .sequence {
-          editor.edit { try $0.connecting(source, id, kind: kind, label: "", in: diagram.id) }
+          if let project = editor.project {
+            editor.attempt {
+              try editor.connect(project, from: source, to: id, kind: kind, diagram: diagram.id)
+            }
+          }
         } else {
           editor.linkTarget = id
           editor.pendingKind = kind

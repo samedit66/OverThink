@@ -223,9 +223,14 @@ extension Scene {
         ? nil : diagram.routes?.first { $0.relationId == id }
       let edgeStyle = route?.resolved(project)
       let cached = route?.points.isEmpty != false ? move?.path(id, from: source, to: target) : nil
-      let fallback = cached ?? connector(a, b, route?.points ?? [], id, lines, labels)
+      // Anchored paths use their own constrained search, or the stationary path during a drag.
+      let pinned =
+        (route?.source != nil || route?.target != nil) && route?.points.isEmpty == true && a != b
+      let fallback =
+        cached ?? (pinned ? [] : connector(a, b, route?.points ?? [], id, lines, labels))
       let geometry = ArrowGeometry(
-        a, b, route: route, style: edgeStyle, fallback: fallback, lane: lane(edge.from, edge.to))
+        a, b, route: route, style: edgeStyle, fallback: fallback, lane: lane(edge.from, edge.to),
+        obstacles: pinned && cached == nil ? Array(frames.values) : [])
       vertices[id] = geometry.vertices
       let points = geometry.path
       let segments = segments(points)

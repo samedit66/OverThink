@@ -44,7 +44,7 @@ struct SectionCanvas: View, Animatable {
   private var preview: OverThinkCore.Preview? {
     guard let draft = editor.sectionEdit, let base = editor.preview,
       let project = editor.project, let diagram = editor.diagram
-    else { return editor.preview }
+    else { return editor.routePreview ?? editor.preview }
     return
       (try? base.expandingSection(
         of: draft.owner, operations: draft.operations, by: growth,
