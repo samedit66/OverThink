@@ -41,17 +41,13 @@ extension Editor {
     guard !readOnly, elementKinds.contains(kind) || kind == "Note" else { return }
     connectionTool = nil
     selection = nil
-    if point == nil && layoutMode != .automatic {
+    let draft = Creation(kind: kind, point: point, size: size)
+    if point == nil && (layoutMode != .automatic || draft.isContainer) {
       placement = .tool(kind)
       return
     }
-    if kind == "Note" {
-      pending = point
-      action = "Note"
-      return
-    }
     inlineName = ""
-    creation = Creation(kind: kind, point: point, size: size)
+    creation = draft
   }
   func finishCreation() {
     guard let creation, let current, let project else { return }
@@ -59,17 +55,24 @@ extension Editor {
     let name = inlineName.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !name.isEmpty else { return }
     attempt {
-      let container = ["system", "package"].contains(creation.kind)
       let next: Project
-      if container, let size = creation.size, let p = creation.point {
+      if creation.kind == "Note" {
+        next = try project.addingNote(name, in: current, at: creation.point)
+      } else if let area = creation.captureArea {
         next = try project.framing(
-          Container(id: UUID(), name: name, x: p.x, y: p.y, width: size.width, height: size.height),
+          Container(
+            id: UUID(), name: name, x: area.minX, y: area.minY, width: area.width,
+            height: area.height),
           in: current)
       } else {
         next = try project.adding(name, kind: creation.kind, in: current, at: creation.point)
       }
       try apply(next)
-      selection = container ? diagram?.containers?.last?.id : elements.last?.id
+      if creation.kind == "Note" {
+        selectedNote = diagram?.notes?.last?.id
+      } else {
+        selection = creation.isContainer ? diagram?.containers?.last?.id : elements.last?.id
+      }
       if creation.point == nil { fit() }
     }
   }
@@ -79,11 +82,18 @@ struct Creation {
   let kind: String
   let point: CGPoint?
   let size: CGSize?
+  var captureArea: CGRect? {
+    guard isContainer, let point else { return nil }
+    return CGRect(origin: point, size: size ?? Container.defaultSize)
+  }
+  var isContainer: Bool { kind == "system" || kind == "package" }
 }
 
 struct ToolGrid: View {
   let editor: Editor
   let vertical: Bool
+  let canvas: CGRect
+  let dragging: GestureState<Creation?>
   private static let icons = [
     "interface": "circle",
     "enumeration": "list.number", "package": "folder", "actor": "figure.stand", "useCase": "oval",
@@ -109,7 +119,14 @@ struct ToolGrid: View {
             } else {
               Image(systemName: Self.icons[kind] ?? "rectangle")
             }
-          }.draggable("overthink-tool:" + kind)
+          }.simultaneousGesture(
+            DragGesture(minimumDistance: 5, coordinateSpace: .global)
+              .updating(dragging) { value, draft, _ in
+                draft = dropPoint(value.location).map { Creation(kind: kind, point: $0, size: nil) }
+              }
+              .onEnded { value in
+                if let point = dropPoint(value.location) { editor.begin(kind, at: point) }
+              })
         }
         Rectangle().fill(.separator).frame(width: vertical ? 24 : 1, height: vertical ? 1 : 24)
           .padding(4)
@@ -124,6 +141,13 @@ struct ToolGrid: View {
     }.scrollBounceBehavior(.basedOnSize)
       .frame(width: vertical ? 44 : nil, height: vertical ? nil : 44)
       .background(.bar)
+  }
+
+  private func dropPoint(_ location: CGPoint) -> CGPoint? {
+    guard canvas.contains(location) else { return nil }
+    return CGPoint(
+      x: (location.x - canvas.minX - editor.offset.width) / editor.zoom,
+      y: (location.y - canvas.minY - editor.offset.height) / editor.zoom)
   }
 
   private var activeElement: String? {

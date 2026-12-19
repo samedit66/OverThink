@@ -48,15 +48,30 @@ struct EditorSettings: View {
 }
 
 struct ToolInset: ViewModifier {
+  @State private var canvas = CGRect.zero
+  @GestureState private var dragging: Creation?
   let editor: Editor
   @AppStorage("toolPosition") var position = ToolPosition.top
   func body(content: Content) -> some View {
     let layout =
       position.vertical ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-    let tools = ToolGrid(editor: editor, vertical: position.vertical).disabled(editor.readOnly)
+    let tools = ToolGrid(
+      editor: editor, vertical: position.vertical, canvas: canvas, dragging: $dragging
+    ).disabled(editor.readOnly)
     layout {
       if position == .top || position == .left { tools }
       content
+        .onGeometryChange(for: CGRect.self) {
+          $0.frame(in: .global)
+        } action: {
+          canvas = $0
+        }
+        .overlay(alignment: .topLeading) {
+          if let dragging {
+            CreationOverlay(editor: editor, creation: dragging, dragging: true)
+              .allowsHitTesting(false).clipped()
+          }
+        }
       if position == .bottom || position == .right { tools }
     }
   }

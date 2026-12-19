@@ -11,6 +11,11 @@ struct CanvasView: NSViewRepresentable {
   func makeNSView(context: Context) -> Board { Board() }
   func updateNSView(_ board: Board, context: Context) {
     board.state = self
+    if case .tool(let kind) = editor.placement {
+      board.toolSample = Creation(kind: kind, point: nil, size: nil).sample(editor)
+    } else {
+      board.toolSample = nil
+    }
     board.needsDisplay = true
   }
 }
@@ -20,13 +25,20 @@ final class Board: NSView {
   var arrowDrag: ArrowDrag?
   var sizing: Container?
   var drawingKind: String?
+  var toolSample: OverThinkCore.Preview.Placement?
   var hoverPoint: CGPoint?
   override func updateTrackingAreas() {
     super.updateTrackingAreas()
     for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
     addTrackingArea(
       NSTrackingArea(
-        rect: .zero, options: [.activeInKeyWindow, .mouseMoved, .inVisibleRect], owner: self))
+        rect: .zero,
+        options: [.activeInKeyWindow, .mouseMoved, .mouseEnteredAndExited, .inVisibleRect],
+        owner: self))
+  }
+  override func mouseExited(with event: NSEvent) {
+    hoverPoint = nil
+    if toolSample != nil { needsDisplay = true }
   }
   override func mouseMoved(with event: NSEvent) {
     hoverPoint = point(event)
@@ -67,12 +79,27 @@ final class Board: NSView {
     if let preview { drawHandles(c, preview: preview, state: state) }
     c.setStrokeColor(NSColor(Brand.violet).cgColor)
     c.setLineWidth(1 / state.zoom)
-    if case .tool(let kind) = state.editor.placement, let hoverPoint {
-      let r = CGRect(origin: hoverPoint, size: CGSize(width: 176, height: 90))
-      c.setFillColor(NSColor(Brand.violet).withAlphaComponent(0.12).cgColor)
-      if kind == "useCase" { c.fillEllipse(in: r) } else { c.fill(r) }
+    if let toolSample, let hoverPoint, drawingKind == nil {
+      c.saveGState()
+      c.translateBy(x: hoverPoint.x, y: toolSample.isParticipant ? 0 : hoverPoint.y)
+      c.setAlpha(0.55)
+      toolSample.draw(in: c)
+      c.restoreGState()
     }
     if let ghost, sizing != nil || drawingKind != nil { c.stroke(ghost) }
+    if let preview, let project = state.editor.project, let diagram = state.editor.diagram {
+      let creation = state.editor.creation
+      let area = drawingKind != nil ? ghost : creation?.captureArea
+      if let area, area.width >= 100, area.height >= 60 {
+        c.setFillColor(NSColor(Brand.violet).withAlphaComponent(0.18).cgColor)
+        for id in project.captureCandidates(in: area, diagram: diagram, preview: preview) {
+          if let frame = preview.frames[id] {
+            c.fill(frame)
+            c.stroke(frame.insetBy(dx: -3, dy: -3), width: 2 / state.zoom)
+          }
+        }
+      }
+    }
     if let id = state.selection, let bounds = preview?.containerFrames[id] {
       c.stroke(bounds)
       c.setFillColor(NSColor(Brand.violet).cgColor)

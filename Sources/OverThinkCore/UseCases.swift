@@ -30,6 +30,7 @@ package struct UseLink: Codable, Sendable {
 }
 
 package struct Container: Codable, Sendable {
+  package static let defaultSize = CGSize(width: 520, height: 340)
   package let id: UUID
   package var name: String
   package var details, style: String?
@@ -114,6 +115,17 @@ extension Project {
     copy.model.links?[i] = link
     return try Project(document: copy, unknownField: unknownField)
   }
+  package func captureCandidates(in rect: CGRect, diagram: Diagram, preview: Preview) -> Set<UUID> {
+    Set(
+      diagram.nodes.compactMap { node in
+        let id = node.elementId
+        guard node.container == nil, subjects[id]?.actor != true, let frame = preview.frames[id],
+          rect.contains(CGPoint(x: frame.midX, y: frame.midY))
+        else { return nil }
+        return id
+      })
+  }
+
   package func framing(_ box: Container, in diagram: UUID) throws -> Project {
     if let id = box.packageId, let i = document.model.packages?.firstIndex(where: { $0.id == id }),
       document.model.packages?[i].name != box.name
@@ -161,11 +173,9 @@ extension Project {
         view.containers?[i] = box
       } else {
         view.containers = (view.containers ?? []) + [box]
-        for j in view.nodes.indices where view.nodes[j].container == nil {
+        let captured = captureCandidates(in: box.rect, diagram: view, preview: preview)
+        for j in view.nodes.indices where captured.contains(view.nodes[j].elementId) {
           let id = view.nodes[j].elementId
-          guard let r = preview.frames[id], box.rect.contains(CGPoint(x: r.midX, y: r.midY)),
-            subjects[id]?.actor != true
-          else { continue }
           view.nodes[j].container = box.id
           if let k = model.classes.firstIndex(where: { $0.id == id }) {
             model.assign(box, to: k)

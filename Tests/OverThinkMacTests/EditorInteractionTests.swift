@@ -78,3 +78,64 @@ import Testing
   editor.editingStyle = nil
   #expect(!inspector.hasContent)
 }
+
+@MainActor @Test func placementSamplesCoverEveryToolWithoutEditing() throws {
+  for type in Diagram.Kind.allCases {
+    let editor = Editor()
+    let project = try Project.empty().addingDiagram("Example", kind: type)
+    editor.reset(project, file: nil)
+    let revision = editor.revision
+    for palette in [OverThinkCore.Preview.Palette.editor, .dark] {
+      editor.canvasPalette = palette
+      for kind in editor.elementKinds + ["Note"] {
+        editor.begin(kind, at: CGPoint(x: 25, y: 30))
+        let draft = try #require(editor.creation)
+        let sample = try #require(draft.sample(editor), "Missing preview for \(type) \(kind)")
+        #expect(sample.frame.contains(sample.titleFrame))
+        #expect(sample.isParticipant == (type == .sequence && kind != "Note"))
+        editor.creation = nil
+        #expect(editor.revision == revision)
+        #expect(editor.elements.isEmpty)
+      }
+    }
+  }
+}
+
+@MainActor @Test func drawnPackageCapturesOnlyHighlightedClasses() throws {
+  let editor = Editor()
+  defer { editor.discardProject() }
+  let empty = try Project.empty().addingDiagram("Domain", kind: .class)
+  let id = empty.diagrams[0].id
+  let project = try empty.adding("First", kind: "class", in: id, at: CGPoint(x: 30, y: 65))
+    .adding("Second", kind: "interface", in: id, at: CGPoint(x: 250, y: 70))
+    .adding("Outside", kind: "class", in: id, at: CGPoint(x: 455, y: 75))
+    .adding("Existing", kind: "package", in: id, at: CGPoint(x: 0, y: 200))
+    .adding("Owned", kind: "class", in: id, at: CGPoint(x: 50, y: 255))
+  editor.reset(project, file: nil)
+  editor.layoutMode = .automatic
+  editor.begin("package")
+  guard case .tool("package") = editor.placement else {
+    Issue.record("Package tool must allow drawing even in automatic mode")
+    return
+  }
+  editor.placement = nil
+  let size = CGSize(width: 480, height: 410)
+  editor.begin("package", at: .zero, size: size)
+  let draft = try #require(editor.creation)
+  let area = try #require(draft.captureArea)
+  let sample = try #require(draft.sample(editor))
+  #expect(sample.frame == area)
+  let preview = try #require(editor.preview)
+  let diagram = project.diagrams[0]
+  let captured = project.captureCandidates(in: area, diagram: diagram, preview: preview)
+  #expect(captured == Set(diagram.nodes.prefix(2).map(\.elementId)))
+  #expect(!editor.dirty)
+  editor.inlineName = "Sales"
+  editor.finishCreation()
+  let updated = try #require(editor.diagram)
+  let box = try #require(updated.containers?.last)
+  #expect(box.rect == area)
+  #expect(Set(updated.nodes.filter { $0.container == box.id }.map(\.elementId)) == captured)
+  #expect(updated.nodes.last?.container == diagram.nodes.last?.container)
+  #expect(editor.preview?.frames == preview.frames)
+}

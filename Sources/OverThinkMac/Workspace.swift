@@ -92,16 +92,6 @@ struct Workspace: View {
                   min(editor.viewport.height - 100, p.y * editor.zoom + editor.offset.height - 65)))
           }
         }
-        .dropDestination(for: String.self) { values, p in
-          guard let value = values.first, value.hasPrefix("overthink-tool:"), !editor.readOnly
-          else { return false }
-          editor.begin(
-            String(value.dropFirst("overthink-tool:".count)),
-            at: CGPoint(
-              x: (p.x - editor.offset.width) / editor.zoom,
-              y: (p.y - editor.offset.height) / editor.zoom))
-          return true
-        }
         .overlay(alignment: .topLeading) {
           if let draft = editor.captionEdit, !editor.readOnly {
             let x = draft.center.x * editor.zoom + editor.offset.width
@@ -119,19 +109,7 @@ struct Workspace: View {
               x: max(0, min(editor.viewport.width - 202, x - 100)),
               y: max(0, min(editor.viewport.height - 32, y - 12)))
           } else if let creation = editor.creation {
-            let x =
-              creation.point.map { $0.x * editor.zoom + editor.offset.width } ?? editor.viewport
-              .width / 2 - 90
-            let y =
-              creation.point.map { $0.y * editor.zoom + editor.offset.height } ?? editor.viewport
-              .height / 2
-            InlineNameField(
-              title: localized(creation.kind), text: $editor.inlineName,
-              commit: editor.finishCreation, cancel: { editor.creation = nil }
-            )
-            .frame(width: 180).offset(
-              x: max(0, min(editor.viewport.width - 182, x)),
-              y: max(0, min(editor.viewport.height - 35, y)))
+            CreationOverlay(editor: editor, creation: creation)
           }
         }
 

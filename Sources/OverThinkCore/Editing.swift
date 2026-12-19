@@ -53,7 +53,9 @@ extension Project {
       let preview = try Preview(project: self, diagram: view)
       let origin = point ?? CGPoint(x: preview.bounds.isNull ? 0 : preview.bounds.maxX + 60, y: 0)
       return try framing(
-        Container(id: UUID(), name: name, x: origin.x, y: origin.y, width: 520, height: 340),
+        Container(
+          id: UUID(), name: name, x: origin.x, y: origin.y, width: Container.defaultSize.width,
+          height: Container.defaultSize.height),
         in: diagram)
     }
     return try modifying(diagram) { view, model in
