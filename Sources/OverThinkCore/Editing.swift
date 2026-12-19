@@ -255,58 +255,6 @@ extension Project {
   }
 }
 
-extension Member {
-  static func parse(_ line: String) throws -> Member {
-    let bad = ProjectError("Invalid signature")
-    func split(_ input: String, _ separator: Character) -> [String] {
-      var parts = [""]
-      var depth = 0
-      for c in input {
-        if "<([{".contains(c) { depth += 1 }
-        if ">)]}".contains(c) { depth -= 1 }
-        if c == separator && depth == 0 {
-          parts.append("")
-        } else {
-          parts[parts.count - 1].append(c)
-        }
-      }
-      return parts.map { $0.trimmingCharacters(in: .whitespaces) }
-    }
-    func value(_ s: String) throws -> Parameter {
-      let assignment = split(s, "=")
-      let fields = split(assignment[0], ":")
-      guard fields.count <= 2, assignment.count <= 2, !fields.contains(""), !assignment.contains("")
-      else { throw bad }
-      return Parameter(
-        id: UUID(), name: fields[0],
-        type: fields.count == 2 ? ValueType(text: fields[1], classId: nil) : nil,
-        defaultValue: assignment.count == 2 ? assignment[1] : nil)
-    }
-    var line = line
-    let abstract = line.hasSuffix(" {abstract}")
-    if abstract { line.removeLast(" {abstract}".count) }
-    let isStatic = line.hasSuffix(" {static}")
-    if isStatic { line.removeLast(" {static}".count) }
-    let visibility = Visibility(rawValue: String(line.prefix(1)))
-    let body = String(line.dropFirst(visibility == nil ? 0 : 1)).trimmingCharacters(
-      in: .whitespaces)
-    var params: [Parameter]?
-    var signature = body
-    if let open = body.firstIndex(of: "("), !body[..<open].contains(":") {
-      guard let close = body.lastIndex(of: ")"), close > open else { throw bad }
-      let args = String(body[body.index(after: open)..<close])
-      params = args.isEmpty ? [] : try split(args, ",").map(value)
-      signature = String(body[..<open]) + String(body[body.index(after: close)...])
-    }
-    let result = try value(signature)
-    return Member(
-      id: UUID(), name: result.name, kind: params == nil ? .attribute : .operation,
-      visibility: visibility, isStatic: isStatic ? true : nil, isAbstract: abstract ? true : nil,
-      type: result.type,
-      defaultValue: result.defaultValue, parameters: params, source: nil)
-  }
-}
-
 extension Project {
   package struct DiagramInUse: Error {
     package let references: [String]

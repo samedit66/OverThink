@@ -169,29 +169,29 @@ extension Project {
     let original = classes[owner]?.members ?? []
     var unused = original.filter { ($0.kind == .operation) == operations }
     var lines: [(String, Member)] = []
+    var unmatched = Set<Int>()
     for (i, line) in text.components(separatedBy: .newlines).enumerated() {
       let value = line.trimmingCharacters(in: .whitespaces)
       if value.isEmpty { continue }
-      guard let parsed = try? Member.parse(value), (parsed.kind == .operation) == operations else {
+      // Reserve unchanged overloads, including stored text outside the input grammar.
+      if let match = unused.firstIndex(where: { signature($0) == value }) {
+        lines.append((value, unused.remove(at: match)))
+      } else if let parsed = try? Member.parse(value), (parsed.kind == .operation) == operations {
+        unmatched.insert(lines.count)
+        lines.append((value, parsed))
+      } else {
         throw ProjectError("Invalid signature on line \(i+1): \(value)", signatureLine: i + 1)
       }
-      lines.append((value, parsed))
     }
     var result = lines.map { $0.1 }
-    var unmatched = Set(lines.indices)
-    // Reserve untouched overloads before resolving edits or renames.
-    for pass in 0...2 {
+    for byName in [true, false] {
       for i in lines.indices where unmatched.contains(i) {
         let match = unused.firstIndex { old in
-          switch pass {
-          case 0: return signature(old) == lines[i].0
-          case 1: return old.name == lines[i].1.name
-          default: return unused.count == unmatched.count
-          }
+          byName ? old.name == lines[i].1.name : unused.count == unmatched.count
         }
         if let match {
           let old = unused.remove(at: match)
-          result[i] = pass == 0 ? old : try editingSignature(lines[i].0, of: old)
+          result[i] = try editingSignature(lines[i].0, of: old)
           unmatched.remove(i)
         }
       }
