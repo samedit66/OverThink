@@ -62,17 +62,10 @@ struct Workspace: View {
       if editor.diagram == nil {
         Welcome(editor: editor)
       } else {
-        CanvasView(
-          editor: editor, preview: editor.preview, selection: editor.selection,
-          selectedConnection: editor.selectedConnection, zoom: editor.zoom,
-          offset: editor.offset
+        SectionCanvas(
+          editor: editor, growth: editor.sectionEdit?.growth ?? 0
         )
         .background(scheme == .dark ? Color(white: 0.11) : Color.white)
-        .overlay(alignment: .topLeading) {
-          if let draft = editor.sectionEdit {
-            SectionOverlay(editor: editor, draft: draft).id(draft.id)
-          }
-        }
         .overlay(alignment: .topLeading) {
           if showArrowBar, editor.captionEdit == nil, !editor.readOnly,
             let id = editor.selectedConnection,
@@ -85,11 +78,13 @@ struct Workspace: View {
             ArrowBar(editor: editor, id: id, diagram: view, value: appearance)
               .offset(
                 x: max(
-                  8, min(editor.viewport.width - 238, p.x * editor.zoom + editor.offset.width - 115)
+                  8,
+                  min(editor.viewport.width - 238, p.x * editor.zoom + editor.offset.width - 115)
                 ),
                 y: max(
                   8,
-                  min(editor.viewport.height - 100, p.y * editor.zoom + editor.offset.height - 65)))
+                  min(editor.viewport.height - 100, p.y * editor.zoom + editor.offset.height - 65)
+                ))
           }
         }
         .overlay(alignment: .topLeading) {

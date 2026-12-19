@@ -66,6 +66,37 @@ public struct Preview {
   public init(project: Project, diagram: Diagram, margin: Double = 32, palette: Palette = .document)
     throws
   {
+    try self.init(
+      project: project, diagram: diagram, margin: margin, palette: palette, expansion: nil)
+  }
+
+  struct Expansion {
+    let owner: UUID
+    let kind: Member.Kind
+    let growth: CGFloat
+  }
+
+  package func expandingSection(
+    of owner: UUID, operations: Bool, by growth: CGFloat,
+    project: Project, diagram: Diagram
+  ) throws -> Preview {
+    var fixed = diagram
+    // Keep automatically placed neighbours stationary during an edit.
+    for i in fixed.nodes.indices where fixed.nodes[i].x == nil {
+      if let origin = frames[fixed.nodes[i].elementId]?.origin {
+        fixed.nodes[i].x = origin.x
+        fixed.nodes[i].y = origin.y
+      }
+    }
+    let expansion = Expansion(
+      owner: owner, kind: operations ? .operation : .attribute, growth: max(0, growth))
+    return try Preview(
+      project: project, diagram: fixed, margin: 32, palette: scene.palette, expansion: expansion)
+  }
+
+  private init(
+    project: Project, diagram: Diagram, margin: Double, palette: Palette, expansion: Expansion?
+  ) throws {
     scene.palette = palette
     guard margin.isFinite, margin >= 0 else { throw ProjectError("Invalid margin") }
     if let sequence = diagram.sequence {
@@ -74,7 +105,7 @@ public struct Preview {
       if diagram.type == .useCase {
         scene.useCases(diagram, project)
       } else {
-        boxes = try scene.classes(diagram, project)
+        boxes = try scene.classes(diagram, project, expansion: expansion)
       }
       scene.backgrounds(diagram, project)
     }

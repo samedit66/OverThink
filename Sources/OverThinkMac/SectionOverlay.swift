@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SectionEdit: Identifiable {
   let id = UUID()
+  var growth: CGFloat = 0
   let owner, revision: UUID
   let operations: Bool
   let frame: CGRect
@@ -31,7 +32,41 @@ struct SectionEdit: Identifiable {
   }
 }
 
+struct SectionCanvas: View, Animatable {
+  let editor: Editor
+  var growth: CGFloat
+  nonisolated var animatableData: CGFloat {
+    get { growth }
+    set { growth = newValue }
+  }
+
+  private var preview: OverThinkCore.Preview? {
+    guard let draft = editor.sectionEdit, let base = editor.preview,
+      let project = editor.project, let diagram = editor.diagram
+    else { return editor.preview }
+    return
+      (try? base.expandingSection(
+        of: draft.owner, operations: draft.operations, by: growth,
+        project: project, diagram: diagram)) ?? base
+  }
+
+  var body: some View {
+    CanvasView(
+      editor: editor, preview: preview, selection: editor.selection,
+      selectedConnection: editor.selectedConnection, zoom: editor.zoom, offset: editor.offset
+    )
+    .overlay(alignment: .topLeading) {
+      if let draft = editor.sectionEdit {
+        SectionOverlay(editor: editor, draft: draft, growth: growth).id(draft.id)
+      }
+    }
+    .clipped()
+  }
+}
+
 struct SectionOverlay: View {
+  let growth: CGFloat
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   let editor: Editor
   let draft: SectionEdit
   @State private var text: String
@@ -39,7 +74,8 @@ struct SectionOverlay: View {
   @State private var failure: String?
   @FocusState private var focused: Bool
 
-  init(editor: Editor, draft: SectionEdit) {
+  init(editor: Editor, draft: SectionEdit, growth: CGFloat) {
+    self.growth = growth
     self.editor = editor
     self.draft = draft
     _text = State(initialValue: draft.original)
@@ -47,46 +83,73 @@ struct SectionOverlay: View {
   }
 
   var body: some View {
-    let area = editor.viewport
+    let scale = editor.zoom
     let rect = draft.frame
-    let lines = text.components(separatedBy: "\n")
-    let width = min(
-      max(180, area.width - 8),
-      max(rect.width * editor.zoom, 240, CGFloat(lines.map(\.count).max() ?? 0) * 8 + 36))
-    let height = min(max(96, area.height - 80), max(96, CGFloat(lines.count) * 19 + 64))
-    VStack(alignment: .leading, spacing: 4) {
+    let width = rect.width * scale
+    let font = Font.system(size: 14 * scale, design: .monospaced)
+    let accent = failure == nil ? Brand.violet : Color.red
+    VStack(alignment: .leading, spacing: 0) {
       TextEditor(text: $text, selection: $selection)
-        .font(.body.monospaced()).focused($focused)
+        .font(font)
+        .scrollContentBackground(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .focused($focused)
         .accessibilityLabel(localized(draft.operations ? "Operations" : "Attributes"))
         .onChange(of: text) { failure = nil }
+        .onExitCommand { editor.sectionEdit = nil }
         .onKeyPress(.return, phases: .down) { key in
           guard key.modifiers.contains(.command) else { return .ignored }
           save()
           return .handled
         }
-        .onExitCommand { editor.sectionEdit = nil }
       if let failure {
         Text(failure).foregroundStyle(.red).font(.caption).lineLimit(2).help(failure)
+          .padding(.horizontal, 4)
       }
-      HStack {
-        Text(localized(draft.operations ? "Operations" : "Attributes")).foregroundStyle(.secondary)
-        Spacer()
-        Button(localized("Cancel")) { editor.sectionEdit = nil }.keyboardShortcut(.cancelAction)
-        Button(localized("Apply")) { save() }.keyboardShortcut(.return, modifiers: .command)
-      }.controlSize(.small)
     }
-    .padding(6).frame(width: width, height: height + (failure == nil ? 0 : 32))
-    .background(.background, in: RoundedRectangle(cornerRadius: 6))
-    .overlay(RoundedRectangle(cornerRadius: 6).stroke(failure == nil ? Brand.violet : .red))
+    .padding(5 * scale)
+    .frame(width: width, height: (rect.height + growth) * scale)
+    .background(Color(nsColor: .textBackgroundColor))
+    .background {
+      // Measure soft wraps without inserting line breaks into the signatures.
+      Text(verbatim: text + "\nM")
+        .font(font)
+        .frame(width: max(1, width - 10 * scale - 12), alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.bottom, failure == nil ? 0 : 32)
+        .hidden()
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.height / scale
+        } action: { height in
+          resize(height)
+        }
+    }
+    .overlay(accent.opacity(0.055).allowsHitTesting(false))
+    .overlay(Rectangle().strokeBorder(accent, lineWidth: 1.5).allowsHitTesting(false))
+    .clipped()
     .background(CommitOnOutsideClick.validating(save))
-    .offset(
-      x: max(2, min(area.width - width - 4, rect.minX * editor.zoom + editor.offset.width)),
-      y: max(2, min(area.height - height - 76, rect.minY * editor.zoom + editor.offset.height))
-    )
+    .offset(x: rect.minX * scale + editor.offset.width, y: rect.minY * scale + editor.offset.height)
     .task {
       await Task.yield()
-      focused = true
+      if !Task.isCancelled { focused = true }
     }
+  }
+
+  private func resize(_ height: CGFloat) {
+    guard editor.sectionEdit?.id == draft.id else { return }
+    let target = max(22, ceil(height) + 16 - draft.frame.height)
+    guard target != editor.sectionEdit?.growth else { return }
+    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
+      editor.sectionEdit?.growth = target
+    }
+  }
+
+  private func highlight(_ line: Int) {
+    let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+    guard lines.indices.contains(line - 1) else { return }
+    let value = lines[line - 1]
+    selection = TextSelection(range: value.startIndex..<value.endIndex)
+    focused = true
   }
 
   @discardableResult private func save() -> Bool {
@@ -103,6 +166,7 @@ struct SectionOverlay: View {
         else { return false }
       } catch {
         failure = errorMessage(error)
+        if let line = (error as? ProjectError)?.signatureLine { highlight(line) }
         return false
       }
     }

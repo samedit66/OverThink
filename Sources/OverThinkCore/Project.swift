@@ -2,7 +2,12 @@ import Foundation
 
 public struct ProjectError: Error, CustomStringConvertible {
   public let description: String
-  public init(_ message: String) { description = message }
+  package let signatureLine: Int?
+  public init(_ message: String) { self.init(message, signatureLine: nil) }
+  init(_ message: String, signatureLine: Int?) {
+    description = message
+    self.signatureLine = signatureLine
+  }
 }
 
 public struct Project {
