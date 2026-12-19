@@ -20,6 +20,7 @@ struct OverThinkApp: App {
   var body: some Scene {
     Window("OverThink", id: "project") {
       Workspace(editor: editor)
+        .overlay { Snowfall() }
         .dismissalConfirmationDialog(
           localized("Save changes before closing the project?"), shouldPresent: editor.dirty
         ) {

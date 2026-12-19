@@ -188,7 +188,9 @@ struct Workspace: View {
     .onChange(of: editor.project != nil, initial: true) {
       columns = editor.project == nil ? .detailOnly : .all
     }
-    .sheet(isPresented: $editor.showProposals) { ProposalsPanel(editor: editor) }
+    .sheet(isPresented: $editor.showProposals) {
+      ProposalsPanel(editor: editor).overlay { Snowfall() }
+    }
     .sheet(isPresented: $editor.showExportOptions) {
       Form {
         Picker(localized("PNG scale"), selection: $editor.exportScale) {
@@ -201,18 +203,20 @@ struct Workspace: View {
         Toggle(localized("Transparent background"), isOn: $editor.transparent)
         Button(localized("Done")) { editor.showExportOptions = false }.keyboardShortcut(
           .defaultAction)
-      }.padding(24).frame(width: 380)
+      }.padding(24).frame(width: 380).overlay { Snowfall() }
     }
     .sheet(item: $editor.properties) { target in
       if let project = editor.project,
         let i = project.diagrams.firstIndex(where: { $0.id == editor.current })
       {
-        Properties(editor: editor, project: project, index: i, target: target)
+        Properties(editor: editor, project: project, index: i, target: target).overlay {
+          Snowfall()
+        }
       }
     }
     .onChange(of: editor.current) { editor.fit() }
     .onChange(of: editor.readOnly) { if editor.readOnly { editor.connectionTool = nil } }
-    .sheet(isPresented: $editor.palette) { Palette(editor: editor) }
+    .sheet(isPresented: $editor.palette) { Palette(editor: editor).overlay { Snowfall() } }
     .sheet(
       isPresented: Binding(get: { editor.action != nil }, set: { if !$0 { editor.action = nil } }),
       onDismiss: {
@@ -222,7 +226,7 @@ struct Workspace: View {
         editor.linkTarget = nil
       }
     ) {
-      EditForm(editor: editor)
+      EditForm(editor: editor).overlay { Snowfall() }
     }
     .alert(
       "OverThink",
