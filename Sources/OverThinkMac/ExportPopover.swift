@@ -45,7 +45,7 @@ struct ExportPopover: View {
           Text("PlantUML").tag("puml")
           Text("Mermaid").tag("mmd")
         }
-      }
+      }.foregroundStyle(.primary)
       if graphical {
         DisclosureGroup(localized("Image options")) {
           VStack(alignment: .leading, spacing: 10) {

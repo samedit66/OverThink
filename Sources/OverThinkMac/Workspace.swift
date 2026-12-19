@@ -160,7 +160,11 @@ struct Workspace: View {
         }
         .help(localized("Export"))
         .disabled(editor.preview == nil)
-        .popover(isPresented: $editor.showExportOptions) { ExportPopover(editor: editor) }
+        .popover(isPresented: $editor.showExportOptions) {
+          ExportPopover(editor: editor)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .preferredColorScheme(scheme)
+        }
       }
     }
     .onAppear { editor.undoManager = undo }
