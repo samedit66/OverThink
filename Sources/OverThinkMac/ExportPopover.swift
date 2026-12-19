@@ -18,7 +18,12 @@ func copyExport(_ data: Data, format: String, to board: NSPasteboard) throws {
 }
 
 struct ExportPopover: View {
-  enum Scope { case diagram, selection, all }
+  enum Scope: String, CaseIterable {
+    case diagram = "Current diagram"
+    case selection = "Selected object"
+    case all = "All Diagrams"
+  }
+  @Environment(\.colorScheme) private var scheme
   @Bindable var editor: Editor
   @State private var scope = Scope.diagram
   @State private var format = "png"
@@ -32,20 +37,19 @@ struct ExportPopover: View {
           .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
           .clipShape(RoundedRectangle(cornerRadius: 10))
       }
-      Form {
-        Picker(localized("Scope"), selection: $scope) {
-          Text(localized("Current diagram")).tag(Scope.diagram)
-          Text(localized("Selected object")).tag(Scope.selection).disabled(editor.selection == nil)
-          Text(localized("All Diagrams")).tag(Scope.all)
+      Grid(horizontalSpacing: 10, verticalSpacing: 8) {
+        exportMenu(
+          "Scope", selection: $scope, options: Scope.allCases,
+          disabled: editor.selection == nil ? .selection : nil
+        ) { localized($0.rawValue) }
+        exportMenu("Format", selection: $format, options: ["png", "svg", "pdf", "puml", "mmd"]) {
+          switch $0 {
+          case "puml": "PlantUML"
+          case "mmd": "Mermaid"
+          default: $0.uppercased()
+          }
         }
-        Picker(localized("Format"), selection: $format) {
-          Text("PNG").tag("png")
-          Text("SVG").tag("svg")
-          Text("PDF").tag("pdf")
-          Text("PlantUML").tag("puml")
-          Text("Mermaid").tag("mmd")
-        }
-      }.foregroundStyle(.primary)
+      }
       if graphical {
         DisclosureGroup(localized("Image options")) {
           VStack(alignment: .leading, spacing: 10) {
@@ -87,6 +91,36 @@ struct ExportPopover: View {
     }.padding(18).frame(width: 350)
       .onExitCommand { editor.showExportOptions = false }
       .onChange(of: editor.selection) { scope = .diagram }
+  }
+
+  // Draw the value and chevrons together so both follow the editor's appearance.
+  private func exportMenu<Value: Hashable>(
+    _ title: String, selection: Binding<Value>, options: [Value], disabled: Value? = nil,
+    label: @escaping (Value) -> String
+  ) -> some View {
+    GridRow {
+      Text(localized(title)).gridColumnAlignment(.trailing)
+      Menu {
+        Picker(localized(title), selection: selection) {
+          ForEach(options, id: \.self) { value in
+            Text(label(value)).tag(value).disabled(value == disabled)
+          }
+        }.pickerStyle(.inline)
+      } label: {
+        HStack {
+          Text(label(selection.wrappedValue))
+          Spacer()
+          Image(systemName: "chevron.up.chevron.down").font(.caption)
+        }
+        .foregroundStyle(scheme == .dark ? Color.white : Color.black)
+        .padding(.horizontal, 9).padding(.vertical, 5)
+        .background(.primary.opacity(0.10), in: RoundedRectangle(cornerRadius: 6))
+        .contentShape(Rectangle())
+      }
+      .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+      .accessibilityLabel(localized(title))
+      .accessibilityValue(label(selection.wrappedValue))
+    }
   }
 
   @ViewBuilder private var preview: some View {
