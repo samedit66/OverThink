@@ -7,6 +7,7 @@ struct Workspace: View {
   @Environment(\.undoManager) var undo
   @AppStorage("showArrowBar") var showArrowBar = true
   @AppStorage("sidebarWidth") private var sidebarWidth = 280.0
+  @AppStorage("character") private var character = "off"
   @State private var measuredCanvas = false
   @State private var columns: NavigationSplitViewVisibility = .all
 
@@ -121,6 +122,9 @@ struct Workspace: View {
           }
         }
         .onDisappear { measuredCanvas = false }
+        .overlay {
+          if character == "alina" { Alina(editor: editor) }
+        }
         .safeAreaInset(edge: .bottom) {
           HStack {
             if editor.readOnly {
