@@ -8,21 +8,23 @@ struct SubjectFields: View {
   var body: some View {
     if metadata != true {
       TextField(localized("Name"), text: $item.name)
-      Toggle(localized("Abstract"), isOn: $item.abstract.fallback(false))
-      if item.actor {
-        Toggle(localized("Rectangle"), isOn: $item.rectangle.fallback(false))
-      } else {
-        TextField(
-          localized("Extension points"),
-          text: Binding(
-            get: { item.points?.joined(separator: "\n") ?? "" },
-            set: { item.points = $0.components(separatedBy: "\n") }), axis: .vertical)
+      if item.activity == nil {
+        Toggle(localized("Abstract"), isOn: $item.abstract.fallback(false))
+        if item.actor {
+          Toggle(localized("Rectangle"), isOn: $item.rectangle.fallback(false))
+        } else {
+          TextField(
+            localized("Extension points"),
+            text: Binding(
+              get: { item.points?.joined(separator: "\n") ?? "" },
+              set: { item.points = $0.components(separatedBy: "\n") }), axis: .vertical)
+        }
       }
     }
     if metadata != false {
       TextField(localized("Description"), text: $item.details.optionalText, axis: .vertical)
         .lineLimit(2...6)
-      if !item.actor {
+      if !item.actor && item.activity == nil {
         DisclosureGroup(localized("Scenario")) {
           TextField(
             localized("Preconditions"), text: $item.preconditions.optionalText, axis: .vertical)
@@ -55,9 +57,17 @@ struct LinkFields: View {
   @Binding var link: UseLink
   let subjects: [Subject]
   var body: some View {
-    KindPicker(kind: $link.kind).onChange(of: link.kind) {
-      link.point = nil
-      link.condition = nil
+    if link.kind == .controlFlow {
+      TextField(localized("Condition"), text: $link.condition.optionalText)
+    } else {
+      Picker(localized("Type"), selection: $link.kind) {
+        ForEach(UseLink.Kind.allCases.filter { $0 != .controlFlow }, id: \.self) { kind in
+          Text(localized(kind.rawValue)).tag(kind)
+        }
+      }.onChange(of: link.kind) {
+        link.point = nil
+        link.condition = nil
+      }
     }
     let target = subjects.first { $0.id == link.to }
     Text((subjects.first { $0.id == link.from }?.name ?? "") + " → " + (target?.name ?? ""))

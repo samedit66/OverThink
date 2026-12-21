@@ -72,7 +72,7 @@ struct MetadataLinks: View {
     {
       Text(localized("Class") + " · " + name(linked))
     }
-    if let item = project.subjects[id] {
+    if let item = project.subjects[id], item.activity == nil {
       if item.actor {
         ForEach(
           (project.document.model.links ?? []).filter {

@@ -13,6 +13,9 @@ let usage = """
   Output: render, export, validate [--strict]
   Edit: project create, diagram activate, element reveal and
   \(Project.operations.map{$0.replacingOccurrences(of:".",with:" ")}.joined(separator:", "))
+  Diagram types: class, sequence, useCase, activity
+  Activity: initial, action, decision, merge, fork, join, timeEvent, final
+            container create --type swimlane, relation create --type controlFlow [--label GUARD]
   Options: --diagram NAME|UUID --id UUID --name NAME --type TYPE --fields JSON
            --revision HASH --summary TEXT --dry-run --propose
   """

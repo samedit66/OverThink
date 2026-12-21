@@ -460,3 +460,15 @@
 "The Eiffel programming language" = "Язык программирования Эйфель";
 "Building compilers" = "Создание компиляторов";
 "Embroidery" = "Вышивание";
+"Activity Diagram" = "Диаграмма деятельности";
+"activity" = "Деятельность";
+"initial" = "Начало";
+"action" = "Действие";
+"decision" = "Решение";
+"merge" = "Слияние";
+"fork" = "Разделение потоков";
+"join" = "Синхронизация";
+"timeEvent" = "Событие времени";
+"final" = "Конец";
+"swimlane" = "Дорожка";
+"controlFlow" = "Поток управления";

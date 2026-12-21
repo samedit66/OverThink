@@ -123,7 +123,7 @@ extension Project {
       let d = try diagram()
       let type = try string("type")
       let name = try string("name")
-      guard (op == "container.create") == ["system", "package"].contains(type),
+      guard (op == "container.create") == ["system", "package", "swimlane"].contains(type),
         (op == "sequence.participant.create") == (d.type == .sequence && type != "note")
       else { throw ProjectError("Invalid creation type") }
       let position = o["x"] == nil && o["y"] == nil ? nil : try point()
@@ -135,7 +135,7 @@ extension Project {
       let id =
         type == "note"
         ? view.notes?.last?.id
-        : ["system", "package"].contains(type)
+        : ["system", "package", "swimlane"].contains(type)
           ? view.containers?.last?.id : p.elements(in: view).last?.id
       if let id, let extra = o["fields"] as? JSONObject {
         return try (

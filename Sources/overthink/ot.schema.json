@@ -603,7 +603,8 @@
           "enum": [
             "class",
             "sequence",
-            "useCase"
+            "useCase",
+            "activity"
           ]
         },
         "nodes": {
@@ -796,6 +797,9 @@
           "type": "string",
           "minLength": 1
         },
+        "activity": {
+          "enum": ["initial", "action", "decision", "merge", "fork", "join", "timeEvent", "final"]
+        },
         "actor": {
           "type": "boolean"
         },
@@ -854,6 +858,7 @@
         "kind": {
           "enum": [
             "association",
+            "controlFlow",
             "include",
             "extend",
             "generalization"

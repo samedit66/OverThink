@@ -274,7 +274,7 @@ final class Editor {
   }
   var connectionSource: UUID?
   var connectionPrompt: String {
-    if diagram?.type == .useCase {
+    if diagram?.type == .useCase || diagram?.type == .activity {
       return localized(connectionSource == nil ? "Select source" : "Select target")
     }
     if diagram?.type == .class {

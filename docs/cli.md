@@ -94,7 +94,7 @@ overthink project update Demo.ot --name Services
 
 ### `diagram create`
 
-Создаёт именованную диаграмму типа class, sequence или useCase.
+Создаёт именованную диаграмму типа class, sequence, useCase или activity.
 
 ```sh
 overthink diagram create Demo.ot --type class --name API
@@ -144,7 +144,7 @@ overthink diagram delete Demo.ot --diagram Draft
 
 ### `element create`
 
-Создаёт элемент и размещает его. Типы для классов — class, abstract, interface, enumeration, для вариантов использования — actor и useCase. Для заметки укажите note. Координаты передавайте парой.
+Создаёт элемент и размещает его. Типы для классов — class, abstract, interface, enumeration, для вариантов использования — actor и useCase. Для деятельности доступны initial, action, decision, merge, fork, join, timeEvent и final. Для заметки укажите note. Координаты передавайте парой.
 
 ```sh
 overthink element create Demo.ot --diagram API --type class --name Client --json > result.json
@@ -308,6 +308,20 @@ overthink relation remove Demo.ot --diagram API --id "$edge" --dry-run
 overthink relation delete Demo.ot --diagram API --id "$edge" --dry-run
 ```
 
+## Деятельность
+
+Для потока управления используйте `controlFlow`. Флаг `--label` задаёт условие без скобок. Изменить его можно через `relation update` с полем `condition`.
+
+```sh
+overthink diagram create Demo.ot --type activity --name Checkout
+overthink container create Demo.ot --diagram Checkout --type swimlane --name Store --x 0 --y 0
+overthink element create Demo.ot --diagram Checkout --type decision --name Paid --x 100 --y 70 --json > result.json
+paid=$(plutil -extract refs.created raw result.json)
+overthink element create Demo.ot --diagram Checkout --type action --name Ship --x 60 --y 200 --json > result.json
+ship=$(plutil -extract refs.created raw result.json)
+overthink relation create Demo.ot --diagram Checkout --from "$paid" --to "$ship" --type controlFlow --label yes
+```
+
 ## Последовательности
 
 Подготовьте лист последовательности.
@@ -426,7 +440,7 @@ overthink sequence event delete Demo.ot --diagram Flow --id "$msg" --dry-run
 
 ### `container create`
 
-Создаёт рамку package для классов или system для вариантов использования. Рамка и пакет общей модели имеют разные UUID.
+Создаёт рамку package для классов, system для вариантов использования или swimlane для деятельности. Рамка и пакет общей модели имеют разные UUID.
 
 ```sh
 overthink container create Demo.ot --diagram API --type package --name Services --json > result.json

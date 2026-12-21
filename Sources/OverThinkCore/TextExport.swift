@@ -18,24 +18,58 @@ extension Project {
       ).replacingOccurrences(of: ";", with: ",")
     }
     func key(_ id: UUID) -> String { "E" + id.uuidString.replacingOccurrences(of: "-", with: "") }
-    if diagram.type == .useCase {
-      if mermaid {
+    if diagram.type == .useCase || diagram.type == .activity {
+      let activity = diagram.type == .activity
+      if activity {
+        if mermaid { lines = ["flowchart TD"] }
+        warnings.append(
+          mermaid
+            ? "Activity symbols approximated as a flowchart."
+            : "Activity symbols approximated as a state diagram.")
+      } else if mermaid {
         lines = ["flowchart LR"]
         warnings.append("Use cases approximated as a flowchart.")
       }
-      warnings.append("Scenario descriptions, extension points and linked diagrams omitted.")
+      if !activity {
+        warnings.append("Scenario descriptions, extension points and linked diagrams omitted.")
+      }
       for group in [nil] + (diagram.containers ?? []).map(Optional.some) {
         if let group {
           lines.append(
             mermaid
               ? "subgraph \(key(group.id))[\"\(safe(group.name))\"]"
-              : "rectangle \"\(safe(group.name))\" {")
+              : activity
+                ? "state \"\(safe(group.name))\" as \(key(group.id)) {"
+                : "rectangle \"\(safe(group.name))\" {")
         }
         for node in diagram.nodes where node.container == group?.id {
           guard let item = subjects[node.elementId] else { continue }
           let name = safe(item.name)
           let id = key(item.id)
-          if mermaid {
+          if let kind = item.activity {
+            if mermaid {
+              let shape: String =
+                switch kind {
+                case .initial: "((●))"
+                case .final: "(((●)))"
+                case .decision, .merge: "{\"\(name)\"}"
+                case .fork, .join: "[\"\(name)\"]"
+                case .action: "(\"\(name)\")"
+                case .timeEvent: "(\"⌛ \(name)\")"
+                }
+              lines.append(id + shape)
+            } else {
+              let state: String =
+                switch kind {
+                case .initial: "\(id) <<start>>"
+                case .final: "\(id) <<end>>"
+                case .decision, .merge: "\(id) <<choice>>"
+                case .fork, .join: "\(id) <<\(kind.rawValue)>>"
+                case .action, .timeEvent: "\"\(name)\" as \(id)"
+                }
+              lines.append("state " + state)
+            }
+          } else if mermaid {
             lines.append(item.actor ? "\(id)[\"\(name)\"]" : "\(id)([\"\(name)\"])")
           } else {
             lines.append((item.actor ? "actor" : "usecase") + " \"\(name)\" as \(id)")
@@ -45,6 +79,16 @@ extension Project {
       }
       for id in diagram.relations {
         guard let link = links[id] else { continue }
+        if activity {
+          let guardText = link.condition.map { "[" + safe($0) + "]" } ?? ""
+          let title = safe(diagram.routes?.first { $0.relationId == id }?.label?.title ?? "")
+          let text = [title, guardText].filter { !$0.isEmpty }.joined(separator: " ")
+          let label = text.isEmpty ? "" : mermaid ? "|\"\(text)\"|" : " : \(text)"
+          lines.append(
+            key(link.from) + " -->" + (mermaid ? label : "") + " " + key(link.to)
+              + (mermaid ? "" : label))
+          continue
+        }
         let op: String
         switch link.kind {
         case .association: op = mermaid ? "---" : "--"

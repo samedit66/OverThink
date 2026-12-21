@@ -130,7 +130,9 @@ extension Project {
       index += 1
     }
     if let item = subjects[element] {
-      return try adding(title, kind: item.actor ? "actor" : "useCase", in: diagram, at: point)
+      return try adding(
+        title, kind: item.activity?.rawValue ?? (item.actor ? "actor" : "useCase"), in: diagram,
+        at: point)
     }
     if let p = source.sequence?.participants.first(where: { $0.id == element }) {
       return try adding(title, kind: p.kind.rawValue, in: diagram, at: point)

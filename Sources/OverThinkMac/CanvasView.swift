@@ -128,7 +128,9 @@ final class Board: NSView {
       c.setFillColor(NSColor(Brand.violet).cgColor)
       c.fill(CGRect(x: bounds.maxX - 5, y: bounds.maxY - 5, width: 10, height: 10))
     }
-    if let kind = state.editor.connectionTool, state.editor.diagram?.type == .useCase, let preview {
+    if let kind = state.editor.connectionTool,
+      state.editor.diagram?.type == .useCase || state.editor.diagram?.type == .activity, let preview
+    {
       for (id, rect) in preview.frames
       where !state.editor.accepts(id, kind: kind) && id != state.editor.connectionSource {
         c.setFillColor(NSColor.textBackgroundColor.withAlphaComponent(0.65).cgColor)
@@ -222,7 +224,7 @@ final class Board: NSView {
     if markerClick(p, state: state) { return }
     if !editor.readOnly, let kind = editor.placement, editor.current != nil {
       editor.placement = nil
-      if ["system", "package"].contains(kind) {
+      if ["system", "package", "swimlane"].contains(kind) {
         drawingKind = kind
         start = p
       } else {

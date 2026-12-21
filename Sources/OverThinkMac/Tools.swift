@@ -7,6 +7,7 @@ extension Editor {
       return true
     }
     guard let source = connectionSource, let from = project?.subjects[source] else {
+      if type == .controlFlow { return item.activity != .final }
       return !item.actor || (type != .include && type != .extend)
     }
     return UseLink.allows(type, from: from, to: item)
@@ -14,6 +15,7 @@ extension Editor {
   var defaultElement: String {
     switch diagram?.type {
     case .sequence: "participant"
+    case .activity: "action"
     case .useCase: "useCase"
     default: "class"
     }
@@ -22,6 +24,7 @@ extension Editor {
     switch diagram?.type {
     case .sequence:
       return ["participant", "actor", "boundary", "control", "entity", "database", "queue"]
+    case .activity: return ActivityKind.allCases.map(\.rawValue) + ["swimlane"]
     case .useCase: return ["actor", "useCase", "system"]
     default: return ["class", "interface", "enumeration", "package"]
     }
@@ -33,7 +36,8 @@ extension Editor {
         "synchronous", "asynchronous", "reply", "self", "create", "destroy", "activate",
         "deactivate", "note",
       ]
-    case .useCase: return UseLink.Kind.allCases.map(\.rawValue)
+    case .activity: return ["controlFlow"]
+    case .useCase: return UseLink.Kind.allCases.filter { $0 != .controlFlow }.map(\.rawValue)
     default: return Relation.Kind.allCases.map(\.rawValue)
     }
   }
@@ -48,6 +52,10 @@ extension Editor {
     }
     inlineName = ""
     creation = draft
+    if ActivityKind(rawValue: kind)?.hasTitle == false {
+      inlineName = localized(kind)
+      finishCreation()
+    }
   }
   func finishCreation() {
     guard let creation, let current, let project else { return }
@@ -87,7 +95,7 @@ struct Creation {
     guard isContainer, let point else { return nil }
     return CGRect(origin: point, size: size ?? Container.defaultSize)
   }
-  var isContainer: Bool { kind == "system" || kind == "package" }
+  var isContainer: Bool { kind == "swimlane" || kind == "system" || kind == "package" }
 }
 
 struct ToolGrid: View {
@@ -97,6 +105,10 @@ struct ToolGrid: View {
   let dragging: GestureState<Creation?>
   @State private var hovered: String?
   private static let icons = [
+    "initial": "circle.fill", "final": "smallcircle.filled.circle", "action": "rectangle",
+    "decision": "diamond", "merge": "arrow.triangle.merge", "timeEvent": "hourglass",
+    "fork": "arrow.triangle.branch", "join": "arrow.triangle.pull",
+    "swimlane": "rectangle.split.3x1",
     "interface": "circle",
     "enumeration": "list.number", "package": "folder", "actor": "figure.stand", "useCase": "oval",
     "system": "rectangle.dashed", "Note": "note.text", "database": "cylinder",

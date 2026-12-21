@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, sans-serif" viewBox="-56.0 -8.0 432.0 976.0">
+<rect x="-56.0" y="-8.0" width="100%" height="100%" fill="white"/>
+<ellipse cx="160.0" cy="33.0" rx="9.0" ry="9.0" fill="#19171E" stroke="#19171E" stroke-width="1.8"/>
+<rect x="84.5" y="118.0" width="151.0" height="52.0" rx="16.0" fill="#F1EAFE" stroke="#6E24CC" stroke-width="1.8"/>
+<text x="104.5" y="149.0" font-weight="700" font-size="15.0" fill="#19171E">Check payment</text>
+<polygon points="160.0,246.0 186.0,267.0 160.0,288.0 134.0,267.0 160.0,246.0" stroke="#19171E" stroke-width="1.8" stroke-dasharray="none" fill="#F1EAFE"/>
+<rect x="-16.5" y="364.0" width="141.0" height="52.0" rx="16.0" fill="#F1EAFE" stroke="#6E24CC" stroke-width="1.8"/>
+<text x="3.5" y="395.0" font-weight="700" font-size="15.0" fill="#19171E">Confirm order</text>
+<rect x="204.5" y="364.0" width="132.0" height="52.0" rx="16.0" fill="#F1EAFE" stroke="#6E24CC" stroke-width="1.8"/>
+<text x="224.5" y="395.0" font-weight="700" font-size="15.0" fill="#19171E">Cancel order</text>
+<polygon points="160.0,492.0 186.0,513.0 160.0,534.0 134.0,513.0 160.0,492.0" stroke="#19171E" stroke-width="1.8" stroke-dasharray="none" fill="#F1EAFE"/>
+<rect x="78.0" y="610.0" width="164.0" height="10.0" rx="1.0" fill="#19171E" stroke="#19171E" stroke-width="1.0"/>
+<rect x="-23.5" y="696.0" width="155.0" height="52.0" rx="16.0" fill="#F1EAFE" stroke="#6E24CC" stroke-width="1.8"/>
+<text x="-3.5" y="727.0" font-weight="700" font-size="15.0" fill="#19171E">Notify customer</text>
+<rect x="211.5" y="696.0" width="132.0" height="52.0" rx="16.0" fill="#F1EAFE" stroke="#6E24CC" stroke-width="1.8"/>
+<text x="241.0" y="727.0" font-weight="700" font-size="15.0" fill="#19171E">Log result</text>
+<rect x="78.0" y="824.0" width="164.0" height="10.0" rx="1.0" fill="#19171E" stroke="#19171E" stroke-width="1.0"/>
+<ellipse cx="160.0" cy="923.0" rx="13.0" ry="13.0" fill="#FFFFFF" stroke="#19171E" stroke-width="1.8"/>
+<ellipse cx="160.0" cy="923.0" rx="8.0" ry="8.0" fill="#19171E" stroke="#19171E" stroke-width="1.8"/>
+<polyline points="160.0,42.0 160.0,118.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="166.0,106.0 160.0,118.0 154.0,106.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="160.0,170.0 160.0,246.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="166.0,234.0 160.0,246.0 154.0,234.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="149.3296460176991,279.3816371681416 76.40650406504065,364.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="88.785407342364,358.8267269885813 76.40650406504065,364.0 79.6952276222997,350.99291357129005" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<rect x="76.86807504136988" y="311.1908185840708" width="72.0" height="21.0" rx="4.0" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0.0"/>
+<text x="81.86807504136988" y="326.6908185840708" font-weight="400" font-size="13.0" fill="#6E24CC">[approved]</text>
+<polyline points="170.93286219081273,279.1696113074205 247.14227642276424,364.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="243.5860940256444,351.06347934108965 247.14227642276424,364.0 234.65935045736404,359.08303352234964" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<rect x="176.0375693067885" y="311.08480565371025" width="66.0" height="21.0" rx="4.0" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0.0"/>
+<text x="181.0375693067885" y="326.58480565371025" font-weight="400" font-size="13.0" fill="#6E24CC">[declined]</text>
+<polyline points="76.40650406504065,416.0 149.3296460176991,500.6183628318584" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="146.04092246044007,487.6112764031485 149.3296460176991,500.6183628318584 136.95074274037574,495.44508982043965" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="247.14227642276424,416.0 170.93286219081273,500.8303886925795" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="183.41578815621293,495.91342221492914 170.93286219081273,500.8303886925795 174.48904458793257,487.89386803366915" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="160.0,534.0 160.0,610.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="166.0,598.0 160.0,610.0 154.0,598.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="94.4,620.0 79.75700934579439,696.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="87.91894686232583,685.3518651409631 79.75700934579439,696.0 76.13566396848374,683.0815690713528" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="225.6,620.0 248.9485981308411,696.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="251.1599718142953,682.7670930467971 248.9485981308411,696.0 239.68909677835128,686.2911568813149" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="79.75700934579439,748.0 94.4,824.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="98.02134537731064,811.0815690713528 94.4,824.0 86.23806248346855,813.3518651409631" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="248.9485981308411,748.0 225.6,824.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="234.85950135248981,814.2911568813149 225.6,824.0 223.3886263165458,810.7670930467971" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="160.0,834.0 160.0,910.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="166.0,898.0 160.0,910.0 154.0,898.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+</svg>

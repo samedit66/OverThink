@@ -183,7 +183,9 @@ public struct Diagram: Codable, Sendable {
   package var nesting: Nesting?
   package var crossings: Crossings?
   package var containers: [Container]?
-  public enum Kind: String, Codable, Sendable, CaseIterable { case `class`, sequence, useCase }
+  public enum Kind: String, Codable, Sendable, CaseIterable {
+    case `class`, sequence, useCase, activity
+  }
   public let id: UUID
   public var name: String
   public let type: Kind

@@ -460,3 +460,15 @@
 "The Eiffel programming language" = "The Eiffel programming language";
 "Building compilers" = "Building compilers";
 "Embroidery" = "Embroidery";
+"Activity Diagram" = "Activity Diagram";
+"activity" = "Activity";
+"initial" = "Initial";
+"action" = "Action";
+"decision" = "Decision";
+"merge" = "Merge";
+"fork" = "Fork";
+"join" = "Join";
+"timeEvent" = "Time event";
+"final" = "Final";
+"swimlane" = "Swimlane";
+"controlFlow" = "Control flow";
