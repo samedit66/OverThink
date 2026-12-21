@@ -73,12 +73,7 @@ struct DiagramBrowser: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .overlay(alignment: .topLeading) {
       if let hovered {
-        Text(localized(hovered.titleKey))
-          .font(.callout).fixedSize(horizontal: false, vertical: true)
-          .padding(.horizontal, 8).padding(.vertical, 5)
-          .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
-          .shadow(color: .black.opacity(0.18), radius: 3, y: 1)
-          .offset(y: 34).allowsHitTesting(false).accessibilityHidden(true)
+        ToolHint(title: localized(hovered.titleKey)).offset(y: 34)
       }
     }
     .zIndex(1)

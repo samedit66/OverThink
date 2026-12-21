@@ -97,5 +97,19 @@ struct ToolInset: ViewModifier {
         }
       if position == .bottom || position == .right { tools }
     }
+    .overlayPreferenceValue(HoveredTool.self) { tool in
+      if let tool, dragging == nil {
+        GeometryReader { area in
+          let button = area[tool.bounds]
+          let size = area.size
+          let edge = position
+          ToolHint(title: tool.title).fixedSize()
+            .visualEffect { content, hint in
+              let offset = edge.hintOffset(for: button, hint: hint.size, in: size)
+              return content.offset(x: offset.x, y: offset.y)
+            }
+        }.allowsHitTesting(false)
+      }
+    }
   }
 }

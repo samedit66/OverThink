@@ -186,3 +186,20 @@ import Testing
     #expect(editor.project?.diagrams.count == 2)
   }
 }
+
+@Test func toolHintsStayInsideWorkspace() {
+  let area = CGSize(width: 440, height: 360)
+  let hint = CGSize(width: 210, height: 26)
+  for position in ToolPosition.allCases {
+    for last in [false, true] {
+      let x = position.vertical ? position == .right : last
+      let y = position.vertical ? last : position == .bottom
+      let button = CGRect(
+        x: x ? area.width - 38 : 6, y: y ? area.height - 38 : 6, width: 32, height: 32)
+      let origin = position.hintOffset(for: button, hint: hint, in: area)
+      let frame = CGRect(origin: origin, size: hint)
+      #expect(CGRect(origin: .zero, size: area).contains(frame))
+      #expect(!frame.intersects(button))
+    }
+  }
+}
