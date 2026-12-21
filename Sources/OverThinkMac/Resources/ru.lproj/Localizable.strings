@@ -462,3 +462,15 @@
 "Embroidery" = "Вышивание";
 "Litovkin" = "Литовкин";
 "UML class diagram" = "Диаграмма классов UML";
+"Activity Diagram" = "Диаграмма деятельности";
+"activity" = "Деятельность";
+"initial" = "Начало";
+"action" = "Действие";
+"decision" = "Решение";
+"merge" = "Слияние";
+"fork" = "Разделение потоков";
+"join" = "Синхронизация";
+"timeEvent" = "Событие времени";
+"final" = "Конец";
+"swimlane" = "Дорожка";
+"controlFlow" = "Поток управления";

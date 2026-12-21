@@ -36,7 +36,7 @@ extension Project {
     if let sequence = diagram.sequence {
       return sequence.participants.map { ($0.id, participantName($0)) }
     }
-    if diagram.type == .useCase {
+    if diagram.type == .useCase || diagram.type == .activity {
       return diagram.nodes.compactMap { node in subjects[node.elementId].map { ($0.id, $0.name) } }
     }
     return diagram.nodes.compactMap { node in classes[node.elementId].map { ($0.id, $0.name) } }
@@ -45,9 +45,11 @@ extension Project {
   public func adding(_ name: String, kind: String, in diagram: UUID, at point: CGPoint? = nil)
     throws -> Project
   {
-    if ["system", "package"].contains(kind) {
+    if ["system", "package", "swimlane"].contains(kind) {
       let view = try select(diagram.uuidString)
-      guard kind == (view.type == .class ? "package" : "system") else {
+      guard
+        kind == (view.type == .class ? "package" : view.type == .activity ? "swimlane" : "system")
+      else {
         throw ProjectError("Invalid container")
       }
       let preview = try Preview(project: self, diagram: view)
@@ -64,13 +66,23 @@ extension Project {
       let owner = view.orderedContainers.last { box in
         box.collapsed != true && point.map { bounds[box.id]?.contains($0) == true } == true
       }
-      if view.type == .useCase {
+      if view.type == .activity {
+        guard let activity = ActivityKind(rawValue: kind) else {
+          throw ProjectError("Invalid activity kind")
+        }
+        let item = Subject(id: UUID(), name: name, actor: false, activity: activity)
+        model.subjects = (model.subjects ?? []) + [item]
+        view.nodes.append(
+          Node(
+            container: owner?.id, elementId: item.id, x: point.map { Double($0.x) },
+            y: point.map { Double($0.y) }))
+      } else if view.type == .useCase {
         guard ["actor", "useCase"].contains(kind) else {
           throw ProjectError("Invalid use case kind")
         }
         let actor = kind == "actor"
         let item =
-          model.subjects?.first { $0.name == name && $0.actor == actor }
+          model.subjects?.first { $0.activity == nil && $0.name == name && $0.actor == actor }
           ?? Subject(id: UUID(), name: name, actor: actor)
         if subjects[item.id] == nil { model.subjects = (model.subjects ?? []) + [item] }
         view.nodes.append(
@@ -183,6 +195,15 @@ extension Project {
         }
         try view.sequence?.events.insertEvents(items, at: destination)
       } else {
+        if view.type == .activity {
+          guard kind == "controlFlow" else { throw ProjectError("Expected controlFlow") }
+          let flow = UseLink(
+            id: UUID(), kind: .controlFlow, from: from, to: to,
+            condition: label.isEmpty ? nil : label)
+          model.links = (model.links ?? []) + [flow]
+          view.relations.append(flow.id)
+          return
+        }
         if view.type == .useCase {
           guard let k = UseLink.Kind(rawValue: kind) else { throw ProjectError("Invalid link") }
           let link =

@@ -9,6 +9,8 @@ description: Просмотр, редактирование, проверка и
 
 Сначала выполни `overthink schema capabilities`. Проверь совместимость (OverThink protocol 2, document v4). Версия пакета операций остаётся 1. Используй CLI той же версии, что приложение и skill. Проверь установку через `overthink doctor --json`. В репозитории используй свежую сборку из .build/release или .build/debug.
 
+Для диаграммы деятельности создай `diagram.create` с типом `activity`. Узлы `element.create` имеют типы `initial`, `action`, `decision`, `merge`, `fork`, `join`, `timeEvent`, `final`. Задай каждому имя и отдельный ref. Для дорожек используй `container.create` с типом `swimlane`. Соединяй узлы через `relation.create` с типом `controlFlow`, условие ветви передавай в `label` без скобок.
+
 1. Для известного пути выполни `overthink project inspect FILE --json`, для выделения — `overthink selection inspect --active --json`. Проверь путь, блокировку, диаграмму и ревизию. Вместо FILE можно указать --active для сохранённого проекта. Даже запрос по пути может вернуть несохранённые изменения открытой сессии. При неоднозначности используй UUID. Перед изменением общих объявлений проверь `element references`.
 2. Создавай проект через `overthink project create NEW.ot --name NAME`. В репозитории смотри docs/cli.md. При отдельной установке используй `overthink --help`, `overthink schema operations` и `overthink schema document`. Сохраняй UUID, ручные позиции, закрепления, маршруты и несвязанные данные. Не перезаписывай JSON проекта напрямую и не подменяй блокировки.
 3. Для существующего проекта объедини задачу в одну транзакцию. Подставь revision из inspect вместо HASH. Пример файла PLAN.json для создания листа и класса приведён ниже. Используй ref для временных ссылок.

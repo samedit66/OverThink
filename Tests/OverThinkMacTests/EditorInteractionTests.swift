@@ -7,6 +7,7 @@ import Testing
 @MainActor @Test func defaultToolsAndCreation() throws {
   for (type, tool) in [
     (Diagram.Kind.class, "class"), (.useCase, "useCase"), (.sequence, "participant"),
+    (.activity, "action"),
   ] {
     let editor = Editor()
     defer { editor.discardProject() }
@@ -90,7 +91,8 @@ import Testing
     let revision = editor.revision
     for palette in [OverThinkCore.Preview.Palette.editor, .dark] {
       editor.canvasPalette = palette
-      for kind in editor.elementKinds + ["Note"] {
+      for kind in editor.elementKinds + ["Note"]
+      where ActivityKind(rawValue: kind)?.hasTitle != false {
         editor.begin(kind, at: CGPoint(x: 25, y: 30))
         let draft = try #require(editor.creation)
         let sample = try #require(draft.sample(editor), "Missing preview for \(type) \(kind)")
@@ -202,4 +204,26 @@ import Testing
       #expect(!frame.intersects(button))
     }
   }
+}
+
+@MainActor @Test func activityToolsCreateAndConnectSymbols() throws {
+  let editor = Editor()
+  defer { editor.discardProject() }
+  let project = try Project.empty().addingDiagram("Flow", kind: .activity)
+  editor.reset(project, file: nil)
+  #expect(editor.connectionKinds == ["controlFlow"])
+  for (index, kind) in ["initial", "decision", "fork", "join", "merge", "final"].enumerated() {
+    editor.begin(kind, at: CGPoint(x: 100, y: 80 * index))
+    #expect(editor.creation == nil)
+    #expect(editor.elements.count == index + 1)
+  }
+  let start = try #require(editor.elements.first?.id)
+  let end = try #require(editor.elements.last?.id)
+  #expect(!editor.accepts(end, kind: "controlFlow"))
+  editor.connectionSource = start
+  #expect(editor.accepts(end, kind: "controlFlow"))
+  try editor.connect(
+    try #require(editor.project), from: start, to: end, kind: "controlFlow",
+    diagram: project.diagrams[0].id)
+  #expect(editor.diagram?.relations.count == 1)
 }

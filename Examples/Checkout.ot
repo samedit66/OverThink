@@ -1,0 +1,213 @@
+{
+  "version" : 4,
+  "diagrams" : [
+    {
+      "id" : "C4734C48-0D66-4298-9109-DA21B5D1FF46",
+      "name" : "Checkout",
+      "nodes" : [
+        {
+          "elementId" : "FFB45267-B425-42B5-93EE-E83CABACF849"
+        },
+        {
+          "elementId" : "410162D4-1E0B-4EA2-9851-9B007BC32786"
+        },
+        {
+          "elementId" : "74936F79-D802-4EE2-92F7-D7CEDBFB534B"
+        },
+        {
+          "elementId" : "E9F996FB-0067-44F2-AAD7-4CD2F7BE38B6"
+        },
+        {
+          "elementId" : "E6489597-9C6F-44F4-A41C-03D3F0EBE6AA"
+        },
+        {
+          "elementId" : "7D8C46FE-5C09-407D-90DF-85917B29BFD1"
+        },
+        {
+          "elementId" : "658A6C2D-8B20-4724-B840-6B6F667CB5FA"
+        },
+        {
+          "elementId" : "76FDFE51-E6A7-4C13-8BB4-B8F32B410FB1"
+        },
+        {
+          "elementId" : "DC51C0A8-1DA0-4A6A-ACC2-EDE77302C2CC"
+        },
+        {
+          "elementId" : "FE183420-DDB6-4F56-BBDB-163107B86128"
+        },
+        {
+          "elementId" : "14D51E66-9E1E-47A4-BF4D-7705151BE0F9"
+        }
+      ],
+      "relations" : [
+        "C20AAB2E-FC14-4809-82BB-66732B0A8247",
+        "FE746DED-82DE-4FA3-9734-15572A96D297",
+        "D671CDCA-9788-4740-979A-016DFB285D55",
+        "DC9AA364-98EF-4A06-8FA0-65EFF67ACAE3",
+        "0506743D-17C0-485F-B9C3-44F918A4BB26",
+        "9209CE72-2DAC-4CFF-B6A6-460ACDE8A002",
+        "9C959CE5-6477-4F21-9D96-34B1B891E9C4",
+        "D276EE46-84C8-47F2-B027-A5D6758E9F0B",
+        "887918C1-CA98-47F3-8798-482906D66FC9",
+        "B15803C1-DCB6-4B29-8C59-A8383CB50EF6",
+        "095FB7DA-0F00-433A-81FF-1CEAC305A7DA",
+        "A8D93E97-A6EF-4F68-A56C-EC49AE0AB205"
+      ],
+      "type" : "activity"
+    }
+  ],
+  "id" : "A679174D-9A5D-4798-A4ED-2A4DDC4DD822",
+  "model" : {
+    "classes" : [
+
+    ],
+    "links" : [
+      {
+        "from" : "FFB45267-B425-42B5-93EE-E83CABACF849",
+        "id" : "C20AAB2E-FC14-4809-82BB-66732B0A8247",
+        "kind" : "controlFlow",
+        "to" : "410162D4-1E0B-4EA2-9851-9B007BC32786"
+      },
+      {
+        "from" : "410162D4-1E0B-4EA2-9851-9B007BC32786",
+        "id" : "FE746DED-82DE-4FA3-9734-15572A96D297",
+        "kind" : "controlFlow",
+        "to" : "74936F79-D802-4EE2-92F7-D7CEDBFB534B"
+      },
+      {
+        "condition" : "approved",
+        "from" : "74936F79-D802-4EE2-92F7-D7CEDBFB534B",
+        "id" : "D671CDCA-9788-4740-979A-016DFB285D55",
+        "kind" : "controlFlow",
+        "to" : "E9F996FB-0067-44F2-AAD7-4CD2F7BE38B6"
+      },
+      {
+        "condition" : "declined",
+        "from" : "74936F79-D802-4EE2-92F7-D7CEDBFB534B",
+        "id" : "DC9AA364-98EF-4A06-8FA0-65EFF67ACAE3",
+        "kind" : "controlFlow",
+        "to" : "E6489597-9C6F-44F4-A41C-03D3F0EBE6AA"
+      },
+      {
+        "from" : "E9F996FB-0067-44F2-AAD7-4CD2F7BE38B6",
+        "id" : "0506743D-17C0-485F-B9C3-44F918A4BB26",
+        "kind" : "controlFlow",
+        "to" : "7D8C46FE-5C09-407D-90DF-85917B29BFD1"
+      },
+      {
+        "from" : "E6489597-9C6F-44F4-A41C-03D3F0EBE6AA",
+        "id" : "9209CE72-2DAC-4CFF-B6A6-460ACDE8A002",
+        "kind" : "controlFlow",
+        "to" : "7D8C46FE-5C09-407D-90DF-85917B29BFD1"
+      },
+      {
+        "from" : "7D8C46FE-5C09-407D-90DF-85917B29BFD1",
+        "id" : "9C959CE5-6477-4F21-9D96-34B1B891E9C4",
+        "kind" : "controlFlow",
+        "to" : "658A6C2D-8B20-4724-B840-6B6F667CB5FA"
+      },
+      {
+        "from" : "658A6C2D-8B20-4724-B840-6B6F667CB5FA",
+        "id" : "D276EE46-84C8-47F2-B027-A5D6758E9F0B",
+        "kind" : "controlFlow",
+        "to" : "76FDFE51-E6A7-4C13-8BB4-B8F32B410FB1"
+      },
+      {
+        "from" : "658A6C2D-8B20-4724-B840-6B6F667CB5FA",
+        "id" : "887918C1-CA98-47F3-8798-482906D66FC9",
+        "kind" : "controlFlow",
+        "to" : "DC51C0A8-1DA0-4A6A-ACC2-EDE77302C2CC"
+      },
+      {
+        "from" : "76FDFE51-E6A7-4C13-8BB4-B8F32B410FB1",
+        "id" : "B15803C1-DCB6-4B29-8C59-A8383CB50EF6",
+        "kind" : "controlFlow",
+        "to" : "FE183420-DDB6-4F56-BBDB-163107B86128"
+      },
+      {
+        "from" : "DC51C0A8-1DA0-4A6A-ACC2-EDE77302C2CC",
+        "id" : "095FB7DA-0F00-433A-81FF-1CEAC305A7DA",
+        "kind" : "controlFlow",
+        "to" : "FE183420-DDB6-4F56-BBDB-163107B86128"
+      },
+      {
+        "from" : "FE183420-DDB6-4F56-BBDB-163107B86128",
+        "id" : "A8D93E97-A6EF-4F68-A56C-EC49AE0AB205",
+        "kind" : "controlFlow",
+        "to" : "14D51E66-9E1E-47A4-BF4D-7705151BE0F9"
+      }
+    ],
+    "relations" : [
+
+    ],
+    "subjects" : [
+      {
+        "activity" : "initial",
+        "actor" : false,
+        "id" : "FFB45267-B425-42B5-93EE-E83CABACF849",
+        "name" : "Start"
+      },
+      {
+        "activity" : "action",
+        "actor" : false,
+        "id" : "410162D4-1E0B-4EA2-9851-9B007BC32786",
+        "name" : "Check payment"
+      },
+      {
+        "activity" : "decision",
+        "actor" : false,
+        "id" : "74936F79-D802-4EE2-92F7-D7CEDBFB534B",
+        "name" : "Approved?"
+      },
+      {
+        "activity" : "action",
+        "actor" : false,
+        "id" : "E9F996FB-0067-44F2-AAD7-4CD2F7BE38B6",
+        "name" : "Confirm order"
+      },
+      {
+        "activity" : "action",
+        "actor" : false,
+        "id" : "E6489597-9C6F-44F4-A41C-03D3F0EBE6AA",
+        "name" : "Cancel order"
+      },
+      {
+        "activity" : "merge",
+        "actor" : false,
+        "id" : "7D8C46FE-5C09-407D-90DF-85917B29BFD1",
+        "name" : "Merge"
+      },
+      {
+        "activity" : "fork",
+        "actor" : false,
+        "id" : "658A6C2D-8B20-4724-B840-6B6F667CB5FA",
+        "name" : "Fork"
+      },
+      {
+        "activity" : "action",
+        "actor" : false,
+        "id" : "76FDFE51-E6A7-4C13-8BB4-B8F32B410FB1",
+        "name" : "Notify customer"
+      },
+      {
+        "activity" : "action",
+        "actor" : false,
+        "id" : "DC51C0A8-1DA0-4A6A-ACC2-EDE77302C2CC",
+        "name" : "Log result"
+      },
+      {
+        "activity" : "join",
+        "actor" : false,
+        "id" : "FE183420-DDB6-4F56-BBDB-163107B86128",
+        "name" : "Join"
+      },
+      {
+        "activity" : "final",
+        "actor" : false,
+        "id" : "14D51E66-9E1E-47A4-BF4D-7705151BE0F9",
+        "name" : "End"
+      }
+    ]
+  },
+  "name" : "Checkout"
+}

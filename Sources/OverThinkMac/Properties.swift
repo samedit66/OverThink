@@ -368,7 +368,10 @@ struct Properties: View {
         SubjectFields(item: list[i], diagrams: draft.diagrams, metadata: embedded ? metadata : nil)
         if !metadata, let j = diagram.wrappedValue.nodes.firstIndex(where: { $0.elementId == id }) {
           if !list[i].wrappedValue.actor {
-            Picker(localized("system"), selection: diagram.nodes[j].container) {
+            Picker(
+              localized(list[i].wrappedValue.activity == nil ? "system" : "swimlane"),
+              selection: diagram.nodes[j].container
+            ) {
               Text(localized("None")).tag(UUID?.none)
               ForEach(diagram.wrappedValue.containers ?? [], id: \.id) {
                 Text($0.name).tag(Optional($0.id))

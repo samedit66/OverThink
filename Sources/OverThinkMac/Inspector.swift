@@ -104,7 +104,7 @@ struct DiagramActions: View {
     if let project = editor.project, let diagram = editor.diagram {
       if diagram.type == .useCase {
         let remaining = (project.document.model.subjects ?? []).filter { item in
-          !diagram.nodes.contains { $0.elementId == item.id }
+          item.activity == nil && !diagram.nodes.contains { $0.elementId == item.id }
         }
         if !remaining.isEmpty {
           Menu(localized("Model elements")) {

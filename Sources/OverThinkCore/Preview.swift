@@ -105,7 +105,9 @@ public struct Preview {
     if let sequence = diagram.sequence {
       scene.sequence(sequence, project)
     } else {
-      if diagram.type == .useCase {
+      if diagram.type == .activity {
+        scene.activities(diagram, project)
+      } else if diagram.type == .useCase {
         scene.useCases(diagram, project)
       } else {
         boxes = try scene.classes(diagram, project, expansion: expansion, move: move)
@@ -252,7 +254,7 @@ extension Preview {
       let draft: Project
       if kind == "Note" {
         draft = try empty.addingNote(title, in: id, at: .zero)
-      } else if let size, kind == "package" || kind == "system" {
+      } else if let size, kind == "package" || kind == "system" || kind == "swimlane" {
         draft = try empty.framing(
           Container(
             id: UUID(), name: title, x: 0, y: 0,
@@ -264,13 +266,20 @@ extension Preview {
         project: draft, diagram: draft.diagrams[0], margin: 0, palette: palette)
       guard
         let bounds = preview.frames.values.first ?? preview.containerFrames.values.first
-          ?? preview.noteFrames.values.first,
+          ?? preview.noteFrames.values.first
+      else { throw ProjectError("Missing placement frame") }
+      frame = bounds
+      if ActivityKind(rawValue: kind)?.hasTitle == false {
+        titleFrame = bounds
+        sample = preview
+        return
+      }
+      guard
         let index = preview.scene.shapes.firstIndex(where: { shape in
           if case .text(let value, _, _, _, _) = shape { return value == title }
           return false
         })
       else { throw ProjectError("Invalid placement preview") }
-      frame = bounds
       titleFrame = preview.scene.shapes.remove(at: index).frame
       preview.drawing.remove(at: index)
       sample = preview

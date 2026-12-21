@@ -1,9 +1,20 @@
 import Foundation
 
+package enum ActivityKind: String, Codable, Sendable, CaseIterable {
+  case initial, action, decision, merge, fork, join, timeEvent, final
+
+  package var hasTitle: Bool { self == .action || self == .timeEvent }
+}
+
 package struct Subject: Codable, Sendable {
   package let id: UUID
   package var name: String
   package var actor: Bool
+  package var activity: ActivityKind?
+  package var ellipse: Bool {
+    activity == .initial || activity == .final || (activity == nil && !actor)
+  }
+  package var diamond: Bool { activity == .decision || activity == .merge }
   package var rectangle, abstract: Bool?
   package var details, preconditions, main, alternatives, postconditions: String?
   package var points: [String]?
@@ -12,14 +23,19 @@ package struct Subject: Codable, Sendable {
 
 package struct UseLink: Codable, Sendable {
   package enum Kind: String, Codable, Sendable, CaseIterable {
-    case association, include, extend, generalization
+    case association, include, extend, generalization, controlFlow
   }
   package let id: UUID
   package var kind: Kind
   package var from, to: UUID
   package static func allows(_ kind: Kind, from a: Subject, to b: Subject) -> Bool {
     guard a.id != b.id else { return false }
+    if a.activity != nil || b.activity != nil {
+      return kind == .controlFlow && a.activity != nil && b.activity != nil && a.activity != .final
+        && b.activity != .initial
+    }
     switch kind {
+    case .controlFlow: return false
     case .association: return a.actor != b.actor
     case .include, .extend: return !a.actor && !b.actor
     case .generalization: return a.actor == b.actor
@@ -58,6 +74,11 @@ extension Validator {
     for item in doc.model.subjects ?? [] {
       try register(item.id, item.name)
       subjects[item.id] = item
+      if item.activity != nil {
+        try require(
+          !item.actor && item.points == nil && item.sequences == nil,
+          "Invalid activity node")
+      }
       try require(
         !item.actor || (item.points == nil && item.sequences == nil),
         "Actors cannot own extension points or scenarios")
@@ -70,10 +91,10 @@ extension Validator {
     for edge in doc.model.links ?? [] {
       try register(edge.id)
       guard let a = subjects[edge.from], let b = subjects[edge.to], a.id != b.id else {
-        throw ProjectError("Invalid use case endpoints")
+        throw ProjectError("Invalid link endpoints")
       }
       links[edge.id] = edge
-      try require(UseLink.allows(edge.kind, from: a, to: b), "Invalid use case endpoints")
+      try require(UseLink.allows(edge.kind, from: a, to: b), "Invalid link endpoints")
       if let point = edge.point {
         try require(
           edge.kind == .extend && b.points?.contains(point) == true, "Unknown extension point")

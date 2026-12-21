@@ -385,7 +385,7 @@ struct EditForm: View {
         } else if editor.action == "Element" {
           try editor.apply(project.adding(text, kind: kind, in: diagram, at: editor.pending))
           editor.selection =
-            ["system", "package"].contains(kind)
+            ["system", "package", "swimlane"].contains(kind)
             ? editor.diagram?.containers?.last?.id : editor.elements.last?.id
           if editor.pending != nil, let id = editor.selection {
             editor.reveal(id)

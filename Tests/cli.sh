@@ -95,3 +95,17 @@ check 2 inspect "$doc"
 check 2 apply "$doc" --file "$tmp/batch.json" --dryrun
 cmp "$doc" "$tmp/before"
 echo "Standalone transaction checks passed"
+
+activity="$tmp/Activity.ot"
+check 0 project create "$activity" --name Activity
+check 0 diagram create "$activity" --name Process --type activity
+check 0 container create "$activity" --name Service --type swimlane --x 0 --y 0
+check 0 element create "$activity" --type decision --name Paid --x 100 --y 60
+decision=$(plutil -extract refs.created raw "$tmp/result.json")
+check 0 element create "$activity" --type action --name Ship --x 60 --y 200
+ship=$(plutil -extract refs.created raw "$tmp/result.json")
+check 0 relation create "$activity" --type controlFlow --from "$decision" --to "$ship" --label yes
+check 1 relation create "$activity" --type association --from "$ship" --to "$decision"
+check 0 validate "$activity"
+check 0 render "$activity" --output "$tmp/activity.svg"
+grep -Fq '[yes]' "$tmp/activity.svg"

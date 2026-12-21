@@ -138,10 +138,12 @@ struct Validator {
           diagram.containers?.contains { $0.id == owner } == true
             && subjects[node.elementId]?.actor != true, "Invalid container reference")
       }
-      if diagram.type == .useCase {
+      if diagram.type == .useCase || diagram.type == .activity {
         try require(
-          subjects[node.elementId] != nil && visible.insert(node.elementId.uuidString).inserted,
-          "Invalid use case node")
+          subjects[node.elementId] != nil
+            && (subjects[node.elementId]?.activity != nil) == (diagram.type == .activity)
+            && visible.insert(node.elementId.uuidString).inserted,
+          "Invalid diagram node")
       } else {
         guard let item = classes[node.elementId] else {
           throw ProjectError("Unknown class \(node.elementId)")
@@ -161,10 +163,10 @@ struct Validator {
     let shown = Set(diagram.nodes.map(\.elementId))
     var edges = Set<UUID>()
     for id in diagram.relations {
-      if diagram.type == .useCase {
+      if diagram.type == .useCase || diagram.type == .activity {
         guard edges.insert(id).inserted, let link = links[id], shown.contains(link.from),
           shown.contains(link.to)
-        else { throw ProjectError("Invalid use case link") }
+        else { throw ProjectError("Invalid diagram link") }
         continue
       }
       guard edges.insert(id).inserted, let edge = relations[id], shown.contains(edge.from),

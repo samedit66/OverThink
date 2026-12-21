@@ -462,3 +462,15 @@
 "Embroidery" = "Embroidery";
 "Litovkin" = "Litovkin";
 "UML class diagram" = "UML class diagram";
+"Activity Diagram" = "Activity Diagram";
+"activity" = "Activity";
+"initial" = "Initial";
+"action" = "Action";
+"decision" = "Decision";
+"merge" = "Merge";
+"fork" = "Fork";
+"join" = "Join";
+"timeEvent" = "Time event";
+"final" = "Final";
+"swimlane" = "Swimlane";
+"controlFlow" = "Control flow";

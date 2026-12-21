@@ -6,6 +6,7 @@ extension Diagram.Kind {
     switch self {
     case .class: "square.stack.3d.up"
     case .sequence: "arrow.left.arrow.right"
+    case .activity: "arrow.triangle.branch"
     case .useCase: "oval"
     }
   }
@@ -14,6 +15,7 @@ extension Diagram.Kind {
     switch self {
     case .class: "Class Diagram"
     case .sequence: "Sequence Diagram"
+    case .activity: "Activity Diagram"
     case .useCase: "Use Case Diagram"
     }
   }

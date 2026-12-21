@@ -107,7 +107,7 @@ extension Project {
     if mode == .manual { return self }
     if mode == .automatic {
       let hidden = diagram.projection(self)
-      if let selection, diagram.type == .class {
+      if let selection, diagram.type == .class || diagram.type == .activity {
         let baseline = try Preview(project: self, diagram: diagram)
         for i in diagram.nodes.indices
         where diagram.nodes[i].x == nil && !selection.contains(diagram.nodes[i].elementId) {

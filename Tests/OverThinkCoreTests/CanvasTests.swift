@@ -30,7 +30,9 @@ import Testing
   for kind in Diagram.Kind.allCases {
     var p = try Project.empty().addingDiagram("Test", kind: kind)
     let id = p.diagrams[0].id
-    p = try p.adding("A", kind: kind == .class ? "class" : "actor", in: id, at: .zero)
+    p = try p.adding(
+      "A", kind: kind == .class ? "class" : kind == .activity ? "action" : "actor", in: id,
+      at: .zero)
     let owner = try #require(p.elements(in: p.diagrams[0]).first?.id)
     #expect(throws: ProjectError.self) { try p.addingNote("Invalid", in: id, anchor: UUID()) }
     p = try p.addingNote("Sticky", in: id, anchor: owner)

@@ -53,7 +53,7 @@ enum MCP {
         "sessionId worktree", "workspace"), tool("list_diagrams", "List diagram IDs.", "sessionId"),
       tool("get_diagram", "Read diagram and shared model.", "sessionId diagram"),
       tool(
-        "create_diagram", "Propose adding a class, sequence or useCase diagram.",
+        "create_diagram", "Propose adding a class, sequence, activity or useCase diagram.",
         "sessionId revision name type"),
       tool(
         "propose_changes",

@@ -21,12 +21,14 @@ extension Anchor {
     }
     return ellipse ? Self.port(r, p, true) : p
   }
-  static func port(_ r: CGRect, _ toward: CGPoint, _ ellipse: Bool) -> CGPoint {
+  static func port(_ r: CGRect, _ toward: CGPoint, _ ellipse: Bool, diamond: Bool = false)
+    -> CGPoint
+  {
     let dx = toward.x - r.midX
     let dy = toward.y - r.midY
     let u = abs(dx) / r.width
     let v = abs(dy) / r.height
-    let d = 2 * max(0.00001, ellipse ? hypot(u, v) : max(u, v))
+    let d = 2 * max(0.00001, diamond ? u + v : ellipse ? hypot(u, v) : max(u, v))
     return CGPoint(x: r.midX + dx / d, y: r.midY + dy / d)
   }
   package static func nearest(_ p: CGPoint, in r: CGRect) -> Anchor {
@@ -44,7 +46,8 @@ struct ArrowGeometry {
   let path: [CGPoint]
   init(
     _ a: CGRect, _ b: CGRect, route: Route?, style: Style?, fallback: [CGPoint],
-    useCase: Bool = false, ellipses: (Bool, Bool) = (false, false), lane: Int = 0,
+    useCase: Bool = false, ellipses: (Bool, Bool) = (false, false),
+    diamonds: (Bool, Bool) = (false, false), lane: Int = 0,
     obstacles: [CGRect] = []
   ) {
     let mode = route?.routing ?? style?.arrow?.routing ?? .auto
@@ -69,6 +72,8 @@ struct ArrowGeometry {
       if route?.source == nil { endA = shifted(a, endA, ellipses.0) }
       if route?.target == nil { endB = shifted(b, endB, ellipses.1) }
     }
+    if diamonds.0 { endA = Anchor.port(a, endA, false, diamond: true) }
+    if diamonds.1 { endB = Anchor.port(b, endB, false, diamond: true) }
     let direct = mode == .straight || mode == .polyline || (useCase && mode == .auto)
     let custom = route?.source != nil || route?.target != nil
     if a == b && bend.isEmpty && !fallback.isEmpty {

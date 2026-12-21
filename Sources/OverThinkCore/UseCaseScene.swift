@@ -135,6 +135,10 @@ extension Scene {
         baseline += 20
       }
     }
+    subjectLinks(diagram, project)
+  }
+
+  mutating func subjectLinks(_ diagram: Diagram, _ project: Project) {
     for id in diagram.relations {
       guard let edge = project.links[id], let a = frames[edge.from], let b = frames[edge.to] else {
         continue
@@ -145,21 +149,42 @@ extension Scene {
       }
       let source = endpoint(a, edge.from)
       let target = endpoint(b, edge.to)
-      let route = diagram.routes?.first { $0.relationId == id }
+      var route = diagram.routes?.first { $0.relationId == id }
+      if edge.kind == .controlFlow {
+        func barAnchor(_ id: UUID, _ rect: CGRect, _ other: CGRect) -> Anchor? {
+          guard let kind = project.subjects[id]?.activity, kind == .fork || kind == .join,
+            abs(rect.midY - other.midY) > rect.height
+          else { return nil }
+          let fraction = (other.midX - rect.minX) / rect.width
+          return Anchor(other.midY < rect.midY ? .top : .bottom, min(0.9, max(0.1, fraction)))
+        }
+        var flow = diagram.route(id)
+        flow.source = flow.source ?? barAnchor(edge.from, source, target)
+        flow.target = flow.target ?? barAnchor(edge.to, target, source)
+        route = flow
+      }
       let linkStyle = route?.resolved(project)
       let geometry = ArrowGeometry(
         source, target, route: route, style: linkStyle, fallback: [], useCase: true,
         ellipses: (
-          project.subjects[edge.from]?.actor != true, project.subjects[edge.to]?.actor != true
+          project.subjects[edge.from]?.ellipse == true, project.subjects[edge.to]?.ellipse == true
+        ),
+        diamonds: (
+          project.subjects[edge.from]?.diamond == true, project.subjects[edge.to]?.diamond == true
         ), lane: lane(edge.from, edge.to))
       vertices[id] = geometry.vertices
       let first = shapes.count
       arrow(
         geometry.path,
-        edge.kind == .association
-          ? .association : edge.kind == .generalization ? .generalization : .dependency, id: id,
+        edge.kind == .controlFlow
+          ? .directedAssociation
+          : edge.kind == .association
+            ? .association : edge.kind == .generalization ? .generalization : .dependency, id: id,
         style: linkStyle, crossings: diagram.crossings ?? .normal)
       var label = route?.label?.title ?? ""
+      if edge.kind == .controlFlow, let condition = edge.condition, !condition.isEmpty {
+        label += (label.isEmpty ? "" : " ") + "[" + condition + "]"
+      }
       if [.extend, .include].contains(edge.kind) {
         label = "«" + edge.kind.rawValue + "»" + (label.isEmpty ? "" : " " + label)
         if edge.showCondition != false, let condition = edge.condition {

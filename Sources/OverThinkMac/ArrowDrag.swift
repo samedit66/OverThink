@@ -56,7 +56,7 @@ extension Board {
         context.strokeLineSegments(between: [start, cursor])
       }
       for (key, r) in preview.frames where r.insetBy(dx: -20, dy: -20).contains(cursor) {
-        let ellipse = state.editor.project?.subjects[key]?.actor == false
+        let ellipse = state.editor.project?.subjects[key]?.ellipse == true
         for side in Side.allCases {
           for k in [0.25, 0.5, 0.75] {
             marker(OverThinkCore.Anchor(side, k).point(in: r, ellipse: ellipse), 7, true, false)
