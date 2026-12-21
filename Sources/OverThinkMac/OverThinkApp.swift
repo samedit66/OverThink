@@ -171,7 +171,8 @@ final class Editor {
   var renaming: UUID?
   var inlineName = ""
   var palette = false
-  var preview: OverThinkCore.Preview?
+  var routePreview: OverThinkCore.Preview?
+  var preview: OverThinkCore.Preview? { didSet { routePreview = nil } }
   var file: ProjectFile?
   // Undo can cross a save in both directions. Keep the saved revision independent of Undo.
   private(set) var revision = UUID()
@@ -229,8 +230,10 @@ final class Editor {
     connectionTool = nil
     action = "Element"
   }
+  var markerAnchor: OverThinkCore.Anchor?
   var connectionTool: String? {
     didSet {
+      markerAnchor = nil
       connectionSource = nil
       placement = nil
     }

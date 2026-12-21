@@ -83,18 +83,17 @@ package struct CanvasMove {
     }
   }
 
-  // Reuse the chosen corridor while dragging. Only the final layout searches for detours.
+  // Reuse only stationary routes that the moving nodes do not obstruct.
   func path(_ id: UUID, from: UUID, to: UUID) -> [CGPoint]? {
-    guard var path = base.handles(id), path.count >= 2 else { return nil }
-    let source = ids.contains(from)
-    let target = ids.contains(to)
-    if !source && !target { return path }
-    let last = path.count - 1
-    for i in path.indices {
-      let t = CGFloat(i) / CGFloat(last)
-      let weight = source && target ? 1 : source ? 1 - t : t
-      path[i].x += delta.width * weight
-      path[i].y += delta.height * weight
+    guard !ids.contains(from), !ids.contains(to), let path = base.handles(id) else { return nil }
+    for node in ids {
+      guard let frame = base.frames[node] else { continue }
+      let obstacle = frame.offsetBy(dx: delta.width, dy: delta.height).insetBy(dx: -8, dy: -8)
+      for (a, b) in zip(path, path.dropFirst()) {
+        let segment = CGRect(
+          x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+        if obstacle.intersects(segment.insetBy(dx: -1, dy: -1)) { return nil }
+      }
     }
     return path
   }

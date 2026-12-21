@@ -292,7 +292,35 @@ struct ArrowBar: View {
     let base = editor.project?.appearanceBase(for: id, in: diagram) ?? Style()
     let style = value.local.over(base)
     let color = style.stroke ?? "#19171E"
-    HStack(spacing: 10) {
+    HStack(spacing: 8) {
+      if diagram.type != .sequence {
+        RoutePicker(editor: editor, id: id, diagram: diagram)
+      }
+      if diagram.type == .class,
+        let edge = editor.project?.document.model.relations.first(where: { $0.id == id })
+      {
+        Menu {
+          Picker(
+            localized("Type"),
+            selection: Binding(
+              get: { edge.kind },
+              set: { kind in
+                editor.edit { project in
+                  var copy = project.document
+                  guard let index = copy.model.relations.firstIndex(where: { $0.id == id }) else {
+                    return project
+                  }
+                  copy.model.relations[index].kind = kind
+                  return try Project(document: copy)
+                }
+              })
+          ) {
+            ForEach(Relation.Kind.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
+          }.pickerStyle(.inline)
+        } label: {
+          Image(systemName: "arrow.up.right")
+        }.fixedSize().help(localized(edge.kind.rawValue))
+      }
       Button {
         popup = true
       } label: {

@@ -112,6 +112,20 @@ extension Board {
             actions = menu
           }
           if diagram.type != .sequence {
+            let routing = NSMenuItem(title: localized("Routing"), action: nil, keyEquivalent: "")
+            let choices = NSMenu()
+            let current = editor.routing(id, in: diagram)
+            for mode in Routing.allCases {
+              let item = CanvasAction(mode.rawValue) {
+                if mode != current { editor.setRouting(mode, for: id, in: diagram) }
+              }
+              item.state = mode == current ? .on : .off
+              choices.addItem(item)
+            }
+            routing.submenu = choices
+            actions.addItem(routing)
+            actions.addItem(CanvasAction("Reverse") { editor.reverse(id) })
+            actions.addItem(.separator())
             if let i = preview.nearestSegment(id, at: p),
               preview.labelFrame(id)?.contains(p) != true
             {

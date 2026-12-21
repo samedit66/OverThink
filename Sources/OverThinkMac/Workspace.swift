@@ -47,7 +47,7 @@ struct Workspace: View {
               .offset(
                 x: max(
                   8,
-                  min(editor.viewport.width - 238, p.x * editor.zoom + editor.offset.width - 115)
+                  min(editor.viewport.width - 310, p.x * editor.zoom + editor.offset.width - 151)
                 ),
                 y: max(
                   8,
@@ -363,10 +363,9 @@ struct EditForm: View {
           case "Rename": try editor.apply(project.renamed(id, to: text))
           case "Connect":
             if let target {
-              try editor.apply(
-                project.connecting(
-                  id, target, kind: kind, label: text, in: diagram, destination: destination,
-                  operation: operation))
+              try editor.connect(
+                project, from: id, to: target, kind: kind, diagram: diagram, label: text,
+                destination: destination, operation: operation)
             }
           default: break
           }

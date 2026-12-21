@@ -44,7 +44,8 @@ struct ArrowGeometry {
   let path: [CGPoint]
   init(
     _ a: CGRect, _ b: CGRect, route: Route?, style: Style?, fallback: [CGPoint],
-    useCase: Bool = false, ellipses: (Bool, Bool) = (false, false), lane: Int = 0
+    useCase: Bool = false, ellipses: (Bool, Bool) = (false, false), lane: Int = 0,
+    obstacles: [CGRect] = []
   ) {
     let mode = route?.routing ?? style?.arrow?.routing ?? .auto
     let bend = mode == .straight ? [] : route?.points.map { CGPoint(x: $0.x, y: $0.y) } ?? []
@@ -98,6 +99,13 @@ struct ArrowGeometry {
       return
     } else if direct {
       points = [endA] + (mode == .straight ? [] : bend) + [endB]
+    } else if custom, bend.isEmpty, !useCase, !obstacles.isEmpty,
+      let path = OrthogonalSearch(obstacles: obstacles, existing: [], labels: [])
+        .path(from: a, to: b, limit: .infinity, source: route?.source, target: route?.target)
+    {
+      points = path
+    } else if custom, !useCase, bend.isEmpty, !fallback.isEmpty {
+      points = fallback
     } else if custom || useCase || (lane > 0 && mode != .auto) {
       points = [endA]
       var cursor = endA
@@ -203,5 +211,21 @@ extension Scene {
     }
     parts.append(part)
     return parts
+  }
+}
+
+extension Routing {
+  package var sample: [CGPoint] {
+    let a = CGRect(x: -2, y: 1, width: 4, height: 4)
+    let b = CGRect(x: 32, y: 15, width: 4, height: 4)
+    var route = Route.empty(UUID())
+    route.routing = self
+    if self == .polyline { route.points = [.init(x: 11, y: 17), .init(x: 21, y: 3)] }
+    return ArrowGeometry(
+      a, b, route: route, style: nil,
+      fallback: [
+        CGPoint(x: 2, y: 3), CGPoint(x: 17, y: 3), CGPoint(x: 17, y: 17), CGPoint(x: 32, y: 17),
+      ]
+    ).path
   }
 }
