@@ -154,7 +154,11 @@ struct Workspace: View {
         }
         .onDisappear { measuredCanvas = false }
         .overlay {
-          if character == "alina" { Alina(editor: editor) }
+          switch character {
+          case "alina": Companion<AlinaPose>(editor: editor)
+          case "litovkin": Companion<LitovkinPose>(editor: editor)
+          default: EmptyView()
+          }
         }
         .safeAreaInset(edge: .bottom) {
           HStack {
