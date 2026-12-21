@@ -8,6 +8,8 @@ struct OverThinkApp: App {
   @AppStorage("theme") var theme = Theme.system
   @AppStorage("autosave") var autosave = true
   @State private var editor: Editor
+  @State private var reviewCanvas = Editor()
+  private var canvas: Editor { editor.reviewing ? reviewCanvas : editor }
   init() {
     let model = Editor()
     _editor = State(initialValue: model)
@@ -19,7 +21,7 @@ struct OverThinkApp: App {
   @NSApplicationDelegateAdaptor(Termination.self) private var termination
   var body: some Scene {
     Window("OverThink", id: "project") {
-      Workspace(editor: editor)
+      Workspace(editor: editor, reviewCanvas: reviewCanvas)
         .overlay { Snowfall() }
         .dismissalConfirmationDialog(
           localized("Save changes before closing the project?"), shouldPresent: editor.dirty
@@ -45,7 +47,9 @@ struct OverThinkApp: App {
           }
         }
         .tint(Brand.violet)
-        .onOpenURL { editor.open($0) }
+        .onOpenURL { url in
+          if url.isFileURL { editor.open(url) } else { editor.openSessionLink(url) }
+        }
         .onAppear {
           termination.editor = editor
           NSApplication.shared.setActivationPolicy(.regular)
@@ -54,6 +58,7 @@ struct OverThinkApp: App {
         .task {
           while !Task.isCancelled {
             do { try await Task.sleep(for: .seconds(1)) } catch { break }
+            editor.refreshLibrary()
             editor.refresh()
           }
         }
@@ -61,13 +66,13 @@ struct OverThinkApp: App {
     .defaultSize(width: 1120, height: 720)
     .commands {
       CommandMenu(localized("Diagram")) {
-        Button(localized("Next Diagram")) { editor.cycleDiagram(1) }.keyboardShortcut(
+        Button(localized("Next Diagram")) { canvas.cycleDiagram(1) }.keyboardShortcut(
           "]", modifiers: [.command, .shift])
-        Button(localized("Previous Diagram")) { editor.cycleDiagram(-1) }.keyboardShortcut(
+        Button(localized("Previous Diagram")) { canvas.cycleDiagram(-1) }.keyboardShortcut(
           "[", modifiers: [.command, .shift])
-        Button(localized("Select Next Element")) { editor.cycleElement(1) }.keyboardShortcut(
+        Button(localized("Select Next Element")) { canvas.cycleElement(1) }.keyboardShortcut(
           "]", modifiers: .command)
-        Button(localized("Select Previous Element")) { editor.cycleElement(-1) }.keyboardShortcut(
+        Button(localized("Select Previous Element")) { canvas.cycleElement(-1) }.keyboardShortcut(
           "[", modifiers: .command)
         Divider()
         Button(localized("Add Element…")) { editor.addElement() }
@@ -91,11 +96,12 @@ struct OverThinkApp: App {
         Button(localized("Add Members…")) { editor.action = "Members" }.keyboardShortcut(
           "m", modifiers: [.command, .shift]
         ).disabled(editor.diagram?.type != .class || editor.selection == nil || editor.readOnly)
-        Button(localized("Zoom to Fit")) { editor.fit() }.keyboardShortcut("0")
+        Button(localized("Zoom to Fit")) { canvas.fit() }.keyboardShortcut("0")
       }
       CommandGroup(replacing: .newItem) {
-        Button(localized("New Project")) { editor.newProject() }.keyboardShortcut("n")
+        Button("Новая сессия") { editor.newSession() }.keyboardShortcut("n")
         Button(localized("Open…")) { editor.choose() }.keyboardShortcut("o")
+        Button("Импортировать в сессию…") { editor.choose(importing: true) }
         Button(localized("Command Palette…")) { editor.palette = true }.keyboardShortcut(
           "p", modifiers: [.command, .shift])
       }
@@ -108,14 +114,19 @@ struct OverThinkApp: App {
             .keyboardShortcut("w").disabled(editor.project == nil)
         }
         Divider()
-        Button(localized("Save")) { editor.save() }.keyboardShortcut("s").disabled(!editor.canSave)
-        Button(localized("Save a Copy…")) { editor.save(copy: true) }.keyboardShortcut(
-          "s", modifiers: [.command, .shift])
-        Button(localized("Export")) { editor.showExportOptions.toggle() }
-          .keyboardShortcut("e").disabled(editor.preview == nil)
-        Button(localized("Copy PNG")) { editor.export("png", copy: true) }
-          .keyboardShortcut("c", modifiers: [.command, .shift]).disabled(editor.preview == nil)
-        Button(localized("Revert to Saved")) { editor.revert() }
+        if editor.library == nil {
+          Button(localized("Save")) { editor.save() }.keyboardShortcut("s").disabled(
+            !editor.canSave)
+          Button(localized("Save a Copy…")) { editor.save(copy: true) }.keyboardShortcut(
+            "s", modifiers: [.command, .shift])
+          Button(localized("Revert to Saved")) { editor.revert() }
+        } else {
+          Button("Экспорт .ot…") { editor.save(copy: true) }
+        }
+        Button(localized("Export")) { canvas.showExportOptions.toggle() }
+          .keyboardShortcut("e").disabled(canvas.preview == nil)
+        Button(localized("Copy PNG")) { canvas.export("png", copy: true) }
+          .keyboardShortcut("c", modifiers: [.command, .shift]).disabled(canvas.preview == nil)
         Button(localized("Restore Opening State")) { editor.restoreOpeningState() }
           .disabled(!editor.canRestoreOpeningState)
         Button(localized("Recover Draft…")) { editor.recover() }
@@ -127,7 +138,16 @@ struct OverThinkApp: App {
 
 @MainActor @Observable
 final class Editor {
-  var showProposals = false
+  var library: LibrarySession?
+  var sessions = [LibrarySession]()
+  var browsing = false
+  var discussion = Discussion()
+  var restoredViewport = false
+  var showProposals = false {
+    didSet {
+      if oldValue && !showProposals && library != nil { restoredViewport = true }
+    }
+  }
   var proposals = [PendingProposal]()
   var hasPendingProposals: Bool { !proposals.isEmpty }
   var agentMode = AgentMode.review
@@ -136,6 +156,7 @@ final class Editor {
   var current: UUID? {
     didSet {
       if current != oldValue {
+        restoredViewport = false
         sectionEdit = nil
         creation = nil
         selection = nil
@@ -202,7 +223,7 @@ final class Editor {
   private func scheduleAutosave() {
     pendingSave?.cancel()
     pendingSave = nil
-    guard autosave, file != nil, dirty, !readOnly else { return }
+    guard library == nil, autosave, file != nil, dirty, !readOnly else { return }
     pendingSave = Task { [weak self] in
       do {
         try await Task.sleep(for: .seconds(2))
@@ -297,7 +318,12 @@ final class Editor {
       $0.id == selection
     }?.name ?? ""
   }
-  var readOnly: Bool { locked || project?.unknownField != nil }
+  var viewOnly = false
+  var reviewing: Bool { library != nil && showProposals }
+  var writeProtected: Bool {
+    viewOnly || locked || project?.unknownField != nil || library?.archived != nil
+  }
+  var readOnly: Bool { writeProtected || reviewing }
   func attempt(_ body: () throws -> Void) {
     do { try body() } catch { self.error = errorMessage(error) }
   }
@@ -319,8 +345,13 @@ final class Editor {
     stylesTab = false
     metadata = false
     if file == nil || self.file !== file || project?.document.id != value?.document.id {
+      rememberViewport()
+      library = LibrarySession.at(file?.url)
+      discussion = Discussion()
+      browsing = false
       proposals.removeAll()
       showProposals = false
+      restoredViewport = false
       agentMode = .review
     }
     self.file = file
@@ -336,6 +367,7 @@ final class Editor {
     undoManager?.removeAllActions()
     rebuild()
     fit()
+    if let library { attach(library) }
   }
   func layout(groupByPackage: Bool = false) {
     guard let current, !readOnly else { return }
@@ -405,6 +437,10 @@ final class Editor {
     guard canReplace() else { return }
     attempt { reset(try Project.empty().addingDiagram("Domain", kind: .class), file: nil) }
   }
+  func newSession() {
+    guard canReplace() else { return }
+    attempt { try enter(LibrarySession.create()) }
+  }
   func open(_ url: URL) {
     guard canReplace() else { return }
     attempt {
@@ -412,10 +448,15 @@ final class Editor {
       reset(session.project, file: session)
     }
   }
-  func choose() {
+  func choose(importing: Bool = false) {
     let panel = NSOpenPanel()
     panel.allowedContentTypes = [UTType(filenameExtension: "ot") ?? .json]
-    if panel.runModal() == .OK, let url = panel.url { open(url) }
+    guard panel.runModal() == .OK, let url = panel.url else { return }
+    if !importing {
+      open(url)
+    } else if canReplace() {
+      attempt { try enter(LibrarySession.create(project: ProjectFile(url).project)) }
+    }
   }
   func reclaim() {
     guard let file, let owner = abandonedOwner else { return }
@@ -478,14 +519,27 @@ final class Editor {
     edit { try $0.removingView(id, in: current) }
   }
   func apply(_ change: Project, restoring: UUID? = nil, alreadySaved: Bool = false) throws {
-    guard !readOnly else { throw ProjectError(localized("Read only")) }
+    guard !writeProtected, !reviewing || alreadySaved else {
+      throw ProjectError(localized("Read only"))
+    }
     let value: Project
     if restoring == nil, let project, let current {
       value = try change.arrangingChanges(from: project, in: current, mode: .hybrid)
     } else {
       value = change
     }
-    if let file, !alreadySaved { try file.update { _ in value } }
+    if let file, !alreadySaved {
+      if let library, try LibrarySession.load(library.id).archived != nil {
+        throw ProjectError("Archived session")
+      }
+      try file.update { _ in value }
+      if library != nil {
+        do { try file.save() } catch {
+          file.cancel()
+          throw error
+        }
+      }
+    }
     if let previous = project {
       let previousRevision = revision
       let previousSelection = selectedObjects
@@ -504,7 +558,7 @@ final class Editor {
       }
     }
     revision = restoring ?? UUID()
-    if alreadySaved { savedRevision = revision }
+    if alreadySaved || library != nil { savedRevision = revision }
     project = value
     if let editingStyle, value.document.styles?[editingStyle] == nil { self.editingStyle = nil }
     scheduleAutosave()
@@ -626,6 +680,7 @@ final class Editor {
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard let editor else { return .terminateNow }
     guard editor.confirmClose() else { return .terminateCancel }
+    editor.rememberViewport()
     SessionServer.shared.stop()
     editor.file?.cancel()
     editor.clearDraft()

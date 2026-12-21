@@ -163,7 +163,10 @@ struct Command {
     let url = URL(fileURLWithPath: target).resolvingSymlinksInPath().standardizedFileURL
     let live = livePath == url.path
     if live && session["protocol"] as? Int != 2 { throw ProjectError("session_unavailable") }
-    if !live && (has("propose") || has("proposal") || name.hasPrefix("proposal.")) {
+    if !live
+      && ((has("propose") && LibrarySession.at(url) == nil) || has("proposal")
+        || name.hasPrefix("proposal."))
+    {
       throw ProjectError("session_unavailable")
     }
     func request(_ body: JSONObject) throws -> JSONObject {
@@ -284,6 +287,16 @@ struct Command {
     response["result"] = try encoded(prepared.changes)
     response["applied"] = false
     if has("dry-run") { return response }
+    if let item = LibrarySession.at(url) {
+      guard item.archived == nil, item.mode != "Read only" else { throw ProjectError("read_only") }
+      if !live && (item.mode != "Direct editing" || has("propose")) {
+        guard !file.isLocked else { throw ProjectFile.Failure.locked }
+        let record = try ReviewRecord(summary: summary, base: project, candidate: next)
+        try item.publish(record)
+        response["proposal"] = record.id.uuidString
+        return response
+      }
+    }
     if live {
       let reply = try request([
         "action": "apply", "base": revision, "document": next.object, "summary": summary,

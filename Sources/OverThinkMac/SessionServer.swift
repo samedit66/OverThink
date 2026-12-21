@@ -39,8 +39,8 @@ final class SessionServer {
 }
 
 struct PendingProposal: Identifiable {
-  let id = UUID()
-  let date = Date()
+  var id = UUID()
+  var date = Date()
   let summary: String
   let base: Project
   let candidate: Project
@@ -130,8 +130,14 @@ extension Editor {
         try OverThinkCore.Preview(project: candidate, diagram: $0).warnings
       }
       if agentMode == .review || body["propose"] as? Bool == true {
-        let proposal = PendingProposal(
+        var proposal = PendingProposal(
           summary: summary, base: project, candidate: candidate, warnings: warnings)
+        if let library {
+          let record = try ReviewRecord(summary: summary, base: project, candidate: candidate)
+          try library.publish(record)
+          proposal.id = record.id
+          proposal.date = record.date
+        }
         proposals.insert(proposal, at: 0)
         result["proposal"] = proposal.id.uuidString
       } else {
@@ -161,7 +167,8 @@ extension Editor {
   }
 
   private func commitReviewed(_ candidate: Project, summary: String) throws {
-    guard let file, let project, !readOnly, candidate.document.id == project.document.id else {
+    guard let file, let project, !writeProtected, candidate.document.id == project.document.id
+    else {
       throw ProjectError("read_only")
     }
     // Do not save unrelated unsaved work. For a clean document finish the write
