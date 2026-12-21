@@ -562,6 +562,7 @@ final class Editor {
     opening = baseline
     refresh()
   }
+  private(set) var saveCount = 0
   func save(copy: Bool = false) {
     guard let project, copy || canSave else { return }
     attempt {
@@ -584,6 +585,7 @@ final class Editor {
       pendingSave = nil
       clearDraft()
       savedRevision = revision
+      saveCount += 1
     }
   }
   func export(_ format: String, selected: Bool = false, all: Bool = false, copy: Bool = false) {

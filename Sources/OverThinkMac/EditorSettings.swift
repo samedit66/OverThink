@@ -38,6 +38,7 @@ struct EditorSettings: View {
   @AppStorage("showQuotes") private var quotes = true
   @AppStorage("showGarland") private var garland = false
   @AppStorage("showSnow") private var snow = false
+  @AppStorage("character") private var character = "off"
 
   var body: some View {
     Form {
@@ -59,11 +60,16 @@ struct EditorSettings: View {
           in: 0...512)
       }
       Section(localized("Decor")) {
+        Picker(localized("Show character"), selection: $character) {
+          Text(localized("Disabled")).tag("off")
+          Text(localized("Alina")).tag("alina")
+          Text(localized("Litovkin")).tag("litovkin")
+        }.pickerStyle(.menu)
         Toggle(localized("Show quotes"), isOn: $quotes)
         Toggle(localized("Holiday lights"), isOn: $garland)
         Toggle(localized("Falling snow"), isOn: $snow)
       }
-    }.formStyle(.grouped).frame(width: 460, height: 540)
+    }.formStyle(.grouped).frame(width: 460, height: 590)
       .overlay { Snowfall() }
       .preferredColorScheme(theme.scheme)
       .focusedSceneValue(\.inSettings, true)
