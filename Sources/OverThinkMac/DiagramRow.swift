@@ -2,34 +2,33 @@ import OverThinkCore
 import SwiftUI
 
 struct DiagramRow: View {
-  @Environment(\.colorScheme) var scheme
   let editor: Editor
   let diagram: Diagram
   @State private var name = ""
 
   var body: some View {
     let selected = editor.current == diagram.id
-    if editor.editingDiagram == diagram.id {
+    if editor.editingDiagram == .rename(diagram.id) {
       InlineNameField(
         title: localized("Diagram"), text: $name, commit: finish,
         cancel: { editor.editingDiagram = nil }
       )
       .padding(4)
-      .onDisappear { if editor.editingDiagram == diagram.id { editor.editingDiagram = nil } }
+      .onDisappear {
+        if editor.editingDiagram == .rename(diagram.id) { editor.editingDiagram = nil }
+      }
     } else {
       Button {
         editor.current = diagram.id
       } label: {
-        Label(
-          diagram.name,
-          systemImage: diagram.type == .class
-            ? "square.stack.3d.up" : diagram.type == .useCase ? "oval" : "arrow.left.arrow.right"
-        )
-        .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-        .padding(8).contentShape(Rectangle())
+        Label(diagram.name, systemImage: diagram.type.symbol)
+          .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+          .padding(8).contentShape(Rectangle())
       }.buttonStyle(.plain)
-        .foregroundStyle(selected ? (scheme == .dark ? Color.black : Color.white) : Color.primary)
-        .background(selected ? Brand.violet : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+        .foregroundStyle(.primary)
+        .background(
+          Brand.violet.opacity(selected ? 0.22 : 0), in: RoundedRectangle(cornerRadius: 7)
+        )
         .accessibilityAddTraits(selected ? .isSelected : [])
         .simultaneousGesture(TapGesture(count: 2).onEnded { rename() })
         .contextMenu {
@@ -48,11 +47,11 @@ struct DiagramRow: View {
     guard !editor.readOnly else { return }
     editor.current = diagram.id
     name = diagram.name
-    editor.editingDiagram = diagram.id
+    editor.editingDiagram = .rename(diagram.id)
   }
 
   private func finish() {
-    guard editor.editingDiagram == diagram.id else { return }
+    guard editor.editingDiagram == .rename(diagram.id) else { return }
     editor.editingDiagram = nil
     let value = name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard value != diagram.name, !editor.readOnly else { return }

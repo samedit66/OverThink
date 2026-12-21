@@ -171,6 +171,9 @@ struct Workspace: View {
     .onChange(of: editor.project != nil, initial: true) {
       columns = editor.project == nil ? .detailOnly : .all
     }
+    .onChange(of: editor.editingDiagram) {
+      if editor.editingDiagram == .choose { columns = .all }
+    }
     .sheet(isPresented: $editor.showProposals) {
       ProposalsPanel(editor: editor).overlay { Snowfall() }
     }
@@ -222,7 +225,6 @@ struct EditForm: View {
     self.editor = editor
     let list: [String]
     switch editor.action {
-    case "Diagram": list = ["class", "sequence", "useCase"]
     case "Element": list = editor.elementKinds
     case "Connect": list = editor.connectionKinds
     default: list = []
@@ -242,7 +244,7 @@ struct EditForm: View {
       if !kinds.isEmpty {
         Picker(localized("Kind"), selection: $kind) {
           ForEach(kinds, id: \.self) {
-            Text(localized(editor.action == "Diagram" && $0 == "useCase" ? "Use Case Diagram" : $0))
+            Text(localized($0))
               .tag($0)
           }
         }
@@ -306,11 +308,7 @@ struct EditForm: View {
   func submit() {
     guard let project = editor.project else { return }
     do {
-      if editor.action == "Diagram" {
-        let next = try project.addingDiagram(text, kind: Diagram.Kind(rawValue: kind) ?? .class)
-        try editor.apply(next)
-        editor.current = next.diagrams.last?.id
-      } else if let diagram = editor.current {
+      if let diagram = editor.current {
         if editor.action == "Move Event", let id = editor.event {
           try editor.apply(project.movingEvent(id, in: diagram, to: destination))
         } else if editor.action == "Guard", let id = editor.event {
@@ -392,6 +390,7 @@ struct Palette: View {
       case "Close Project": editor.closeProject()
       case "Save": editor.save()
       case "Zoom to Fit": editor.fit()
+      case "Add Diagram": editor.chooseDiagramKind()
       case "Add Element": editor.addElement()
       case "Arrange Diagram":
         editor.layout()

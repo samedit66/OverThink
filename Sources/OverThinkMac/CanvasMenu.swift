@@ -1,7 +1,7 @@
 import OverThinkCore
 import SwiftUI
 
-private final class CanvasAction: NSMenuItem {
+final class MenuAction: NSMenuItem {
   let run: () -> Void
   init(_ title: String, run: @escaping () -> Void) {
     self.run = run
@@ -39,7 +39,7 @@ extension Board {
     let p = point(event)
     let menu = NSMenu()
     func add(_ title: String, _ action: @escaping () -> Void) {
-      menu.addItem(CanvasAction(title, run: action))
+      menu.addItem(MenuAction(title, run: action))
     }
     editor.connectionTool = nil
     if !editor.readOnly {
@@ -116,7 +116,7 @@ extension Board {
             let choices = NSMenu()
             let current = editor.routing(id, in: diagram)
             for mode in Routing.allCases {
-              let item = CanvasAction(mode.rawValue) {
+              let item = MenuAction(mode.rawValue) {
                 if mode != current { editor.setRouting(mode, for: id, in: diagram) }
               }
               item.state = mode == current ? .on : .off
@@ -124,13 +124,13 @@ extension Board {
             }
             routing.submenu = choices
             actions.addItem(routing)
-            actions.addItem(CanvasAction("Reverse") { editor.reverse(id) })
+            actions.addItem(MenuAction("Reverse") { editor.reverse(id) })
             actions.addItem(.separator())
             if let i = preview.nearestSegment(id, at: p),
               preview.labelFrame(id)?.contains(p) != true
             {
               actions.addItem(
-                CanvasAction("Add bend here") {
+                MenuAction("Add bend here") {
                   editor.selection = nil
                   editor.selectedConnection = id
                   editor.edit {
@@ -139,16 +139,16 @@ extension Board {
                   }
                 })
             }
-            actions.addItem(CanvasAction("Reset route") { editor.resetRoute(id) })
+            actions.addItem(MenuAction("Reset route") { editor.resetRoute(id) })
           }
           actions.addItem(
-            CanvasAction("Relation Properties…") { editor.properties = .relation(id) })
+            MenuAction("Relation Properties…") { editor.properties = .relation(id) })
           actions.addItem(
-            CanvasAction("Remove from Diagram") {
+            MenuAction("Remove from Diagram") {
               editor.edit { try $0.removingRelation(id, in: diagram.id, everywhere: false) }
             })
           actions.addItem(
-            CanvasAction("Delete from Model…") { editor.deleteRelation(id, in: diagram.id) })
+            MenuAction("Delete from Model…") { editor.deleteRelation(id, in: diagram.id) })
         }
       } else {
         add("Add Element…") {

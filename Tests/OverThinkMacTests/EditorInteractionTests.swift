@@ -153,3 +153,36 @@ import Testing
   #expect(editor.diagram?.nodes.last?.x == 700)
   #expect(editor.diagram?.nodes.last?.y == 600)
 }
+
+@MainActor @Test func inlineDiagramCreation() throws {
+  for kind in Diagram.Kind.allCases {
+    let editor = Editor()
+    defer { editor.discardProject() }
+    editor.newProject()
+    let original = editor.current
+    editor.stylesTab = true
+    editor.chooseDiagramKind()
+    #expect(!editor.stylesTab)
+    #expect(editor.editingDiagram == .choose)
+    editor.editingDiagram = .create(kind)
+    editor.finishDiagram(kind, name: "  ")
+    #expect(editor.editingDiagram == nil)
+    #expect(!editor.dirty)
+    #expect(editor.current == original)
+
+    editor.editingDiagram = .create(kind)
+    editor.finishDiagram(kind, name: "  Demo  ")
+    editor.finishDiagram(kind, name: "Duplicate")
+    #expect(editor.project?.diagrams.count == 2)
+    #expect(editor.diagram?.name == "Demo")
+    #expect(editor.diagram?.type == kind)
+    #expect(editor.dirty)
+
+    editor.locked = true
+    editor.chooseDiagramKind()
+    #expect(editor.editingDiagram == nil)
+    editor.editingDiagram = .create(kind)
+    editor.finishDiagram(kind, name: "Locked")
+    #expect(editor.project?.diagrams.count == 2)
+  }
+}

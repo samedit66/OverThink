@@ -45,7 +45,7 @@ struct Welcome: View {
                 Button(localized("New Project")) { editor.newProject() }.buttonStyle(
                   .borderedProminent)
               } else {
-                Button(localized("Add Diagram")) { editor.action = "Diagram" }.disabled(
+                Button(localized("Add Diagram")) { editor.chooseDiagramKind() }.disabled(
                   editor.readOnly)
               }
               Button(localized("Open Project…")) { editor.choose() }
