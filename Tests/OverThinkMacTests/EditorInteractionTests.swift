@@ -153,3 +153,53 @@ import Testing
   #expect(editor.diagram?.nodes.last?.x == 700)
   #expect(editor.diagram?.nodes.last?.y == 600)
 }
+
+@MainActor @Test func inlineDiagramCreation() throws {
+  for kind in Diagram.Kind.allCases {
+    let editor = Editor()
+    defer { editor.discardProject() }
+    editor.newProject()
+    let original = editor.current
+    editor.stylesTab = true
+    editor.chooseDiagramKind()
+    #expect(!editor.stylesTab)
+    #expect(editor.editingDiagram == .choose)
+    editor.editingDiagram = .create(kind)
+    editor.finishDiagram(kind, name: "  ")
+    #expect(editor.editingDiagram == nil)
+    #expect(!editor.dirty)
+    #expect(editor.current == original)
+
+    editor.editingDiagram = .create(kind)
+    editor.finishDiagram(kind, name: "  Demo  ")
+    editor.finishDiagram(kind, name: "Duplicate")
+    #expect(editor.project?.diagrams.count == 2)
+    #expect(editor.diagram?.name == "Demo")
+    #expect(editor.diagram?.type == kind)
+    #expect(editor.dirty)
+
+    editor.locked = true
+    editor.chooseDiagramKind()
+    #expect(editor.editingDiagram == nil)
+    editor.editingDiagram = .create(kind)
+    editor.finishDiagram(kind, name: "Locked")
+    #expect(editor.project?.diagrams.count == 2)
+  }
+}
+
+@Test func toolHintsStayInsideWorkspace() {
+  let area = CGSize(width: 440, height: 360)
+  let hint = CGSize(width: 210, height: 26)
+  for position in ToolPosition.allCases {
+    for last in [false, true] {
+      let x = position.vertical ? position == .right : last
+      let y = position.vertical ? last : position == .bottom
+      let button = CGRect(
+        x: x ? area.width - 38 : 6, y: y ? area.height - 38 : 6, width: 32, height: 32)
+      let origin = position.hintOffset(for: button, hint: hint, in: area)
+      let frame = CGRect(origin: origin, size: hint)
+      #expect(CGRect(origin: .zero, size: area).contains(frame))
+      #expect(!frame.intersects(button))
+    }
+  }
+}

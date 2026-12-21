@@ -23,6 +23,7 @@ struct CanvasView: NSViewRepresentable {
 final class Board: NSView {
   var state: CanvasView?
   var arrowDrag: ArrowDrag?
+  var movingEndpoint: ClassEndpoint?
   var sizing: Container?
   var drawingKind: String?
   var toolSample: OverThinkCore.Preview.Placement?
@@ -44,7 +45,9 @@ final class Board: NSView {
     let previous = hoverPoint
     hoverPoint = point(event)
     guard let state else { return }
-    if state.editor.placement != nil || state.editor.markerAnchor != nil {
+    if state.editor.placement != nil
+      || (state.editor.connectionTool != nil && state.editor.diagram?.type == .class)
+    {
       needsDisplay = true
     } else if let frame = markerFrame(state) {
       let old = previous.flatMap { marker(at: $0, frame: frame, zoom: state.zoom) }
@@ -380,6 +383,10 @@ final class Board: NSView {
       state.editor.offset.height += e.deltaY
       return
     }
+    if let movingEndpoint {
+      moveEndpoint(movingEndpoint, to: point(e), state: state, commit: false)
+      return
+    }
     if let arrowDrag {
       arrowMoved(arrowDrag, event: e, state: state)
       return
@@ -455,6 +462,7 @@ final class Board: NSView {
     marqueeIDs = nil
     movement = nil
     arrowDrag = nil
+    movingEndpoint = nil
     sizing = nil
     drawingKind = nil
     start = nil
@@ -474,6 +482,10 @@ final class Board: NSView {
     guard let state, let diagram = state.editor.current else { return }
     if let marqueeIDs {
       state.editor.selectObjects(marqueeIDs)
+      return
+    }
+    if let movingEndpoint {
+      moveEndpoint(movingEndpoint, to: point(e), state: state, commit: true)
       return
     }
     if let drag = arrowDrag, let p = drag.point, let preview = state.preview,

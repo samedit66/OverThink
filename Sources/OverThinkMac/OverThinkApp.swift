@@ -36,6 +36,14 @@ struct OverThinkApp: App {
         }
         .onChange(of: autosave, initial: true) { editor.autosave = autosave }
         .preferredColorScheme(theme.scheme)
+        // Native pop-up buttons also resolve their labels against the app appearance.
+        .onChange(of: theme, initial: true) {
+          switch theme {
+          case .system: NSApp.appearance = nil
+          case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+          case .light: NSApp.appearance = NSAppearance(named: .aqua)
+          }
+        }
         .tint(Brand.violet)
         .onOpenURL { editor.open($0) }
         .onAppear {
@@ -168,7 +176,7 @@ final class Editor {
     didSet { if selectedConnection != captionEdit?.id { captionEdit = nil } }
   }
   var captionEdit: CaptionEdit?
-  var editingDiagram: UUID?
+  var editingDiagram: DiagramEdit?
   var canvasPalette: OverThinkCore.Preview.Palette = .editor
   var sectionEdit: SectionEdit?
   var creation: Creation?

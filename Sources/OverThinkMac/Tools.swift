@@ -95,6 +95,7 @@ struct ToolGrid: View {
   let vertical: Bool
   let canvas: CGRect
   let dragging: GestureState<Creation?>
+  @State private var hovered: String?
   private static let icons = [
     "interface": "circle",
     "enumeration": "list.number", "package": "folder", "actor": "figure.stand", "useCase": "oval",
@@ -142,6 +143,8 @@ struct ToolGrid: View {
     }.scrollBounceBehavior(.basedOnSize)
       .frame(width: vertical ? 44 : nil, height: vertical ? nil : 44)
       .background(.bar)
+      .onChange(of: editor.current) { hovered = nil }
+      .onChange(of: vertical) { hovered = nil }
   }
 
   private func dropPoint(_ location: CGPoint) -> CGPoint? {
@@ -159,12 +162,24 @@ struct ToolGrid: View {
     _ kind: String, active: Bool, action: @escaping () -> Void,
     @ViewBuilder label: () -> some View
   ) -> some View {
-    Button(action: action) {
+    Button {
+      hovered = nil
+      action()
+    } label: {
       label().font(.system(size: 17)).frame(width: 32, height: 32)
-        .background(Brand.violet.opacity(active ? 0.2 : 0), in: RoundedRectangle(cornerRadius: 6))
+        .background(
+          Brand.violet.opacity(active || hovered == kind ? 0.2 : 0),
+          in: RoundedRectangle(cornerRadius: 6)
+        )
         .contentShape(Rectangle())
     }.buttonStyle(.plain).foregroundStyle(active ? Brand.violet : Color.primary)
-      .help(localized(kind)).accessibilityLabel(localized(kind))
+      .onHover { inside in
+        if inside { hovered = kind } else if hovered == kind { hovered = nil }
+      }
+      .anchorPreference(key: HoveredTool.self, value: .bounds) { bounds in
+        hovered == kind ? HoveredTool(title: localized(kind), bounds: bounds) : nil
+      }
+      .accessibilityLabel(localized(kind))
       .accessibilityAddTraits(active ? .isSelected : [])
   }
 }

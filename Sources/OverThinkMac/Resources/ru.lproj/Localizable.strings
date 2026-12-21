@@ -262,6 +262,8 @@
 "Click the canvas to place the element" = "Щёлкните по холсту, чтобы разместить элемент";
 "Remove or reassign events that reference this participant first." = "Сначала удалите события с этим участником или назначьте им другого участника.";
 "useCase" = "Прецедент";
+"Class Diagram" = "Диаграмма классов";
+"Sequence Diagram" = "Диаграмма последовательности";
 "Use Case Diagram" = "Диаграмма вариантов использования";
 "system" = "Система";
 "package" = "Пакет";

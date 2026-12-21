@@ -209,3 +209,111 @@ import Testing
   #expect(original.routing == nil)
   #expect(original.overrides == nil)
 }
+
+@MainActor @Test func classToolPinsAndEndpointDrag() throws {
+  let editor = Editor()
+  defer { editor.discardProject() }
+  let empty = try Project.empty().addingDiagram("Demo", kind: .class)
+  let diagram = empty.diagrams[0].id
+  let project = try empty.adding("Client", kind: "class", in: diagram, at: CGPoint(x: 40, y: 60))
+    .adding("Server", kind: "class", in: diagram, at: CGPoint(x: 440, y: 140))
+  editor.reset(project, file: nil)
+  let source = editor.elements[0].id
+  let target = editor.elements[1].id
+  let a = try #require(editor.preview?.frames[source])
+  let b = try #require(editor.preview?.frames[target])
+  let board = Board(frame: CGRect(x: 0, y: 0, width: 1400, height: 800))
+  let undo = UndoManager()
+  editor.undoManager = undo
+  undo.groupsByEvent = false
+  let zoom = 1.5
+  func send(_ type: NSEvent.EventType, _ p: CGPoint) throws {
+    board.state = CanvasView(
+      editor: editor, preview: editor.preview, selection: editor.selectedObjects,
+      selectedConnection: editor.selectedConnection, zoom: zoom, offset: .zero)
+    let point = board.convert(CGPoint(x: p.x * zoom, y: p.y * zoom), to: nil)
+    guard
+      let event = NSEvent.mouseEvent(
+        with: type, location: point, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+        eventNumber: 1, clickCount: 1, pressure: 1)
+    else { throw ProjectError("Could not create mouse event") }
+    switch type {
+    case .mouseMoved: board.mouseMoved(with: event)
+    case .leftMouseDown: board.mouseDown(with: event)
+    case .leftMouseDragged: board.mouseDragged(with: event)
+    case .leftMouseUp: board.mouseUp(with: event)
+    default: break
+    }
+  }
+  func click(_ p: CGPoint) throws {
+    try send(.leftMouseDown, p)
+    try send(.leftMouseUp, p)
+  }
+  let start = CGPoint(x: a.maxX + 3, y: a.midY)
+  let finish = CGPoint(x: b.midX, y: b.maxY + 3)
+  for kind in editor.connectionKinds {
+    editor.connectionTool = kind
+    try send(.mouseMoved, start)
+    #expect(board.connectionTarget(at: start, state: try #require(board.state)) == source)
+    try click(start)
+    #expect(editor.markerAnchor?.side == .right)
+    try send(.mouseMoved, finish)
+    #expect(board.connectionTarget(at: finish, state: try #require(board.state)) == target)
+    #expect(!editor.dirty)
+    undo.beginUndoGrouping()
+    try click(finish)
+    undo.endUndoGrouping()
+    let edge = try #require(editor.project?.document.model.relations.first)
+    #expect(edge.kind.rawValue == kind)
+    #expect(editor.diagram?.route(edge.id).source?.side == .right)
+    #expect(editor.diagram?.route(edge.id).target?.side == .bottom)
+    #expect(editor.selectedConnection == edge.id)
+    #expect(editor.connectionTool == nil)
+
+    try click(CGPoint(x: a.midX, y: a.midY))
+    let pin = OverThinkCore.Anchor(.top).point(in: a)
+    try send(.leftMouseDown, start)
+    try send(.leftMouseDragged, pin)
+    #expect(board.dragPreview?.handles(edge.id)?.first == pin)
+    #expect(editor.diagram?.route(edge.id).source?.side == .right)
+    undo.beginUndoGrouping()
+    try send(.leftMouseUp, pin)
+    undo.endUndoGrouping()
+    #expect(editor.diagram?.relations == [edge.id])
+    #expect(editor.diagram?.route(edge.id).source?.side == .top)
+    #expect(editor.diagram?.route(edge.id).target?.side == .bottom)
+    undo.undo()
+    #expect(editor.diagram?.route(edge.id).source?.side == .right)
+    undo.undo()
+    #expect(!editor.dirty)
+  }
+
+  let connected = try project.connecting(source, target, kind: "dependency", label: "", in: diagram)
+  let id = try #require(connected.diagrams[0].relations.first)
+  let manual = try connected.changingRoute(id, in: diagram) {
+    $0.routing = .polyline
+    $0.points = [.init(x: 350, y: 310)]
+    $0.source = OverThinkCore.Anchor(.right)
+    $0.target = OverThinkCore.Anchor(.bottom)
+  }
+  editor.reset(manual, file: nil)
+  editor.selection = target
+  let left = OverThinkCore.Anchor(.left).point(in: b)
+  try send(.leftMouseDown, finish)
+  try send(.leftMouseDragged, left)
+  #expect(board.dragPreview?.handles(id)?.last == left)
+  try send(.leftMouseUp, .zero)
+  #expect(!editor.dirty && board.dragPreview == nil)
+  #expect(editor.diagram?.route(id).target?.side == .bottom)
+
+  try send(.leftMouseDown, finish)
+  try send(.leftMouseDragged, left)
+  undo.beginUndoGrouping()
+  try send(.leftMouseUp, left)
+  undo.endUndoGrouping()
+  let route = try #require(editor.diagram?.route(id))
+  #expect(route.target?.side == .left)
+  #expect(route.source?.side == .right)
+  #expect(route.routing == .polyline)
+  #expect(route.points.map { CGPoint(x: $0.x, y: $0.y) } == [CGPoint(x: 350, y: 310)])
+}

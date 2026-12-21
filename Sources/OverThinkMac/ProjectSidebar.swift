@@ -32,21 +32,10 @@ struct ProjectSidebar: View {
         Text(localized("Diagrams")).tag(false)
         Text(localized("Styles")).tag(true)
       }.labelsHidden().pickerStyle(.segmented).buttonSizing(.flexible).padding(12)
-      if !editor.stylesTab {
-        Button(localized("Add Diagram"), systemImage: "plus") { editor.action = "Diagram" }
-          .buttonSizing(.flexible).padding(.horizontal, 12)
-          .disabled(editor.project == nil || editor.readOnly).padding(.bottom, 12)
-      }
-      ScrollView {
-        if editor.stylesTab {
-          StyleLibrary(editor: editor)
-        } else {
-          LazyVStack(alignment: .leading, spacing: 4) {
-            ForEach(editor.project?.diagrams ?? [], id: \.id) { diagram in
-              DiagramRow(editor: editor, diagram: diagram)
-            }
-          }.padding(.horizontal, 12)
-        }
+      if editor.stylesTab {
+        ScrollView { StyleLibrary(editor: editor) }
+      } else {
+        DiagramBrowser(editor: editor)
       }
     }
   }
