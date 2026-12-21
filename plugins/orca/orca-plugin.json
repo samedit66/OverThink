@@ -1,0 +1,76 @@
+{
+  "manifestVersion": 2,
+  "id": "overthink",
+  "name": "OverThink",
+  "version": "0.1.0",
+  "description": "Локальные сессии OverThink для Git worktree",
+  "engines": {
+    "orca": ">=1.4.276"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "worker.mjs",
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    }
+  ],
+  "contributes": {
+    "panels": [
+      {
+        "id": "sessions",
+        "title": "OverThink",
+        "entry": "panel.tsx",
+        "icon": "blocks",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "create",
+        "title": "OverThink: New Session",
+        "when": "workspace"
+      },
+      {
+        "id": "open",
+        "title": "OverThink: Open",
+        "when": "workspace"
+      },
+      {
+        "id": "review",
+        "title": "OverThink: Review Proposals",
+        "when": "workspace"
+      },
+      {
+        "id": "switch",
+        "title": "OverThink: Switch Session",
+        "when": "workspace"
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.removed"
+      },
+      {
+        "on": "workspace.changed"
+      }
+    ],
+    "mcpServers": [
+      {
+        "name": "overthink",
+        "command": "overthink",
+        "args": [
+          "mcp"
+        ]
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "reviews",
+        "text": "OverThink",
+        "icon": "blocks",
+        "command": "review"
+      }
+    ]
+  }
+}

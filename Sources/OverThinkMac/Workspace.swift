@@ -8,6 +8,8 @@ struct Workspace: View {
   @AppStorage("showArrowBar") var showArrowBar = true
   @AppStorage("sidebarWidth") private var sidebarWidth = 280.0
   @AppStorage("character") private var character = "off"
+  let reviewCanvas: Editor
+  private var canvas: Editor { editor.reviewing ? reviewCanvas : editor }
   @State private var measuredCanvas = false
   @State private var columns: NavigationSplitViewVisibility = .all
 
@@ -18,17 +20,46 @@ struct Workspace: View {
     editor.edit { try $0.renamed(id, to: editor.inlineName) }
   }
 
-  var body: some View {
+  private var layout: some View {
     NavigationSplitView(columnVisibility: $columns) {
-      ProjectSidebar(editor: editor)
-        .onGeometryChange(for: CGFloat.self) {
-          $0.size.width
-        } action: { width in
-          if (225...440).contains(width) { sidebarWidth = width }
+      VStack(spacing: 0) {
+        if editor.browsing || editor.project == nil {
+          SessionLibrary(editor: editor)
+        } else {
+          Button {
+            editor.browsing = true
+          } label: {
+            HStack {
+              Image(systemName: editor.library == nil ? "doc" : "square.stack")
+              Text(
+                editor.library?.name ?? editor.file?.url.lastPathComponent ?? editor.project?.name
+                  ?? "Сессии"
+              )
+              .fontWeight(.semibold).lineLimit(1)
+              Spacer()
+              Image(systemName: "chevron.down")
+            }.padding(12).contentShape(Rectangle())
+          }.buttonStyle(.plain)
+          Divider()
+          if editor.reviewing {
+            DiagramBrowser(editor: reviewCanvas)
+          } else {
+            ProjectSidebar(editor: editor)
+          }
         }
-        .navigationSplitViewColumnWidth(min: 225, ideal: sidebarWidth, max: 440)
+      }
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.width
+      } action: { width in
+        if (225...440).contains(width) { sidebarWidth = width }
+      }
+      .navigationSplitViewColumnWidth(min: 225, ideal: sidebarWidth, max: 440)
     } detail: {
-      if editor.diagram == nil {
+      if editor.showProposals, let library = editor.library {
+        SessionReview(
+          editor: editor, discussion: editor.discussion, item: library, canvas: reviewCanvas
+        ).id(library.id)
+      } else if editor.diagram == nil {
         Welcome(editor: editor)
       } else {
         SectionCanvas(
@@ -118,7 +149,7 @@ struct Workspace: View {
           // Resizing the window or sidebar must preserve the user's pan and zoom.
           if !measuredCanvas, size.width > 0, size.height > 0 {
             measuredCanvas = true
-            editor.fit()
+            if !editor.restoredViewport { editor.fit() }
           }
         }
         .onDisappear { measuredCanvas = false }
@@ -133,7 +164,7 @@ struct Workspace: View {
           HStack {
             if editor.readOnly {
               Label(
-                localized(editor.locked ? "Locked" : "Unknown fields"),
+                editor.library?.archived ?? localized(editor.locked ? "Locked" : "Unknown fields"),
                 systemImage: "lock")
             }
             if editor.abandonedOwner != nil { Button(localized("Unlock…")) { editor.reclaim() } }
@@ -149,73 +180,98 @@ struct Workspace: View {
         .modifier(ToolInset(editor: editor))
       }
     }
-    .onChange(of: scheme, initial: true) {
-      editor.canvasPalette = scheme == .dark ? .dark : .editor
-      editor.rebuild()
-    }
-    .frame(minWidth: 820, minHeight: 500)
-    .navigationTitle(editor.file?.url.lastPathComponent ?? editor.project?.name ?? "OverThink")
-    .toolbar {
-      if editor.project != nil {
-        Button(
-          localized("Agent proposals"),
-          systemImage: editor.hasPendingProposals
-            ? "tray.full.fill" : "tray"
-        ) { editor.showProposals = true }.disabled(editor.file == nil).help(
-          localized("Agent proposals"))
-        Button(localized("Export"), systemImage: "square.and.arrow.up") {
-          editor.showExportOptions.toggle()
-        }
-        .help(localized("Export"))
-        .disabled(editor.preview == nil)
-        .popover(isPresented: $editor.showExportOptions) {
-          ExportPopover(editor: editor)
-            .background(Color(nsColor: .windowBackgroundColor))
-            .preferredColorScheme(scheme)
-        }
+  }
+
+  private var workspace: some View {
+    @Bindable var active = canvas
+    return
+      layout
+      .onChange(of: scheme, initial: true) {
+        editor.canvasPalette = scheme == .dark ? .dark : .editor
+        editor.rebuild()
       }
-    }
-    .onAppear { editor.undoManager = undo }
-    .onChange(of: editor.project != nil, initial: true) {
-      columns = editor.project == nil ? .detailOnly : .all
-    }
-    .onChange(of: editor.editingDiagram) {
-      if editor.editingDiagram == .choose { columns = .all }
-    }
-    .sheet(isPresented: $editor.showProposals) {
-      ProposalsPanel(editor: editor).overlay { Snowfall() }
-    }
-    .sheet(item: $editor.properties) { target in
-      if let project = editor.project,
-        let i = project.diagrams.firstIndex(where: { $0.id == editor.current })
-      {
-        Properties(editor: editor, project: project, index: i, target: target).overlay {
-          Snowfall()
+      .frame(minWidth: 820, minHeight: 500)
+      .navigationTitle(
+        editor.library == nil
+          ? editor.file?.url.lastPathComponent ?? editor.project?.name ?? "OverThink"
+          : active.diagram?.name ?? "OverThink"
+      )
+      .toolbar {
+        if editor.project != nil {
+          Button(
+            localized("Agent proposals"),
+            systemImage: editor.hasPendingProposals || editor.discussion.hasQuestions
+              ? "tray.full.fill" : "tray"
+          ) { editor.showProposals.toggle() }.disabled(editor.file == nil).help(
+            localized("Agent proposals"))
+          Button(localized("Export"), systemImage: "square.and.arrow.up") {
+            active.showExportOptions.toggle()
+          }
+          .help(localized("Export"))
+          .disabled(active.preview == nil)
+          .popover(isPresented: $active.showExportOptions) {
+            ExportPopover(editor: active)
+              .background(Color(nsColor: .windowBackgroundColor))
+              .preferredColorScheme(scheme)
+          }
         }
       }
-    }
-    .onChange(of: editor.current) { editor.fit() }
-    .onChange(of: editor.readOnly) { if editor.readOnly { editor.connectionTool = nil } }
-    .sheet(isPresented: $editor.palette) { Palette(editor: editor).overlay { Snowfall() } }
-    .sheet(
-      isPresented: Binding(get: { editor.action != nil }, set: { if !$0 { editor.action = nil } }),
-      onDismiss: {
-        editor.pending = nil
-        editor.pendingKind = nil
-        editor.noteAnchor = nil
-        editor.linkTarget = nil
+  }
+
+  var body: some View {
+    workspace
+      .onAppear {
+        editor.undoManager = undo
+        editor.refreshLibrary()
+        columns = .all
       }
-    ) {
-      EditForm(editor: editor).overlay { Snowfall() }
-    }
-    .alert(
-      "OverThink",
-      isPresented: Binding(get: { editor.error != nil }, set: { if !$0 { editor.error = nil } })
-    ) {
-      Button("OK") { editor.error = nil }
-    } message: {
-      Text(editor.error ?? "")
-    }
+      .onChange(of: editor.project != nil) { columns = .all }
+      .sheet(
+        isPresented: Binding(
+          get: { editor.library == nil && editor.showProposals },
+          set: { if editor.library == nil { editor.showProposals = $0 } })
+      ) {
+        ProposalsPanel(editor: editor).overlay { Snowfall() }
+      }
+      .onChange(of: editor.editingDiagram) {
+        if editor.editingDiagram == .choose { columns = .all }
+      }
+      .sheet(item: $editor.properties) { target in
+        if let project = editor.project,
+          let i = project.diagrams.firstIndex(where: { $0.id == editor.current })
+        {
+          Properties(editor: editor, project: project, index: i, target: target).overlay {
+            Snowfall()
+          }
+        }
+      }
+      .onChange(of: editor.current) {
+        if !editor.restoredViewport { editor.fit() }
+      }
+      .onChange(of: editor.readOnly) { if editor.readOnly { editor.connectionTool = nil } }
+      .sheet(isPresented: $editor.palette) {
+        Palette(editor: editor, canvas: canvas).overlay { Snowfall() }
+      }
+      .sheet(
+        isPresented: Binding(
+          get: { editor.action != nil }, set: { if !$0 { editor.action = nil } }),
+        onDismiss: {
+          editor.pending = nil
+          editor.pendingKind = nil
+          editor.noteAnchor = nil
+          editor.linkTarget = nil
+        }
+      ) {
+        EditForm(editor: editor).overlay { Snowfall() }
+      }
+      .alert(
+        "OverThink",
+        isPresented: Binding(get: { editor.error != nil }, set: { if !$0 { editor.error = nil } })
+      ) {
+        Button("OK") { editor.error = nil }
+      } message: {
+        Text(editor.error ?? "")
+      }
   }
 }
 
@@ -357,14 +413,15 @@ struct EditForm: View {
 
 struct Palette: View {
   let editor: Editor
+  let canvas: Editor
   @State var query = ""
   @FocusState var focused: Bool
   var commands: [String] {
-    var commands = ["Open Project", "New Project"]
+    var commands = ["Open Project", "New Project", "Новая сессия"]
     if editor.project != nil {
       commands += ["Close Project", "Zoom to Fit", "Export PNG", "Export SVG"]
       if !editor.readOnly {
-        if editor.canSave { commands.append("Save") }
+        if editor.library == nil && editor.canSave { commands.append("Save") }
         commands.append("Add Diagram")
         if editor.diagram != nil {
           commands += ["Add Element", "Add Note", "Arrange Diagram"]
@@ -394,17 +451,18 @@ struct Palette: View {
       await Task.yield()
       switch command {
       case "New Project": editor.newProject()
+      case "Новая сессия": editor.newSession()
       case "Open Project": editor.choose()
       case "Close Project": editor.closeProject()
       case "Save": editor.save()
-      case "Zoom to Fit": editor.fit()
+      case "Zoom to Fit": canvas.fit()
       case "Add Diagram": editor.chooseDiagramKind()
       case "Add Element": editor.addElement()
       case "Arrange Diagram":
         editor.layout()
       case "Duplicate": editor.duplicate()
-      case "Export PNG": editor.export("png")
-      case "Export SVG": editor.export("svg")
+      case "Export PNG": canvas.export("png")
+      case "Export SVG": canvas.export("svg")
       default: editor.action = command.replacingOccurrences(of: "Add ", with: "")
       }
     }

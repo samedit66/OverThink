@@ -42,13 +42,13 @@ struct Welcome: View {
             }
             HStack(spacing: 10) {
               if editor.project == nil {
-                Button(localized("New Project")) { editor.newProject() }.buttonStyle(
+                Button("Новая сессия") { editor.newSession() }.buttonStyle(
                   .borderedProminent)
               } else {
                 Button(localized("Add Diagram")) { editor.chooseDiagramKind() }.disabled(
                   editor.readOnly)
               }
-              Button(localized("Open Project…")) { editor.choose() }
+              Button("Открыть файл…") { editor.choose() }
             }.controlSize(.large).padding(.top, 12)
           }.padding(20).frame(maxWidth: .infinity, minHeight: viewport.size.height)
         }.scrollBounceBehavior(.basedOnSize)

@@ -3,6 +3,7 @@ import OverThinkCore
 
 let usage = """
   Usage: overthink GROUP ACTION FILE|--active [options] [--json]
+         overthink mcp  (JSON-RPC over stdio, managed sessions)
          overthink apply FILE|--active (--file PATH | --stdin) [--dry-run | --propose]
          overthink schema document|operations|responses|capabilities
          overthink doctor | skill path|install|uninstall | --version
@@ -25,6 +26,10 @@ func respond(_ obj: JSONObject) throws {
 }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
+if arguments == ["mcp"] {
+  MCP.serve()
+  exit(0)
+}
 do {
   let args = arguments.filter { $0 != "--json" }
   let json = arguments.contains("--json")
