@@ -29,6 +29,7 @@ struct EditorSettings: View {
   @AppStorage("theme") var theme = Theme.system
   @AppStorage("toolPosition") var position = ToolPosition.top
   @AppStorage("doubleClickCreation") var create = true
+  @AppStorage("autosave") var autosave = true
   @AppStorage("showArrowBar") var arrows = true
 
   var body: some View {
@@ -40,8 +41,9 @@ struct EditorSettings: View {
         ForEach(ToolPosition.allCases, id: \.self) { Text(localized($0.rawValue)) }
       }
       Toggle(localized("Double-click empty canvas to create an element"), isOn: $create)
+      Toggle(localized("Autosave projects"), isOn: $autosave)
       Toggle(localized("Quick arrow bar"), isOn: $arrows)
-    }.formStyle(.grouped).frame(width: 460, height: 230)
+    }.formStyle(.grouped).frame(width: 460, height: 270)
       .preferredColorScheme(theme.scheme)
       .focusedSceneValue(\.inSettings, true)
   }

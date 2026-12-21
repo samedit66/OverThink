@@ -434,3 +434,5 @@
 "Deselect" = "Снять выделение";
 "Close Window" = "Закрыть окно";
 "Settings…" = "Настройки…";
+"Restore Opening State" = "Вернуть к состоянию при открытии";
+"Autosave projects" = "Автосохранение проектов";
