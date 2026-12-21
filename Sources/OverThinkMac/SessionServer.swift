@@ -66,7 +66,12 @@ extension Editor {
           "name": diagram.name, "id": diagram.id.uuidString, "type": diagram.type.rawValue,
         ]
       }
-      if let id = selection ?? selectedConnection ?? selectedNote {
+      if !group.isEmpty {
+        let objects = elements + (diagram?.notes ?? []).map { (id: $0.id, name: $0.text) }
+        result["selection"] = objects.filter { group.contains($0.id) }.map {
+          ["id": $0.id.uuidString, "name": $0.name]
+        }
+      } else if let id = selection ?? selectedConnection ?? selectedNote {
         result["selection"] = [["id": id.uuidString, "name": selectedName]]
       } else {
         result["selection"] = [String]()

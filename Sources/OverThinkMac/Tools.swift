@@ -69,6 +69,7 @@ extension Editor {
       }
       try apply(next)
       if creation.kind == "Note" {
+        selection = nil
         selectedNote = diagram?.notes?.last?.id
       } else {
         selection = creation.isContainer ? diagram?.containers?.last?.id : elements.last?.id

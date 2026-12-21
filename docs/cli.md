@@ -626,7 +626,7 @@ overthink selection set --active --id "$client"
 
 ### `selection inspect`
 
-Показывает контекст с текущим выделением.
+Показывает контекст с текущим выделением. Если на холсте выделена группа, массив `selection` содержит все её объекты с полями `id` и `name`.
 
 ```sh
 overthink selection inspect --active

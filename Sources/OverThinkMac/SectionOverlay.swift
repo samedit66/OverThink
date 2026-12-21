@@ -53,7 +53,7 @@ struct SectionCanvas: View, Animatable {
 
   var body: some View {
     CanvasView(
-      editor: editor, preview: preview, selection: editor.selection,
+      editor: editor, preview: preview, selection: editor.selectedObjects,
       selectedConnection: editor.selectedConnection, zoom: editor.zoom, offset: editor.offset
     )
     .overlay(alignment: .topLeading) {

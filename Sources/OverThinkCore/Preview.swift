@@ -94,8 +94,11 @@ public struct Preview {
       project: project, diagram: fixed, margin: 32, palette: scene.palette, expansion: expansion)
   }
 
-  private init(
-    project: Project, diagram: Diagram, margin: Double, palette: Palette, expansion: Expansion?
+  var canvasPalette: Palette { scene.palette }
+
+  init(
+    project: Project, diagram: Diagram, margin: Double, palette: Palette, expansion: Expansion?,
+    move: CanvasMove? = nil
   ) throws {
     scene.palette = palette
     guard margin.isFinite, margin >= 0 else { throw ProjectError("Invalid margin") }
@@ -105,7 +108,7 @@ public struct Preview {
       if diagram.type == .useCase {
         scene.useCases(diagram, project)
       } else {
-        boxes = try scene.classes(diagram, project, expansion: expansion)
+        boxes = try scene.classes(diagram, project, expansion: expansion, move: move)
       }
       scene.backgrounds(diagram, project)
     }

@@ -4,7 +4,7 @@ import SwiftUI
 struct CanvasView: NSViewRepresentable {
   let editor: Editor
   let preview: OverThinkCore.Preview?
-  let selection: UUID?
+  let selection: Set<UUID>
   let selectedConnection: UUID?
   let zoom: Double
   let offset: CGSize
@@ -45,7 +45,12 @@ final class Board: NSView {
     if state?.editor.placement != nil { needsDisplay = true }
   }
   var start: CGPoint?
-  var original: CGPoint?
+  var marqueeBase: Set<UUID>?
+  var marqueeIDs: Set<UUID>?
+  var panning = false
+  var movement: CanvasMove? { didSet { dragPreview = nil } }
+  var dragRevision: UUID?
+  var dragDiagram: UUID?
   var ghost: CGRect?
   var dragPreview: OverThinkCore.Preview?
   var draggedID: UUID?
@@ -64,6 +69,13 @@ final class Board: NSView {
     defer { c.restoreGState() }
     c.translateBy(x: state.offset.width, y: state.offset.height)
     c.scaleBy(x: state.zoom, y: state.zoom)
+    // Mouse events can arrive faster than the display refreshes.
+    if dragPreview == nil, let move = movement, dragRevision == state.editor.revision,
+      dragDiagram == state.editor.current, let project = state.editor.project,
+      let diagram = state.editor.diagram
+    {
+      dragPreview = try? move.preview(in: diagram, project: project)
+    }
     let preview = dragPreview ?? state.preview
     if let id = state.selectedConnection, let points = preview?.connectionPoints(id) {
       c.saveGState()
@@ -100,7 +112,7 @@ final class Board: NSView {
         }
       }
     }
-    if let id = state.selection, let bounds = preview?.containerFrames[id] {
+    if let id = state.selection.first, let bounds = preview?.containerFrames[id] {
       c.stroke(bounds)
       c.setFillColor(NSColor(Brand.violet).cgColor)
       c.fill(CGRect(x: bounds.maxX - 5, y: bounds.maxY - 5, width: 10, height: 10))
@@ -124,9 +136,13 @@ final class Board: NSView {
         CGPoint(x: rect.minX, y: dropY), CGPoint(x: rect.maxX, y: dropY),
       ])
     }
-    if let id = draggedID ?? state.selection,
-      let frame = preview?.frames[id] ?? preview?.noteFrames[id]
-    {
+    if marqueeBase != nil, let ghost {
+      c.setFillColor(NSColor(Brand.violet).withAlphaComponent(0.10).cgColor)
+      c.fill(ghost)
+      c.stroke(ghost)
+    }
+    for id in marqueeIDs ?? state.selection {
+      guard let frame = preview?.frames[id] ?? preview?.noteFrames[id] else { continue }
       c.setStrokeColor(NSColor(Brand.violet).cgColor)
       c.stroke(frame.insetBy(dx: -4, dy: -4), width: 2 / state.zoom)
     }
@@ -151,11 +167,7 @@ final class Board: NSView {
         editor.removeFromDiagram(id)
       }
     case 53:
-      arrowDrag = nil
-      dragPreview = nil
-      moving = nil
-      dropY = nil
-      needsDisplay = true
+      resetGesture()
       editor.selection = nil
       editor.creation = nil
       editor.selectedConnection = nil
@@ -166,15 +178,15 @@ final class Board: NSView {
     case 36:
       if let id = editor.selection, !editor.readOnly { editor.properties = .element(id) }
     case 123...126:
-      guard let id = editor.selection, let current = editor.current,
-        let rect = state.preview?.frames[id]
+      let ids = editor.selectedObjects
+      guard !ids.isEmpty, let current = editor.current, let preview = editor.preview,
+        ids.allSatisfy({ preview.frames[$0] != nil || preview.noteFrames[$0] != nil })
       else { return }
       let amount: CGFloat = e.modifierFlags.contains(.shift) ? 10 : 1
       let dx: CGFloat = e.keyCode == 123 ? -amount : e.keyCode == 124 ? amount : 0
       let dy: CGFloat = e.keyCode == 126 ? -amount : e.keyCode == 125 ? amount : 0
-      editor.edit {
-        try $0.positioned(id, in: current, at: CGPoint(x: rect.minX + dx, y: rect.minY + dy))
-      }
+      let move = CanvasMove(ids, by: CGSize(width: dx, height: dy), from: preview)
+      editor.edit { try move.apply(to: $0, in: current) }
     default: super.keyDown(with: e)
     }
   }
@@ -187,7 +199,11 @@ final class Board: NSView {
     let p = point(e)
     let hit = state.preview?.frames.first { $0.value.contains(p) }
     let editor = state.editor
-    if !space, !editor.readOnly, let kind = editor.placement, editor.current != nil {
+    if space {
+      panning = true
+      return
+    }
+    if !editor.readOnly, let kind = editor.placement, editor.current != nil {
       editor.placement = nil
       if ["system", "package"].contains(kind) {
         drawingKind = kind
@@ -197,7 +213,7 @@ final class Board: NSView {
       }
       return
     }
-    if !space, !editor.readOnly, let kind = editor.connectionTool {
+    if !editor.readOnly, let kind = editor.connectionTool {
       guard let diagram = editor.diagram, note(at: p) == nil,
         let id = diagram.type != .sequence ? hit?.key : participant(at: p)
       else { return }
@@ -225,28 +241,45 @@ final class Board: NSView {
       }
       return
     }
-    if !space, let note = note(at: p) {
-      editor.selection = nil
+    let noteID = note(at: p)
+    if let id = noteID ?? hit?.key, e.clickCount == 1 {
+      if e.modifierFlags.contains(.shift) {
+        var ids = editor.selectedObjects.filter { state.preview?.containerFrames[$0] == nil }
+        ids.formSymmetricDifference([id])
+        editor.selectObjects(ids)
+        return
+      }
+      if editor.group.contains(id) {
+        if editor.readOnly {
+          editor.selectObjects([id])
+        } else {
+          beginMove(id, at: p, editor: editor)
+        }
+        return
+      }
+    }
+    if let noteID {
+      editor.selectObjects([noteID])
       guard !editor.readOnly else { return }
-      editor.selectedNote = note
       if e.clickCount == 2 {
-        editor.properties = .note(note)
+        editor.properties = .note(noteID)
       } else {
-        draggedID = note
-        start = p
-        original = state.preview?.noteFrames[note]?.origin
+        beginMove(noteID, at: p, editor: editor)
       }
       return
     }
-    guard !space else { return }
     if !editor.readOnly, let id = state.selectedConnection,
       let h = state.preview?.arrowHandle(id, at: p, tolerance: 8 / state.zoom, zoom: state.zoom)
     {
       arrowDown(id, at: p, double: e.clickCount == 2, state: state, handle: h)
       return
     }
-    editor.selection = hit?.key
+    let additive = e.modifierFlags.contains(.shift)
+    let previous: Set<UUID> =
+      additive ? editor.selectedObjects.filter { state.preview?.containerFrames[$0] == nil } : []
+    if let hit { editor.selection = hit.key }
     if hit == nil, let id = state.preview?.relations(at: p, tolerance: 5 / state.zoom).first {
+      editor.selection = nil
       editor.selectedConnection = id
       guard !editor.readOnly else { return }
       arrowDown(id, at: p, double: e.clickCount == 2, state: state)
@@ -274,7 +307,17 @@ final class Board: NSView {
       sizing = box
       return
     }
-    guard !editor.readOnly, editor.current != nil else { return }
+    guard editor.current != nil else { return }
+    if hit == nil, e.clickCount == 1,
+      state.preview?.messageFrames.values.contains(where: { $0.contains(p) }) != true
+    {
+      start = p
+      if !additive { editor.selection = nil }
+      marqueeBase = previous
+      return
+    }
+    guard !editor.readOnly else { return }
+    if hit == nil { editor.selection = nil }
     if let message = state.preview?.messageFrames.first(where: { $0.value.contains(p) }) {
       if e.clickCount == 2 { editor.properties = .event(message.key) } else { moving = message.key }
       return
@@ -302,18 +345,28 @@ final class Board: NSView {
       editor.renaming = hit.key
     } else {
       link = !hit.value.insetBy(dx: 8, dy: 8).contains(p)
-      draggedID = hit.key
-      start = p
-      original = hit.value.origin
+      beginMove(hit.key, at: p, editor: editor)
     }
   }
+  func beginMove(_ id: UUID, at point: CGPoint, editor: Editor) {
+    draggedID = id
+    start = point
+    dragRevision = editor.revision
+    dragDiagram = editor.current
+  }
+
   override func mouseDragged(with e: NSEvent) {
     guard let state else { return }
+    if panning {
+      state.editor.offset.width += e.deltaX
+      state.editor.offset.height += e.deltaY
+      return
+    }
     if let arrowDrag {
       arrowMoved(arrowDrag, event: e, state: state)
       return
     }
-    if let start, drawingKind != nil || sizing != nil {
+    if let start, drawingKind != nil || sizing != nil || marqueeBase != nil {
       let p = point(e)
       if let box = sizing {
         var rect = box.rect
@@ -327,6 +380,12 @@ final class Board: NSView {
         ghost = CGRect(
           x: min(start.x, p.x), y: min(start.y, p.y), width: abs(p.x - start.x),
           height: abs(p.y - start.y))
+        if let marqueeBase, let ghost, let preview = state.preview {
+          var ids = marqueeBase
+          for (id, frame) in preview.frames where ghost.intersects(frame) { ids.insert(id) }
+          for (id, frame) in preview.noteFrames where ghost.intersects(frame) { ids.insert(id) }
+          marqueeIDs = ids
+        }
       }
       needsDisplay = true
       return
@@ -336,9 +395,13 @@ final class Board: NSView {
       needsDisplay = true
       return
     }
-    if let start, let original, let id = draggedID,
-      let frame = state.preview?.frames[id] ?? state.preview?.noteFrames[id]
+    if let start, let id = draggedID, let preview = state.preview,
+      let frame = preview.frames[id] ?? preview.noteFrames[id],
+      dragRevision == state.editor.revision, dragDiagram == state.editor.current
     {
+      let original = frame.origin
+      let ids = state.editor.selectedObjects
+      guard ids.contains(id) else { return }
       if link {
         linkEnd = point(e)
         needsDisplay = true
@@ -350,8 +413,8 @@ final class Board: NSView {
         height: frame.height)
       guideX = nil
       guideY = nil
-      for item in state.editor.elements where item.id != id {
-        guard let target = state.preview?.frames[item.id], let rect = ghost else { continue }
+      for (key, target) in preview.frames where !ids.contains(key) {
+        guard let rect = ghost else { continue }
         if abs(target.minX - rect.minX) < 5 / state.zoom {
           guideX = target.minX
           ghost?.origin.x = target.minX
@@ -361,38 +424,40 @@ final class Board: NSView {
           ghost?.origin.y = target.minY
         }
       }
-      if let current = state.editor.current, let origin = ghost?.origin,
-        let draft = try? state.editor.project?.positioned(id, in: current, at: origin),
-        let diagram = draft.diagrams.first(where: { $0.id == current })
-      {
-        dragPreview = try? OverThinkCore.Preview(
-          project: draft, diagram: diagram, palette: state.editor.canvasPalette)
+      if let ghost {
+        let delta = CGSize(width: ghost.minX - original.x, height: ghost.minY - original.y)
+        movement = CanvasMove(ids, by: delta, from: preview)
       }
       needsDisplay = true
-    } else {
-      state.editor.offset.width += e.deltaX
-      state.editor.offset.height += e.deltaY
     }
   }
+  func resetGesture() {
+    panning = false
+    marqueeBase = nil
+    marqueeIDs = nil
+    movement = nil
+    arrowDrag = nil
+    sizing = nil
+    drawingKind = nil
+    start = nil
+    ghost = nil
+    dragPreview = nil
+    draggedID = nil
+    link = false
+    linkEnd = nil
+    moving = nil
+    dropY = nil
+    guideX = nil
+    guideY = nil
+    needsDisplay = true
+  }
   override func mouseUp(with e: NSEvent) {
-    defer {
-      arrowDrag = nil
-      sizing = nil
-      drawingKind = nil
-      start = nil
-      original = nil
-      ghost = nil
-      dragPreview = nil
-      draggedID = nil
-      link = false
-      linkEnd = nil
-      moving = nil
-      dropY = nil
-      guideX = nil
-      guideY = nil
-      needsDisplay = true
-    }
+    defer { resetGesture() }
     guard let state, let diagram = state.editor.current else { return }
+    if let marqueeIDs {
+      state.editor.selectObjects(marqueeIDs)
+      return
+    }
     if let drag = arrowDrag, let p = drag.point, let preview = state.preview,
       let view = state.editor.diagram
     {
@@ -427,15 +492,19 @@ final class Board: NSView {
       }
       return
     }
-    guard let id = draggedID else { return }
+    guard let id = draggedID, dragRevision == state.editor.revision, dragDiagram == diagram else {
+      return
+    }
     if link, let target = state.preview?.frames.first(where: { $0.value.contains(point(e)) }),
       target.key != id
     {
       state.editor.linkTarget = target.key
       state.editor.action = "Connect"
-    } else if let ghost {
-      state.editor.edit { try $0.positioned(id, in: diagram, at: ghost.origin) }
-      state.editor.reveal(id)
+    } else if let movement {
+      guard movement.delta != .zero, movement.ids == state.editor.selectedObjects else { return }
+      state.editor.edit { try movement.apply(to: $0, in: diagram) }
+    } else if !state.editor.group.isEmpty {
+      state.editor.selectObjects([id])
     }
   }
   override func magnify(with e: NSEvent) {
