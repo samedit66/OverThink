@@ -254,8 +254,7 @@ struct ObjectAppearance: View {
         Image(systemName: "arrow.counterclockwise")
       }.buttonStyle(.plain).disabled(value.local == Style()).help(localized("Reset"))
     }
-    HStack {
-      Text(localized("Style"))
+    InspectorRow(title: localized("Style")) {
       Menu {
         Button(localized("Default")) { set(Appearance()) }
         ForEach(editor.project?.styleNames ?? [], id: \.self) { name in

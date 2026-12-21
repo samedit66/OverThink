@@ -144,6 +144,11 @@ extension Board {
           editor.pending = p
           editor.action = "Note"
         }
+        menu.addItem(.separator())
+        add("Arrange Diagram") { editor.layout() }
+        if editor.diagram?.type == .class {
+          add("Group by package") { editor.layout(groupByPackage: true) }
+        }
       }
       menu.addItem(.separator())
     }

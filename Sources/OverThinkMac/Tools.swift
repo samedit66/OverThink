@@ -42,8 +42,8 @@ extension Editor {
     connectionTool = nil
     selection = nil
     let draft = Creation(kind: kind, point: point, size: size)
-    if point == nil && (layoutMode != .automatic || draft.isContainer) {
-      placement = .tool(kind)
+    if point == nil {
+      placement = kind
       return
     }
     inlineName = ""
@@ -151,8 +151,7 @@ struct ToolGrid: View {
   }
 
   private var activeElement: String? {
-    if case .tool(let name) = editor.placement { return name }
-    return editor.creation?.kind
+    editor.placement ?? editor.creation?.kind
   }
 
   private func tool(

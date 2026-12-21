@@ -28,9 +28,7 @@ struct ColorControls: View {
       if !lineOnly { row("Fill", \.fill) }
       row("Stroke", \.stroke)
       row("Text", \.text)
-      HStack {
-        Text(localized("Line width"))
-        Spacer()
+      InspectorRow(title: localized("Line width")) {
         let width = value.lineWidth ?? base.lineWidth ?? 1.5
         TextField(
           "",
@@ -65,9 +63,7 @@ struct ColorControls: View {
       .disabled(!active).opacity(active ? 1 : 0.2).help(localized("Reset"))
   }
   func row(_ title: String, _ key: WritableKeyPath<Style, String?>) -> some View {
-    HStack {
-      Text(localized(title))
-      Spacer()
+    InspectorRow(title: localized(title)) {
       HexControl(
         editor: editor, title: localized(title),
         color: value[keyPath: key] ?? base[keyPath: key] ?? "#19171E"

@@ -4,45 +4,49 @@ import SwiftUI
 struct Inspector: View {
   @Bindable var editor: Editor
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 12) {
-        if let project = editor.project, let diagram = editor.diagram,
-          let index = project.diagrams.firstIndex(where: { $0.id == diagram.id })
-        {
-          if let name = editor.editingStyle, let style = project.document.styles?[name] {
-            StyleDetail(editor: editor, name: name, style: style).id(name)
-          } else if let target,
-            let id = editor.selection ?? editor.selectedNote ?? editor.selectedConnection
-          {
-            HStack {
-              Button {
-                editor.selection = nil
-                editor.connectionTool = nil
-              } label: {
-                Label(localized("Deselect"), systemImage: "chevron.left")
-              }.buttonStyle(.plain)
-              Spacer()
-              Menu {
-                Button(localized("Copy UUID")) {
-                  NSPasteboard.general.clearContents()
-                  NSPasteboard.general.setString(id.uuidString, forType: .string)
-                }
-                if editor.selection != nil {
-                  SelectionMenu(editor: editor, project: project, diagram: diagram, element: id)
-                    .disabled(editor.readOnly)
-                } else if editor.selectedConnection != nil {
-                  Button(localized("Remove from Diagram"), role: .destructive) {
-                    editor.removeConnection(id)
-                  }.disabled(editor.readOnly)
-                }
-              } label: {
-                Image(systemName: "ellipsis")
-              }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+    VStack(alignment: .leading, spacing: 12) {
+      if let project = editor.project, let diagram = editor.diagram,
+        let index = project.diagrams.firstIndex(where: { $0.id == diagram.id })
+      {
+        if let name = editor.editingStyle, let style = project.document.styles?[name] {
+          ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+              StyleDetail(editor: editor, name: name, style: style).id(name)
             }
-            Picker("", selection: $editor.metadata) {
-              Text(localized("Properties")).tag(false)
-              Text(localized("Metadata")).tag(true)
-            }.labelsHidden().pickerStyle(.segmented)
+          }
+        } else if let target,
+          let id = editor.selection ?? editor.selectedNote ?? editor.selectedConnection
+        {
+          HStack {
+            Button {
+              editor.selection = nil
+              editor.connectionTool = nil
+            } label: {
+              Label(localized("Deselect"), systemImage: "chevron.left")
+            }.buttonStyle(.plain)
+            Spacer()
+            Menu {
+              Button(localized("Copy UUID")) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(id.uuidString, forType: .string)
+              }
+              if editor.selection != nil {
+                SelectionMenu(editor: editor, project: project, diagram: diagram, element: id)
+                  .disabled(editor.readOnly)
+              } else if editor.selectedConnection != nil {
+                Button(localized("Remove from Diagram"), role: .destructive) {
+                  editor.removeConnection(id)
+                }.disabled(editor.readOnly)
+              }
+            } label: {
+              Image(systemName: "ellipsis")
+            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+          }
+          Picker("", selection: $editor.metadata) {
+            Text(localized("Properties")).tag(false)
+            Text(localized("Metadata")).tag(true)
+          }.labelsHidden().pickerStyle(.segmented)
+          ScrollView {
             VStack(alignment: .leading, spacing: 10) {
               if !editor.metadata || editor.selection != nil {
                 Properties(
@@ -72,8 +76,8 @@ struct Inspector: View {
               maxWidth: .infinity, alignment: .leading)
           }
         }
-      }.frame(maxWidth: .infinity, alignment: .leading).padding(16).controlSize(.small)
-    }
+      }
+    }.padding(.horizontal, 12).controlSize(.small)
   }
   var target: PropertyTarget? {
     if editor.connectionTool != nil { return nil }
@@ -86,9 +90,6 @@ struct Inspector: View {
       return editor.diagram?.type == .sequence ? .event(id) : .relation(id)
     }
     return nil
-  }
-  func shouldPresent(isPresented: Bool) -> Bool {
-    hasContent && (isPresented || editor.selectionGesture == .idle)
   }
 
   var hasContent: Bool {
