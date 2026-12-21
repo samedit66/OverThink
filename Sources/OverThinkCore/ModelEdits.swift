@@ -173,7 +173,7 @@ extension Project {
       let value = line.trimmingCharacters(in: .whitespaces)
       if value.isEmpty { continue }
       guard let parsed = try? Member.parse(value), (parsed.kind == .operation) == operations else {
-        throw ProjectError("Invalid signature on line \(i+1): \(value)")
+        throw ProjectError("Invalid signature on line \(i+1): \(value)", signatureLine: i + 1)
       }
       lines.append((value, parsed))
     }

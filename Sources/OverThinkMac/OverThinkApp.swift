@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 
 @main
 struct OverThinkApp: App {
+  @FocusedValue(\.inSettings) private var inSettings
+  @AppStorage("theme") var theme = Theme.system
   @State private var editor: Editor
   init() {
     let model = Editor()
@@ -30,7 +32,7 @@ struct OverThinkApp: App {
             NSApp.terminate(nil)
           }
         }
-        .preferredColorScheme(.light)
+        .preferredColorScheme(theme.scheme)
         .tint(Brand.violet)
         .onOpenURL { editor.open($0) }
         .onAppear {
@@ -77,8 +79,13 @@ struct OverThinkApp: App {
           "p", modifiers: [.command, .shift])
       }
       CommandGroup(replacing: .saveItem) {
-        Button(localized("Close Project")) { editor.closeProject() }
-          .keyboardShortcut("w").disabled(editor.project == nil)
+        if inSettings == true {
+          Button(localized("Close Window")) { NSApp.keyWindow?.performClose(nil) }
+            .keyboardShortcut("w")
+        } else {
+          Button(localized("Close Project")) { editor.closeProject() }
+            .keyboardShortcut("w").disabled(editor.project == nil)
+        }
         Divider()
         Button(localized("Save")) { editor.save() }.keyboardShortcut("s").disabled(!editor.canSave)
         Button(localized("Save a Copy…")) { editor.save(copy: true) }.keyboardShortcut(
@@ -87,6 +94,7 @@ struct OverThinkApp: App {
         Button(localized("Recover Draft…")) { editor.recover() }
       }
     }
+    Settings { EditorSettings() }
   }
 }
 
@@ -101,6 +109,7 @@ final class Editor {
   var current: UUID? {
     didSet {
       if current != oldValue {
+        sectionEdit = nil
         creation = nil
         selection = nil
         connectionTool = nil
@@ -113,8 +122,11 @@ final class Editor {
   var editingStyle: String?
   var recentColors: [String] = []
   var metadata = false
+  enum SelectionGesture { case idle, pressed, dragged }
+  var selectionGesture = SelectionGesture.idle
   var selection: UUID? {
     didSet {
+      selectionGesture = .idle
       editingStyle = nil
       selectedConnection = nil
       selectedNote = nil
@@ -125,12 +137,13 @@ final class Editor {
   }
   var captionEdit: CaptionEdit?
   var editingDiagram: UUID?
+  var canvasPalette: OverThinkCore.Preview.Palette = .editor
+  var sectionEdit: SectionEdit?
   var creation: Creation?
   var selectedNote: UUID?
   var renaming: UUID?
   var inlineName = ""
   var palette = false
-  var viewOnly = false
   var preview: OverThinkCore.Preview?
   var file: ProjectFile?
   // Undo can cross a save in both directions. Keep the saved revision independent of Undo.
@@ -219,7 +232,7 @@ final class Editor {
       $0.id == selection
     }?.name ?? ""
   }
-  var readOnly: Bool { viewOnly || locked || project?.unknownField != nil }
+  var readOnly: Bool { locked || project?.unknownField != nil }
   func attempt(_ body: () throws -> Void) {
     do { try body() } catch { self.error = errorMessage(error) }
   }
@@ -227,7 +240,8 @@ final class Editor {
     preview = nil
     guard let diagram, let project else { return }
     attempt {
-      preview = try OverThinkCore.Preview(project: project, diagram: diagram, palette: .editor)
+      preview = try OverThinkCore.Preview(
+        project: project, diagram: diagram, palette: canvasPalette)
     }
   }
   func reset(_ value: Project?, file: ProjectFile?) {
@@ -244,9 +258,9 @@ final class Editor {
     self.file = file
     project = value
     selection = nil
+    sectionEdit = nil
     renaming = nil
     editingDiagram = nil
-    viewOnly = false
     current = value?.diagrams.first?.id
     savedRevision = revision
     locked = file?.isLocked ?? false
@@ -348,7 +362,8 @@ final class Editor {
     }
   }
   func refresh() {
-    guard let file, !dirty, action == nil, properties == nil, renaming == nil, editingDiagram == nil
+    guard let file, !dirty, sectionEdit == nil, action == nil, properties == nil, renaming == nil,
+      editingDiagram == nil
     else { return }
     locked = file.isLocked
     abandonedOwner = locked ? file.abandonedOwner : nil

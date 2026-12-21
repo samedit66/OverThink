@@ -4,7 +4,12 @@ enum Brand {
   @MainActor static let mark =
     appResources.url(forResource: "Mark", withExtension: "png")
     .flatMap { NSImage(contentsOf: $0) } ?? NSApp.applicationIconImage!
-  static let violet = Color(red: 0.43, green: 0.14, blue: 0.8)
+  static let violet = Color(
+    nsColor: NSColor(name: nil) { appearance in
+      appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        ? NSColor(srgbRed: 0.75, green: 0.55, blue: 1, alpha: 1)
+        : NSColor(srgbRed: 0.43, green: 0.14, blue: 0.8, alpha: 1)
+    })
 }
 
 struct Welcome: View {
@@ -15,7 +20,8 @@ struct Welcome: View {
       ScrollView {
         VStack(spacing: 12) {
           Image(nsImage: Brand.mark).resizable().scaledToFit()
-            .frame(width: 132, height: 132).accessibilityHidden(true)
+            .frame(width: 132, height: 132).clipShape(RoundedRectangle(cornerRadius: 28))
+            .accessibilityHidden(true)
           Text("Over\(Text("Think").foregroundStyle(Brand.violet))")
             .font(.system(size: 34, weight: .bold)).tracking(-1)
           Text(verbatim: editor.welcomeQuote.text).font(.title3).lineSpacing(3)
@@ -44,6 +50,7 @@ struct Welcome: View {
     }
     .background(
       LinearGradient(
-        colors: [.white, Color(white: 0.955)], startPoint: .center, endPoint: .bottom))
+        colors: [Color(nsColor: .textBackgroundColor), Color(nsColor: .windowBackgroundColor)],
+        startPoint: .center, endPoint: .bottom))
   }
 }

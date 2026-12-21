@@ -66,6 +66,37 @@ public struct Preview {
   public init(project: Project, diagram: Diagram, margin: Double = 32, palette: Palette = .document)
     throws
   {
+    try self.init(
+      project: project, diagram: diagram, margin: margin, palette: palette, expansion: nil)
+  }
+
+  struct Expansion {
+    let owner: UUID
+    let kind: Member.Kind
+    let growth: CGFloat
+  }
+
+  package func expandingSection(
+    of owner: UUID, operations: Bool, by growth: CGFloat,
+    project: Project, diagram: Diagram
+  ) throws -> Preview {
+    var fixed = diagram
+    // Keep automatically placed neighbours stationary during an edit.
+    for i in fixed.nodes.indices where fixed.nodes[i].x == nil {
+      if let origin = frames[fixed.nodes[i].elementId]?.origin {
+        fixed.nodes[i].x = origin.x
+        fixed.nodes[i].y = origin.y
+      }
+    }
+    let expansion = Expansion(
+      owner: owner, kind: operations ? .operation : .attribute, growth: max(0, growth))
+    return try Preview(
+      project: project, diagram: fixed, margin: 32, palette: scene.palette, expansion: expansion)
+  }
+
+  private init(
+    project: Project, diagram: Diagram, margin: Double, palette: Palette, expansion: Expansion?
+  ) throws {
     scene.palette = palette
     guard margin.isFinite, margin >= 0 else { throw ProjectError("Invalid margin") }
     if let sequence = diagram.sequence {
@@ -74,7 +105,7 @@ public struct Preview {
       if diagram.type == .useCase {
         scene.useCases(diagram, project)
       } else {
-        boxes = try scene.classes(diagram, project)
+        boxes = try scene.classes(diagram, project, expansion: expansion)
       }
       scene.backgrounds(diagram, project)
     }
@@ -110,7 +141,7 @@ public struct Preview {
             [edge(anchor, toward: rect), edge(rect, toward: anchor)], dash: true,
             stroke: palette.noteStroke, width: 1))
       }
-      let style = note.resolved(project)
+      let style = palette.readable(note.resolved(project))
       if scene.frames.values.contains(where: { $0.intersects(rect) }) {
         scene.warnings.append("Note overlaps element: \(note.id)")
       }
@@ -199,4 +230,49 @@ public struct Preview {
     return output as Data
   }
 
+}
+
+extension Preview {
+  /// Render an isolated tool sample. The editor places its text field over the omitted title.
+  package struct Placement {
+    private let sample: Preview
+    package let isParticipant: Bool
+    package let titleFrame: CGRect
+    package let frame: CGRect
+
+    package init(
+      diagram: Diagram.Kind, kind: String, title: String, size: CGSize?, palette: Palette
+    ) throws {
+      isParticipant = diagram == .sequence && kind != "Note"
+      let empty = try Project.empty().addingDiagram("Preview", kind: diagram)
+      let id = empty.diagrams[0].id
+      let draft: Project
+      if kind == "Note" {
+        draft = try empty.addingNote(title, in: id, at: .zero)
+      } else if let size, kind == "package" || kind == "system" {
+        draft = try empty.framing(
+          Container(
+            id: UUID(), name: title, x: 0, y: 0,
+            width: size.width, height: size.height), in: id)
+      } else {
+        draft = try empty.adding(title, kind: kind, in: id, at: .zero)
+      }
+      var preview = try Preview(
+        project: draft, diagram: draft.diagrams[0], margin: 0, palette: palette)
+      guard
+        let bounds = preview.frames.values.first ?? preview.containerFrames.values.first
+          ?? preview.noteFrames.values.first,
+        let index = preview.scene.shapes.firstIndex(where: { shape in
+          if case .text(let value, _, _, _, _) = shape { return value == title }
+          return false
+        })
+      else { throw ProjectError("Invalid placement preview") }
+      frame = bounds
+      titleFrame = preview.scene.shapes.remove(at: index).frame
+      preview.drawing.remove(at: index)
+      sample = preview
+    }
+
+    package func draw(in context: CGContext) { sample.drawScene(context) }
+  }
 }

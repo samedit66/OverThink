@@ -19,7 +19,9 @@ package struct Compartment {
 }
 
 extension Scene {
-  mutating func classes(_ diagram: Diagram, _ project: Project) throws -> [Box] {
+  mutating func classes(_ diagram: Diagram, _ project: Project, expansion: Preview.Expansion? = nil)
+    throws -> [Box]
+  {
     var boxes: [Box] = []
     let proxies = diagram.projection(project)
     for box in diagram.orderedContainers where proxies[box.id] == box.id {
@@ -35,7 +37,7 @@ extension Scene {
     for node in diagram.nodes.sorted(by: { $0.x != nil && $1.x == nil }) {
       if proxies[node.elementId] != nil { continue }
       guard let item = project.classes[node.elementId] else { throw ProjectError("Unknown class") }
-      let style = node.resolved(project)
+      let style = palette.readable(node.resolved(project))
       var captions = item.stereotypes ?? []
       if item.kind != .class { captions.insert(item.kind.rawValue, at: 0) }
       let caption = captions.map { "«\($0)»" }.joined(separator: " ")
@@ -63,9 +65,12 @@ extension Scene {
         measure(title, 16, true) + 40, measure(caption, 13) + 40,
         (sections.flatMap { $0.rows }.map { measure(project.signature($0)) }.max() ?? 0) + 32)
       let header = caption.isEmpty ? 50.0 : 68.0
-      let height = max(
-        node.height ?? 76,
-        header + extra + sections.reduce(0.0) { $0 + Compartment.height($1.rows.count) })
+      let edit = expansion?.owner == item.id ? expansion : nil
+      let height =
+        (edit?.growth ?? 0)
+        + max(
+          node.height ?? 76,
+          header + extra + sections.reduce(0.0) { $0 + Compartment.height($1.rows.count) })
       var rect = CGRect(x: node.x ?? x, y: node.y ?? y, width: width, height: height)
       guard [rect.minX, rect.maxX, rect.minY, rect.maxY].allSatisfy({ abs($0) < 1e9 }) else {
         throw ProjectError("Invalid frame")
@@ -107,7 +112,7 @@ extension Scene {
         .box(
           rect,
           fill: style?.fill
-            ?? (caption.isEmpty ? "#FFFFFF" : palette.fill),
+            ?? (caption.isEmpty ? palette.surface : palette.fill),
           stroke: style?.stroke ?? palette.accent, width: style?.lineWidth ?? 1.5))
       let center = sections.isEmpty && inner.isEmpty ? rect.midY : rect.minY + header / 2
       if !caption.isEmpty {
@@ -118,9 +123,11 @@ extension Scene {
         style?.text ?? palette.foreground)
       var baseline = rect.minY + header
       for (index, section) in sections.enumerated() {
+        let editing = edit?.kind == section.kind
         let bottom =
           index == sections.count - 1
-          ? rect.maxY - extra : baseline + Compartment.height(section.rows.count)
+          ? rect.maxY - extra
+          : baseline + Compartment.height(section.rows.count) + (editing ? edit?.growth ?? 0 : 0)
         compartments[item.id, default: []].append(
           Compartment(
             kind: section.kind,
@@ -129,7 +136,12 @@ extension Scene {
         shapes.append(
           .path(
             [CGPoint(x: rect.minX, y: baseline), CGPoint(x: rect.maxX, y: baseline)],
-            stroke: style?.stroke ?? palette.foreground, width: 1))
+            stroke: style?.stroke ?? (palette == .dark ? style?.text : nil) ?? palette.foreground,
+            width: 1))
+        if editing {
+          baseline = bottom
+          continue
+        }
         baseline += Compartment.inset
         for member in section.rows {
           shapes.append(

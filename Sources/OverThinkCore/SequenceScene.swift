@@ -39,7 +39,7 @@ extension Scene {
       centers[p.id] = rect.midX
       previousX = rect.midX
       next = max(next, rect.maxX + 160)
-      let style = p.resolved(project)
+      let style = palette.readable(p.resolved(project))
       shapes.append(
         .box(
           rect, fill: style?.fill ?? colors.fill,
@@ -66,7 +66,8 @@ extension Scene {
     }
     func renderEvents(_ events: [SequenceDiagram.Event], _ depth: Int, _ scene: inout Scene) {
       for event in events {
-        let edgeStyle = event.resolved(project)
+        let edgeStyle =
+          event.kind == .note ? colors.readable(event.resolved(project)) : event.resolved(project)
         y += event.gap ?? 0
         if let branches = event.branches {
           let start = y - 20

@@ -119,6 +119,12 @@ import Testing
   for diagram in project.diagrams {
     let normal = try Preview(project: project, diagram: diagram)
     let editor = try Preview(project: project, diagram: diagram, palette: .editor)
+    let dark = try Preview(project: project, diagram: diagram, palette: .dark)
+    #expect(normal.frames == dark.frames)
+    #expect(normal.bounds == dark.bounds)
+    let darkSVG = String(decoding: try dark.render(format: "svg"), as: UTF8.self)
+    #expect(darkSVG.contains("#BF8CFF"))
+    #expect(darkSVG.contains("#49217E"))
     #expect(normal.frames == editor.frames)
     #expect(normal.bounds == editor.bounds)
     let svg = String(decoding: try editor.render(format: "svg"), as: UTF8.self)
@@ -128,5 +134,37 @@ import Testing
     #expect(svg.contains("#49217E"))
     #expect(try normal.render(format: "svg") == editor.render(format: "svg"))
     #expect(!svg.contains("#192942"))
+  }
+}
+
+@Test func editingSectionExpandsOnlyItsClass() throws {
+  var project = try Project.empty().addingDiagram("Demo", kind: .class)
+  let id = project.diagrams[0].id
+  project = try project.adding("User", kind: "class", in: id, at: .zero)
+    .adding("Target", kind: "class", in: id, at: CGPoint(x: 0, y: 340))
+    .adding("Other", kind: "class", in: id)
+  let nodes = project.diagrams[0].nodes.map(\.elementId)
+  let owner = nodes[0]
+  project = try project.connecting(owner, nodes[1], kind: "association", label: "", in: id)
+  let diagram = project.diagrams[0]
+  let base = try Preview(project: project, diagram: diagram)
+  let sections = try #require(base.compartments[owner])
+  let start = try #require(base.connectionPoints(diagram.relations[0])?.first)
+  for operations in [false, true] {
+    let expanded = try base.expandingSection(
+      of: owner, operations: operations, by: 44, project: project, diagram: diagram)
+    let parts = try #require(expanded.compartments[owner])
+    #expect(parts[0].frame.height == sections[0].frame.height + (operations ? 0 : 44))
+    #expect(parts[1].frame.minY == sections[1].frame.minY + (operations ? 0 : 44))
+    #expect(parts[1].frame.maxY == sections[1].frame.maxY + 44)
+    #expect(expanded.frames[owner]?.width == base.frames[owner]?.width)
+    for node in nodes.dropFirst() { #expect(expanded.frames[node] == base.frames[node]) }
+    #expect(expanded.connectionPoints(diagram.relations[0])?.first?.y == start.y + 44)
+  }
+  do {
+    _ = try project.replacingMembers("+id: UUID\n\n+save(): Bool", of: owner, operations: false)
+    Issue.record("Accepted a method in the attributes section")
+  } catch let error as ProjectError {
+    #expect(error.signatureLine == 3)
   }
 }

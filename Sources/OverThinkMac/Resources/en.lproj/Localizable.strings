@@ -11,7 +11,6 @@
 "Zoom to Fit" = "Zoom to Fit";
 "Locked" = "Locked";
 "Unknown fields" = "Unknown fields";
-"View only" = "View only";
 "Unlock…" = "Unlock…";
 "Unsaved changes" = "Unsaved changes";
 "Open" = "Open";
@@ -29,8 +28,6 @@
 "Selection" = "Selection";
 "All Diagrams" = "All Diagrams";
 "Copy PNG" = "Copy PNG";
-"Inspector" = "Inspector";
-"View Only" = "View Only";
 "PNG scale" = "PNG scale";
 "Margin · %lld pt" = "Margin · %lld pt";
 "Transparent background" = "Transparent background";
@@ -423,3 +420,17 @@
 "Show details" = "Show details";
 "Model changes" = "Model changes";
 "Diagram changes" = "Diagram changes";
+"System theme" = "System theme";
+"Light" = "Light";
+"Dark" = "Dark";
+"Theme" = "Theme";
+"Tool palette" = "Tool palette";
+"Top" = "Top";
+"Bottom" = "Bottom";
+"Left" = "Left";
+"Right" = "Right";
+"Double-click empty canvas to create an element" = "Double-click empty canvas to create an element";
+"The project changed. Copy your edits before closing." = "The project changed. Copy your edits before closing.";
+"Deselect" = "Deselect";
+"Close Window" = "Close Window";
+"Settings…" = "Settings…";

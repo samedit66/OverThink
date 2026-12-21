@@ -33,7 +33,7 @@ extension Editor {
         try apply(result)
       } else {
         preview = try OverThinkCore.Preview(
-          project: result, diagram: result.select(current.uuidString), palette: .editor)
+          project: result, diagram: result.select(current.uuidString), palette: canvasPalette)
       }
     }
   }

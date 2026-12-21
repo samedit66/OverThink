@@ -34,7 +34,7 @@ extension Scene {
     for group in visible {
       guard let r = containerFrames[group.id] else { continue }
       let w = measure(group.name, 15, true) + 36
-      let style = group.resolved(project)
+      let style = palette.readable(group.resolved(project))
       let stroke = style?.stroke ?? palette.accent
       let width = style?.lineWidth ?? 1.5
       let x = r.minX
@@ -46,13 +46,13 @@ extension Scene {
               CGPoint(x: x, y: y), CGPoint(x: x + w, y: y), CGPoint(x: x + w, y: y + 28),
               CGPoint(x: r.maxX, y: y + 28), CGPoint(x: r.maxX, y: r.maxY),
               CGPoint(x: x, y: r.maxY), CGPoint(x: x, y: y),
-            ], stroke: stroke, fill: style?.fill ?? "#FAF8FF", width: width))
+            ], stroke: stroke, fill: style?.fill ?? palette.container, width: width))
         background.append(
           .path(
             [CGPoint(x: x, y: y + 28), CGPoint(x: x + w, y: y + 28)], stroke: stroke, width: width))
       } else {
         background.append(
-          .box(r, fill: style?.fill ?? "#FAF8FF", stroke: stroke, width: width, radius: 0))
+          .box(r, fill: style?.fill ?? palette.container, stroke: stroke, width: width, radius: 0))
       }
       if group.collapsed == true {
         background.append(.text("[+]", CGPoint(x: x + 12, y: y + 50), ink: stroke))
@@ -96,7 +96,7 @@ extension Scene {
         }
       }
       frames[item.id] = r
-      let style = node.resolved(project)
+      let style = palette.readable(node.resolved(project))
       let stroke = style?.stroke ?? palette.accent
       let fill = style?.fill ?? palette.fill
       let x = r.midX

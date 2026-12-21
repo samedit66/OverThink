@@ -20,10 +20,16 @@ private struct InspectorSplit: ViewModifier {
 
 struct Workspace: View {
   @Bindable var editor: Editor
+  @Environment(\.colorScheme) var scheme
   @Environment(\.undoManager) var undo
   @AppStorage("showArrowBar") var showArrowBar = true
-  @State var showInspector = true
+  @State private var showInspector = false
+  @State private var measuredCanvas = false
   @State private var columns: NavigationSplitViewVisibility = .detailOnly
+
+  private var inspectorVisible: Bool {
+    Inspector(editor: editor).shouldPresent(isPresented: showInspector)
+  }
 
   private func finishRename(_ id: UUID) {
     guard editor.renaming == id else { return }
@@ -56,19 +62,14 @@ struct Workspace: View {
         }
       }.navigationSplitViewColumnWidth(min: 190, ideal: 225)
         .onChange(of: editor.stylesTab) { if editor.stylesTab { columns = .all } }
-        .onChange(of: editor.editingStyle) {
-          if editor.editingStyle != nil { showInspector = true }
-        }
     } detail: {
       if editor.diagram == nil {
         Welcome(editor: editor)
       } else {
-        CanvasView(
-          editor: editor, preview: editor.preview, selection: editor.selection,
-          selectedConnection: editor.selectedConnection, zoom: editor.zoom,
-          offset: editor.offset
+        SectionCanvas(
+          editor: editor, growth: editor.sectionEdit?.growth ?? 0
         )
-        .background(.white)
+        .background(scheme == .dark ? Color(white: 0.11) : Color.white)
         .overlay(alignment: .topLeading) {
           if showArrowBar, editor.captionEdit == nil, !editor.readOnly,
             let id = editor.selectedConnection,
@@ -81,22 +82,14 @@ struct Workspace: View {
             ArrowBar(editor: editor, id: id, diagram: view, value: appearance)
               .offset(
                 x: max(
-                  8, min(editor.viewport.width - 238, p.x * editor.zoom + editor.offset.width - 115)
+                  8,
+                  min(editor.viewport.width - 238, p.x * editor.zoom + editor.offset.width - 115)
                 ),
                 y: max(
                   8,
-                  min(editor.viewport.height - 100, p.y * editor.zoom + editor.offset.height - 65)))
+                  min(editor.viewport.height - 100, p.y * editor.zoom + editor.offset.height - 65)
+                ))
           }
-        }
-        .dropDestination(for: String.self) { values, p in
-          guard let value = values.first, value.hasPrefix("overthink-tool:"), !editor.readOnly
-          else { return false }
-          editor.begin(
-            String(value.dropFirst("overthink-tool:".count)),
-            at: CGPoint(
-              x: (p.x - editor.offset.width) / editor.zoom,
-              y: (p.y - editor.offset.height) / editor.zoom))
-          return true
         }
         .overlay(alignment: .topLeading) {
           if let draft = editor.captionEdit, !editor.readOnly {
@@ -115,19 +108,7 @@ struct Workspace: View {
               x: max(0, min(editor.viewport.width - 202, x - 100)),
               y: max(0, min(editor.viewport.height - 32, y - 12)))
           } else if let creation = editor.creation {
-            let x =
-              creation.point.map { $0.x * editor.zoom + editor.offset.width } ?? editor.viewport
-              .width / 2 - 90
-            let y =
-              creation.point.map { $0.y * editor.zoom + editor.offset.height } ?? editor.viewport
-              .height / 2
-            InlineNameField(
-              title: localized(creation.kind), text: $editor.inlineName,
-              commit: editor.finishCreation, cancel: { editor.creation = nil }
-            )
-            .frame(width: 180).offset(
-              x: max(0, min(editor.viewport.width - 182, x)),
-              y: max(0, min(editor.viewport.height - 35, y)))
+            CreationOverlay(editor: editor, creation: creation)
           }
         }
 
@@ -168,19 +149,23 @@ struct Workspace: View {
           $0.size
         } action: { size in
           editor.viewport = size
-          editor.fit()
+          // Only the first measurement replaces the provisional size used on open.
+          // Resizing the window or inspector must preserve the user's pan and zoom.
+          if !measuredCanvas, size.width > 0, size.height > 0 {
+            measuredCanvas = true
+            editor.fit()
+          }
         }
+        .onDisappear { measuredCanvas = false }
         .safeAreaInset(edge: .bottom) {
           HStack {
             if editor.readOnly {
               Label(
-                localized(
-                  editor.locked
-                    ? "Locked"
-                    : (editor.project?.unknownField != nil ? "Unknown fields" : "View only")),
+                localized(editor.locked ? "Locked" : "Unknown fields"),
                 systemImage: "lock")
             }
             if editor.abandonedOwner != nil { Button(localized("Unlock…")) { editor.reclaim() } }
+            DiagramActions(editor: editor).fixedSize()
             if editor.dirty { Text(localized("Unsaved changes")) }
             Text(editor.preview?.warnings.first.map(diagnostic) ?? "").lineLimit(1)
             Spacer()
@@ -189,8 +174,19 @@ struct Workspace: View {
             Button("+") { editor.zoom = min(5, editor.zoom * 1.2) }
           }.padding(10).background(.bar)
         }
-        .modifier(InspectorSplit(editor: editor, isPresented: showInspector))
+        .modifier(ToolInset(editor: editor))
+        // Keep the inline editor visible even under the inspector's usual position.
+        .modifier(
+          InspectorSplit(editor: editor, isPresented: showInspector && editor.sectionEdit == nil)
+        )
+        .onChange(of: inspectorVisible, initial: true) { _, visible in
+          showInspector = visible
+        }
       }
+    }
+    .onChange(of: scheme, initial: true) {
+      editor.canvasPalette = scheme == .dark ? .dark : .editor
+      editor.rebuild()
     }
     .frame(minWidth: 820, minHeight: 500)
     .navigationTitle(editor.file?.url.lastPathComponent ?? editor.project?.name ?? "OverThink")
@@ -263,10 +259,10 @@ struct Workspace: View {
             }
           }
         }.disabled(editor.preview == nil)
-        Button(localized("Inspector"), systemImage: "sidebar.right") { showInspector.toggle() }
-        Toggle(localized("View Only"), systemImage: "eye", isOn: $editor.viewOnly).disabled(
-          editor.dirty)
       }
+      SettingsLink {
+        Label(localized("Settings…"), systemImage: "gearshape")
+      }.help(localized("Settings…") + " (⌘,)")
     }
     .onAppear { editor.undoManager = undo }
     .onChange(of: editor.project != nil, initial: true) {

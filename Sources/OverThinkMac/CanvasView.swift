@@ -11,6 +11,11 @@ struct CanvasView: NSViewRepresentable {
   func makeNSView(context: Context) -> Board { Board() }
   func updateNSView(_ board: Board, context: Context) {
     board.state = self
+    if case .tool(let kind) = editor.placement {
+      board.toolSample = Creation(kind: kind, point: nil, size: nil).sample(editor)
+    } else {
+      board.toolSample = nil
+    }
     board.needsDisplay = true
   }
 }
@@ -20,13 +25,20 @@ final class Board: NSView {
   var arrowDrag: ArrowDrag?
   var sizing: Container?
   var drawingKind: String?
+  var toolSample: OverThinkCore.Preview.Placement?
   var hoverPoint: CGPoint?
   override func updateTrackingAreas() {
     super.updateTrackingAreas()
     for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
     addTrackingArea(
       NSTrackingArea(
-        rect: .zero, options: [.activeInKeyWindow, .mouseMoved, .inVisibleRect], owner: self))
+        rect: .zero,
+        options: [.activeInKeyWindow, .mouseMoved, .mouseEnteredAndExited, .inVisibleRect],
+        owner: self))
+  }
+  override func mouseExited(with event: NSEvent) {
+    hoverPoint = nil
+    if toolSample != nil { needsDisplay = true }
   }
   override func mouseMoved(with event: NSEvent) {
     hoverPoint = point(event)
@@ -67,12 +79,27 @@ final class Board: NSView {
     if let preview { drawHandles(c, preview: preview, state: state) }
     c.setStrokeColor(NSColor(Brand.violet).cgColor)
     c.setLineWidth(1 / state.zoom)
-    if case .tool(let kind) = state.editor.placement, let hoverPoint {
-      let r = CGRect(origin: hoverPoint, size: CGSize(width: 176, height: 90))
-      c.setFillColor(NSColor(Brand.violet).withAlphaComponent(0.12).cgColor)
-      if kind == "useCase" { c.fillEllipse(in: r) } else { c.fill(r) }
+    if let toolSample, let hoverPoint, drawingKind == nil {
+      c.saveGState()
+      c.translateBy(x: hoverPoint.x, y: toolSample.isParticipant ? 0 : hoverPoint.y)
+      c.setAlpha(0.55)
+      toolSample.draw(in: c)
+      c.restoreGState()
     }
     if let ghost, sizing != nil || drawingKind != nil { c.stroke(ghost) }
+    if let preview, let project = state.editor.project, let diagram = state.editor.diagram {
+      let creation = state.editor.creation
+      let area = drawingKind != nil ? ghost : creation?.captureArea
+      if let area, area.width >= 100, area.height >= 60 {
+        c.setFillColor(NSColor(Brand.violet).withAlphaComponent(0.18).cgColor)
+        for id in project.captureCandidates(in: area, diagram: diagram, preview: preview) {
+          if let frame = preview.frames[id] {
+            c.fill(frame)
+            c.stroke(frame.insetBy(dx: -3, dy: -3), width: 2 / state.zoom)
+          }
+        }
+      }
+    }
     if let id = state.selection, let bounds = preview?.containerFrames[id] {
       c.stroke(bounds)
       c.setFillColor(NSColor(Brand.violet).cgColor)
@@ -81,7 +108,7 @@ final class Board: NSView {
     if let kind = state.editor.connectionTool, state.editor.diagram?.type == .useCase, let preview {
       for (id, rect) in preview.frames
       where !state.editor.accepts(id, kind: kind) && id != state.editor.connectionSource {
-        c.setFillColor(NSColor.white.withAlphaComponent(0.65).cgColor)
+        c.setFillColor(NSColor.textBackgroundColor.withAlphaComponent(0.65).cgColor)
         c.fill(rect)
       }
     }
@@ -208,6 +235,11 @@ final class Board: NSView {
       }
       return
     }
+    defer {
+      if draggedID != nil || sizing != nil || arrowDrag != nil || moving != nil {
+        editor.selectionGesture = .pressed
+      }
+    }
     if !space, let note = note(at: p) {
       editor.selection = nil
       guard !editor.readOnly else { return }
@@ -262,13 +294,22 @@ final class Board: NSView {
       if e.clickCount == 2 { editor.properties = .event(message.key) } else { moving = message.key }
       return
     }
-    guard let hit else { return }
+    guard let hit else {
+      if e.clickCount == 2, editor.creation == nil, editor.sectionEdit == nil,
+        UserDefaults.standard.object(forKey: "doubleClickCreation") as? Bool ?? true
+      {
+        editor.begin(editor.defaultElement, at: p)
+      }
+      return
+    }
     if e.clickCount == 2 {
       if let section = compartment(hit.key, at: p) {
-        if let row = section.member(at: p) {
-          editor.properties = .signature(row)
-        } else {
-          editor.properties = .newMember(hit.key, section.kind)
+        if let project = editor.project,
+          let item = project.document.model.classes.first(where: { $0.id == hit.key })
+        {
+          editor.sectionEdit = SectionEdit(
+            editor: editor, project: project, item: item,
+            section: section, point: p)
         }
         return
       }
@@ -283,6 +324,9 @@ final class Board: NSView {
   }
   override func mouseDragged(with e: NSEvent) {
     guard let state else { return }
+    if state.editor.selectionGesture == .pressed {
+      state.editor.selectionGesture = .dragged
+    }
     if let arrowDrag {
       arrowMoved(arrowDrag, event: e, state: state)
       return
@@ -339,7 +383,8 @@ final class Board: NSView {
         let draft = try? state.editor.project?.positioned(id, in: current, at: origin),
         let diagram = draft.diagrams.first(where: { $0.id == current })
       {
-        dragPreview = try? OverThinkCore.Preview(project: draft, diagram: diagram, palette: .editor)
+        dragPreview = try? OverThinkCore.Preview(
+          project: draft, diagram: diagram, palette: state.editor.canvasPalette)
       }
       needsDisplay = true
     } else {
@@ -349,6 +394,9 @@ final class Board: NSView {
   }
   override func mouseUp(with e: NSEvent) {
     defer {
+      if state?.editor.selectionGesture == .pressed {
+        state?.editor.selectionGesture = .idle
+      }
       arrowDrag = nil
       sizing = nil
       drawingKind = nil

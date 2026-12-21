@@ -35,7 +35,7 @@ extension Board {
     func marker(_ point: CGPoint, _ size: Double, _ circle: Bool, _ filled: Bool) {
       let width = size / state.zoom
       let r = CGRect(x: point.x - width / 2, y: point.y - width / 2, width: width, height: width)
-      context.setFillColor(filled ? accent : NSColor.white.cgColor)
+      context.setFillColor(filled ? accent : NSColor.textBackgroundColor.cgColor)
       context.setStrokeColor(accent)
       context.setLineWidth(1.5 / state.zoom)
       if circle { context.addEllipse(in: r) } else { context.addRect(r) }
@@ -116,7 +116,8 @@ extension Board {
       drag.id, in: diagram, preview: preview, handle: drag.handle, start: drag.start, point: p),
       let view = draft.diagrams.first(where: { $0.id == diagram.id })
     {
-      dragPreview = try? OverThinkCore.Preview(project: draft, diagram: view, palette: .editor)
+      dragPreview = try? OverThinkCore.Preview(
+        project: draft, diagram: view, palette: state.editor.canvasPalette)
     } else {
       dragPreview = nil
     }
