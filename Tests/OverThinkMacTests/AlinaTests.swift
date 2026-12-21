@@ -40,21 +40,21 @@ func alinaSpriteIsVisibleAndTransparent(_ pose: String) throws {
 }
 
 @Test func alinaFollowsPointerWithoutSnapping() {
-  let placement = AlinaPlacement(canvas: CGSize(width: 960, height: 560))
+  let placement = CompanionPlacement(canvas: CGSize(width: 960, height: 560))
   let start = CGPoint(x: 1, y: 1)
   let drop = placement.moved(from: start, by: CGSize(width: -600, height: -150))
   #expect(placement.center(at: drop) == CGPoint(x: 280, y: 330))
   let next = placement.moved(from: drop, by: CGSize(width: 8, height: -10))
   #expect(placement.center(at: next) == CGPoint(x: 288, y: 320))
-  let smaller = AlinaPlacement(canvas: CGSize(width: 560, height: 320))
+  let smaller = CompanionPlacement(canvas: CGSize(width: 560, height: 320))
   #expect(smaller.center(at: drop) == CGPoint(x: 180, y: 180))
 }
 
 @Test func alinaStaysVisibleAtEdgesAndPreservesCollapsedAxis() {
-  let placement = AlinaPlacement(canvas: CGSize(width: 400, height: 300))
+  let placement = CompanionPlacement(canvas: CGSize(width: 400, height: 300))
   let corner = placement.moved(from: .zero, by: CGSize(width: 500, height: -100))
   #expect(placement.center(at: corner) == CGPoint(x: 320, y: 80))
-  let narrow = AlinaPlacement(canvas: CGSize(width: 120, height: 300))
+  let narrow = CompanionPlacement(canvas: CGSize(width: 120, height: 300))
   let moved = narrow.moved(from: corner, by: CGSize(width: -100, height: 250))
   #expect(moved == CGPoint(x: 1, y: 1))
   #expect(narrow.center(at: moved) == CGPoint(x: 60, y: 240))

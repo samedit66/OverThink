@@ -63,6 +63,7 @@ struct EditorSettings: View {
         Picker(localized("Show character"), selection: $character) {
           Text(localized("Disabled")).tag("off")
           Text(localized("Alina")).tag("alina")
+          Text(localized("Litovkin")).tag("litovkin")
         }.pickerStyle(.menu)
         Toggle(localized("Show quotes"), isOn: $quotes)
         Toggle(localized("Holiday lights"), isOn: $garland)
