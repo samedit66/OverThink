@@ -103,6 +103,10 @@ struct OverThinkApp: App {
         Button(localized("Save")) { editor.save() }.keyboardShortcut("s").disabled(!editor.canSave)
         Button(localized("Save a Copy…")) { editor.save(copy: true) }.keyboardShortcut(
           "s", modifiers: [.command, .shift])
+        Button(localized("Export")) { editor.showExportOptions.toggle() }
+          .keyboardShortcut("e").disabled(editor.preview == nil)
+        Button(localized("Copy PNG")) { editor.export("png", copy: true) }
+          .keyboardShortcut("c", modifiers: [.command, .shift]).disabled(editor.preview == nil)
         Button(localized("Revert to Saved")) { editor.revert() }
         Button(localized("Restore Opening State")) { editor.restoreOpeningState() }
           .disabled(!editor.canRestoreOpeningState)
@@ -574,23 +578,32 @@ final class Editor {
       savedRevision = revision
     }
   }
-  func export(_ format: String, selected: Bool = false, all: Bool = false) {
-    guard let diagram, let project else { return }
+  func export(_ format: String, selected: Bool = false, all: Bool = false, copy: Bool = false) {
+    guard let diagram, let project, !selected || selection != nil else { return }
+    let target = selected ? selection : nil
     attempt {
-      let panel = NSSavePanel()
-      panel.nameFieldStringValue =
-        all ? "Diagrams" : (selected ? selectedName : diagram.name) + "." + format
-      guard panel.runModal() == .OK, let url = panel.url else { return }
+      var url: URL?
+      if !copy {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue =
+          all ? "Diagrams" : (selected ? selectedName : diagram.name) + "." + format
+        guard panel.runModal() == .OK, let destination = panel.url else { return }
+        url = destination
+      }
       let warnings: [String]
-      if all {
+      if all, let url {
         warnings = try project.exportAll(
           to: url, format: format, margin: exportMargin, scale: exportScale,
           transparent: transparent)
       } else {
         let result = try project.export(
-          diagram, format: format, selection: selected ? selection : nil, margin: exportMargin,
+          diagram, format: format, selection: target, margin: exportMargin,
           scale: exportScale, transparent: transparent)
-        try result.data.write(to: url, options: .withoutOverwriting)
+        if let url {
+          try result.data.write(to: url, options: .withoutOverwriting)
+        } else {
+          try copyExport(result.data, format: format, to: .general)
+        }
         warnings = result.warnings
       }
       if !warnings.isEmpty { error = warnings.map(diagnostic).joined(separator: "\n") }

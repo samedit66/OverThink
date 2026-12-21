@@ -441,3 +441,14 @@
 "Show quotes" = "Показывать цитаты";
 "Holiday lights" = "Новогодняя гирлянда";
 "Falling snow" = "Падающий снег";
+"Scope" = "Область";
+"Current diagram" = "Вся диаграмма";
+"Selected object" = "Выделенный объект";
+"Format" = "Формат";
+"Image options" = "Параметры изображения";
+"Copy" = "Копировать";
+"Copy code" = "Копировать код";
+"Copied" = "Скопировано";
+"Save…" = "Сохранить…";
+"Cannot copy to clipboard" = "Не удалось скопировать в буфер обмена";
+"Preview unavailable" = "Предпросмотр недоступен";
