@@ -35,6 +35,10 @@ struct EditorSettings: View {
   @AppStorage("newRadius") var radius = 7.0
   @AppStorage("showArrowBar") var arrows = true
 
+  @AppStorage("showQuotes") private var quotes = true
+  @AppStorage("showGarland") private var garland = false
+  @AppStorage("showSnow") private var snow = false
+
   var body: some View {
     Form {
       Picker(localized("Theme"), selection: $theme) {
@@ -54,7 +58,13 @@ struct EditorSettings: View {
           localized("Corner radius") + " · " + radius.formatted() + " pt", value: $radius,
           in: 0...512)
       }
-    }.formStyle(.grouped).frame(width: 460, height: 400)
+      Section(localized("Decor")) {
+        Toggle(localized("Show quotes"), isOn: $quotes)
+        Toggle(localized("Holiday lights"), isOn: $garland)
+        Toggle(localized("Falling snow"), isOn: $snow)
+      }
+    }.formStyle(.grouped).frame(width: 460, height: 540)
+      .overlay { Snowfall() }
       .preferredColorScheme(theme.scheme)
       .focusedSceneValue(\.inSettings, true)
   }
