@@ -1,11 +1,35 @@
 import SwiftUI
 
+struct AlinaPlacement {
+  let canvas: CGSize
+  var size: CGFloat { min(160, canvas.width, canvas.height) }
+
+  // Fractions describe the available travel, so both edges survive a resize.
+  func moved(from position: CGPoint, by delta: CGSize) -> CGPoint {
+    func axis(_ value: CGFloat, _ distance: CGFloat, _ length: CGFloat) -> CGFloat {
+      guard length > size else { return value }
+      return min(1, max(0, value + distance / (length - size)))
+    }
+    return CGPoint(
+      x: axis(position.x, delta.width, canvas.width),
+      y: axis(position.y, delta.height, canvas.height))
+  }
+
+  func center(at position: CGPoint) -> CGPoint {
+    CGPoint(
+      x: size / 2 + position.x * (canvas.width - size),
+      y: size / 2 + position.y * (canvas.height - size))
+  }
+}
+
 struct Alina: View {
   let editor: Editor
   @Environment(\.scenePhase) private var phase
   @Environment(\.accessibilityReduceMotion) private var reduced
   @AppStorage("alinaCorner") private var corner = 3
-  @GestureState private var translation = CGSize.zero
+  @AppStorage("alinaPositionX") private var positionX: Double?
+  @AppStorage("alinaPositionY") private var positionY: Double?
+  @GestureState private var dragPosition: CGPoint?
   @State private var activity = AlinaPose.eiffel
   @State private var reaction: AlinaPose?
   @State private var started = Date.now
@@ -25,32 +49,35 @@ struct Alina: View {
 
   var body: some View {
     GeometryReader { area in
-      let size = min(160, area.size.width, area.size.height)
-      let x = corner & 1 == 0 ? size / 2 : area.size.width - size / 2
-      let y = corner & 2 == 0 ? size / 2 : area.size.height - size / 2
+      let placement = AlinaPlacement(canvas: area.size)
+      let saved = CGPoint(
+        x: positionX ?? Double(corner & 1), y: positionY ?? Double((corner >> 1) & 1))
       let title = localized(activity.title)
       AlinaSprite(pose: pose, moving: phase == .active && !reduced)
-        .frame(width: size, height: size)
+        .frame(width: placement.size, height: placement.size)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(localized("Alina") + " · " + title)
-        .contentShape(Capsule().inset(by: 5))
+        .contentShape(RoundedRectangle(cornerRadius: 28))
         .help(localized("Alina") + " · " + title)
         .onHover { hovering = $0 }
-        .onTapGesture {
-          clicks = Date.now.timeIntervalSince(lastClick) < 0.7 ? clicks + 1 : 1
-          lastClick = .now
-          react(clicks >= 3 ? .annoyed : .wave)
-        }
         .gesture(
-          DragGesture(minimumDistance: 5).updating($translation) { value, state, _ in
-            state = value.translation
-          }.onEnded { value in
-            corner =
-              (x + value.translation.width > area.size.width / 2 ? 1 : 0)
-              + (y + value.translation.height > area.size.height / 2 ? 2 : 0)
-          }
+          DragGesture(minimumDistance: 2, coordinateSpace: .global)
+            .updating($dragPosition) { value, state, _ in
+              state = placement.moved(from: saved, by: value.translation)
+            }
+            .onEnded { value in
+              let target = placement.moved(from: saved, by: value.translation)
+              positionX = target.x
+              positionY = target.y
+            }
+            .exclusively(
+              before: TapGesture().onEnded {
+                clicks = Date.now.timeIntervalSince(lastClick) < 0.7 ? clicks + 1 : 1
+                lastClick = .now
+                react(clicks >= 3 ? .annoyed : .wave)
+              })
         )
-        .position(x: x + translation.width, y: y + translation.height)
+        .position(placement.center(at: dragPosition ?? saved))
     }
     .onChange(of: editor.saveCount) {
       if phase == .active && reaction == nil && Int.random(in: 0..<4) == 0 { react(.joy) }
