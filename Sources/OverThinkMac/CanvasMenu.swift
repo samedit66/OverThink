@@ -59,11 +59,16 @@ extension Board {
         let id = hit.key
         editor.selection = id
         if let section = compartment(id, at: p) {
-          add(section.kind == .operation ? "Add Method…" : "Add Field…") {
+          let title =
+            section.kind == .operation
+            ? "Add Method…" : section.kind == .literal ? "Add Literal…" : "Add Field…"
+          add(title) {
             editor.properties = .newMember(id, section.kind)
           }
           if let row = section.member(at: p) {
-            add("Edit Signature…") { editor.properties = .signature(row) }
+            if section.kind != .literal {
+              add("Edit Signature…") { editor.properties = .signature(row) }
+            }
             add("Properties…") { editor.properties = .member(row) }
           }
         } else {

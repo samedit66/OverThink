@@ -97,7 +97,9 @@ struct MemberEditor: View {
     revision = editor.revision
     owner = item.id
     self.operations = operations
-    projectMembers = (item.members ?? []).filter { ($0.kind == .operation) == operations }
+    projectMembers = (item.members ?? []).filter {
+      $0.kind == (operations ? .operation : .attribute)
+    }
     original = projectMembers.map(
       project.signature
     ).joined(separator: "\n")

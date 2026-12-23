@@ -43,6 +43,15 @@ package struct UseLink: Codable, Sendable {
   }
   package var condition, point: String?
   package var showCondition: Bool?
+
+  var extensionNote: String? {
+    guard kind == .extend else { return nil }
+    let lines = [
+      showCondition == false ? nil : condition.map { "condition: {\($0)}" },
+      point.map { "extension point: \($0)" },
+    ].compactMap { $0 }
+    return lines.isEmpty ? nil : lines.joined(separator: "\n")
+  }
 }
 
 package struct Container: Codable, Sendable {

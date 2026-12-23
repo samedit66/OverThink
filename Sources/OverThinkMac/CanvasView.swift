@@ -355,7 +355,9 @@ final class Board: NSView {
     }
     if e.clickCount == 2 {
       if let section = compartment(hit.key, at: p) {
-        if let project = editor.project,
+        if section.kind == .literal {
+          if let row = section.member(at: p) { editor.properties = .member(row) }
+        } else if let project = editor.project,
           let item = project.document.model.classes.first(where: { $0.id == hit.key })
         {
           editor.sectionEdit = SectionEdit(

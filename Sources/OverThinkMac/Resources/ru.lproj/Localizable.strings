@@ -240,6 +240,7 @@
 "Duplicate class" = "Повторяющийся класс";
 "Add Method…" = "Добавить метод…";
 "Add Field…" = "Добавить поле…";
+"Add Literal…" = "Добавить литерал…";
 "Signature" = "Сигнатура";
 "Edit Signature…" = "Изменить сигнатуру…";
 "Attach to" = "Прикрепить к";

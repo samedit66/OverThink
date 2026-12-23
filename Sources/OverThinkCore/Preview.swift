@@ -150,17 +150,18 @@ public struct Preview {
       if scene.frames.values.contains(where: { $0.intersects(rect) }) {
         scene.warnings.append("Note overlaps element: \(note.id)")
       }
-      scene.shapes.append(
-        .box(
-          rect, fill: style?.fill ?? palette.noteFill, stroke: style?.stroke ?? palette.noteStroke,
-          width: style?.lineWidth ?? 1.5, radius: 2))
+      scene.shapes += lines.shapes(
+        in: rect, fill: style?.fill ?? palette.noteFill,
+        stroke: style?.stroke ?? palette.noteStroke,
+        width: style?.lineWidth ?? 1.5)
       lines.draw(in: &scene, x: rect.midX, baseline: rect.minY + 25, color: style?.text)
     }
+    if diagram.type == .sequence { scene.frameSequence(named: diagram.name) }
     for shape in scene.shapes {
       let frame = shape.frame
       bounds = bounds.union(frame)
-      if case .text(let value, _, let size, let bold, _) = shape {
-        drawing.append((frame.insetBy(dx: -4, dy: -4), lineFor(value, size, bold)))
+      if case .text(let value, _, let size, let bold, _, let italic, _) = shape {
+        drawing.append((frame.insetBy(dx: -4, dy: -4), lineFor(value, size, bold, italic: italic)))
       } else {
         drawing.append((frame.insetBy(dx: -8, dy: -8), nil))
       }
@@ -276,7 +277,7 @@ extension Preview {
       }
       guard
         let index = preview.scene.shapes.firstIndex(where: { shape in
-          if case .text(let value, _, _, _, _) = shape { return value == title }
+          if case .text(let value, _, _, _, _, _, _) = shape { return value == title }
           return false
         })
       else { throw ProjectError("Invalid placement preview") }

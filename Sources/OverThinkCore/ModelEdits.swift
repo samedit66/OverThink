@@ -167,7 +167,8 @@ extension Project {
       throw ProjectError("Unknown class")
     }
     let original = classes[owner]?.members ?? []
-    var unused = original.filter { ($0.kind == .operation) == operations }
+    let kind: Member.Kind = operations ? .operation : .attribute
+    var unused = original.filter { $0.kind == kind }
     var lines: [(String, Member)] = []
     var unmatched = Set<Int>()
     for (i, line) in text.components(separatedBy: .newlines).enumerated() {
@@ -201,7 +202,7 @@ extension Project {
     var copy = project.document
     var iterator = result.makeIterator()
     var merged = original.compactMap {
-      ($0.kind == .operation) == operations ? iterator.next() : $0
+      $0.kind == kind ? iterator.next() : $0
     }
     while let next = iterator.next() { merged.append(next) }
     copy.model.classes[index].members = merged
