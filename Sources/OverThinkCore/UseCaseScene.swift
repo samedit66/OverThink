@@ -53,13 +53,22 @@ extension Scene {
       } else {
         background.append(
           .box(r, fill: style?.fill ?? palette.container, stroke: stroke, width: width, radius: 0))
+        if diagram.type == .activity {
+          background.append(
+            .path(
+              [CGPoint(x: x, y: y + 28), CGPoint(x: r.maxX, y: y + 28)],
+              stroke: stroke, width: width))
+        }
       }
       if group.collapsed == true {
         background.append(.text("[+]", CGPoint(x: x + 12, y: y + 50), ink: stroke))
       }
       background.append(
         .text(
-          group.name, CGPoint(x: x + 18, y: y + 20), size: 15, bold: true,
+          group.name,
+          CGPoint(
+            x: diagram.type == .activity ? r.midX - measure(group.name, 15, true) / 2 : x + 18,
+            y: y + 20), size: 15, bold: true,
           ink: style?.text ?? palette.accent))
     }
     shapes.insert(contentsOf: background, at: 0)
@@ -78,9 +87,12 @@ extension Scene {
           lines.append(String(word))
         }
       }
-      if item.abstract == true { lines.insert("«abstract»", at: 0) }
+      let nameCount = lines.count
       if let points = item.points, !points.isEmpty { lines += ["Extension points"] + points }
-      let w = (lines.map { measure($0, 15, true) }.max() ?? 0) + 32
+      let w =
+        (lines.enumerated().map { index, text in
+          measure(text, 15, true, italic: index < nameCount && item.abstract == true)
+        }.max() ?? 0) + 32
       let h = Double(lines.count) * 20
       var r = CGRect(
         x: node.x ?? (item.actor ? left - 224 : right + 120), y: node.y ?? 24,
@@ -120,8 +132,8 @@ extension Scene {
       } else {
         shapes.append(.ellipse(r, fill, stroke, style?.lineWidth ?? 1.5))
       }
-      for line in lines {
-        if line == "Extension points" && item.points?.isEmpty == false {
+      for (index, line) in lines.enumerated() {
+        if index == nameCount && item.points?.isEmpty == false {
           shapes.append(
             .path(
               [
@@ -130,7 +142,9 @@ extension Scene {
               ], stroke: stroke, width: 1))
           centered(line, x, baseline, 12, false, stroke)
         } else {
-          centered(line, x, baseline, 15, true, style?.text)
+          centered(
+            line, x, baseline, 15, true, style?.text,
+            italic: index < nameCount && item.abstract == true)
         }
         baseline += 20
       }
@@ -187,12 +201,57 @@ extension Scene {
       }
       if [.extend, .include].contains(edge.kind) {
         label = "«" + edge.kind.rawValue + "»" + (label.isEmpty ? "" : " " + label)
-        if edge.showCondition != false, let condition = edge.condition {
-          label += " [" + condition + "]"
-        }
       }
       caption(label, id: id, options: route?.label, color: linkStyle?.text ?? palette.accent)
+      if let details = edge.extensionNote {
+        extensionNote(details, path: geometry.path, label: labelFrames[id])
+      }
       relationShapes.append((id, Array(shapes[first...])))
     }
+  }
+
+  private mutating func extensionNote(_ text: String, path: [CGPoint], label: CGRect?) {
+    guard
+      let (a, b) = zip(path, path.dropFirst()).max(by: { $0.0.distance($0.1) < $1.0.distance($1.1) }
+      )
+    else { return }
+    let mid = a.blend(b, 0.5)
+    let alternative = a.blend(b, 0.25)
+    let anchor = label?.insetBy(dx: -4, dy: -4).contains(mid) == true ? alternative : mid
+    let lines = NoteLines(text)
+    let horizontal = abs(a.x - b.x) >= abs(a.y - b.y)
+    var rect = CGRect(
+      x: horizontal ? mid.x - lines.width / 2 : anchor.x + 30,
+      y: horizontal ? max(anchor.y, label?.maxY ?? anchor.y) + 22 : anchor.y + 22,
+      width: lines.width, height: 36 + lines.extraHeight)
+    let obstacles = shapes.map(\.frame)
+    let shift: [CGFloat] = [0, 16, -16, 32, -32]
+    var positions = [rect]
+    if horizontal {
+      var above = rect
+      above.origin.y = min(anchor.y, label?.minY ?? anchor.y) - 22 - rect.height
+      positions = [above, above.offsetBy(dx: 0, dy: -36), rect]
+    }
+    if let available = positions.flatMap({ position in
+      shift.map { position.offsetBy(dx: $0, dy: 0) }
+    }).first(where: { candidate in
+      !obstacles.contains { $0.insetBy(dx: -4, dy: -4).intersects(candidate) }
+    }) {
+      rect = available
+    }
+    while let hit = obstacles.first(where: { $0.insetBy(dx: -4, dy: -4).intersects(rect) }) {
+      rect.origin.y = hit.maxY + 12
+    }
+    shapes.append(
+      .path(
+        [
+          anchor,
+          CGPoint(
+            x: max(rect.minX + 8, min(rect.maxX - 10, anchor.x)),
+            y: rect.midY < anchor.y ? rect.maxY : rect.minY),
+        ],
+        dash: true, stroke: palette.noteStroke, width: 1))
+    shapes += lines.shapes(in: rect, fill: palette.noteFill, stroke: palette.noteStroke, width: 1)
+    lines.draw(in: &self, x: rect.midX, baseline: rect.minY + 22, color: nil)
   }
 }

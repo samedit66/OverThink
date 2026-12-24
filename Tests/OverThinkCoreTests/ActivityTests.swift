@@ -21,8 +21,13 @@ import Testing
     let text = String(decoding: output.data, as: UTF8.self)
     #expect(text.contains("[approved]"))
     #expect(text.contains("Notify customer"))
-    #expect(text.contains(format == "mmd" ? "flowchart TD" : "<<fork>>"))
-    #expect(text.components(separatedBy: "-->").count == diagram.relations.count + 1)
+    if format == "mmd" {
+      #expect(text.contains("flowchart TD"))
+      #expect(text.components(separatedBy: "-->").count == diagram.relations.count + 1)
+    } else {
+      #expect(text.contains("if (Approved?) then ([approved])"))
+      #expect(text.contains("fork\n:Notify customer;\nfork again\n:Log result;\nend fork"))
+    }
   }
 }
 

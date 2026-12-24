@@ -18,6 +18,10 @@ package struct Compartment {
   }
 }
 
+extension Member {
+  var abstractOperation: Bool { kind == .operation && isAbstract == true }
+}
+
 extension Scene {
   mutating func classes(
     _ diagram: Diagram, _ project: Project, expansion: Preview.Expansion? = nil,
@@ -42,31 +46,48 @@ extension Scene {
       guard let item = project.classes[node.elementId] else { throw ProjectError("Unknown class") }
       let style = palette.readable(node.resolved(project))
       var captions = item.stereotypes ?? []
-      if item.kind != .class { captions.insert(item.kind.rawValue, at: 0) }
+      if item.kind == .interface || item.kind == .enumeration {
+        captions.insert(item.kind.rawValue, at: 0)
+      }
       let caption = captions.map { "«\($0)»" }.joined(separator: " ")
       let members = (item.members ?? []).filter { !(node.hiddenMembers ?? []).contains($0.id) }
       var sections: [(kind: Member.Kind, rows: [Member])] = []
       if node.hideAttributes != true {
-        sections.append((.attribute, members.filter { $0.kind != .operation }))
+        sections.append((.attribute, members.filter { $0.kind == .attribute }))
       }
       if node.hideOperations != true {
         sections.append((.operation, members.filter { $0.kind == .operation }))
       }
+      if item.kind == .enumeration {
+        sections.removeAll { $0.rows.isEmpty && expansion?.owner != item.id }
+      }
+      let literals = members.filter { $0.kind == .literal }
+      if node.hideAttributes != true && (item.kind == .enumeration || !literals.isEmpty) {
+        sections.append((.literal, literals))
+      }
       let title = project.classTitle(item, in: diagram, grouped: node.container != nil)
-      var inner = [[String]]()
+      var inner: [(Classifier, [Member])] = []
       for child in diagram.nodes where proxies[child.elementId] == item.id {
         guard let c = project.classes[child.elementId] else { continue }
         let rows = (c.members ?? []).filter {
           !(child.hiddenMembers ?? []).contains($0.id)
             && ($0.kind == .operation ? child.hideOperations : child.hideAttributes) != true
         }
-        inner.append([c.name] + rows.map(project.signature))
+        inner.append((c, rows.filter { $0.kind != .literal } + rows.filter { $0.kind == .literal }))
       }
-      let extra = inner.reduce(CGFloat.zero) { $0 + CGFloat($1.count) * 22 + 30 }
+      let extra = inner.reduce(CGFloat.zero) { $0 + CGFloat($1.1.count + 1) * 22 + 30 }
+      let innerWidth =
+        inner.map { child, rows in
+          max(
+            measure(child.name, 14, true, italic: child.kind == .abstract),
+            rows.map { measure(project.diagramLabel($0), italic: $0.abstractOperation) }.max() ?? 0)
+        }.max() ?? 0
       let width = max(
-        node.width ?? 176, (inner.flatMap { $0 }.map { measure($0, 15, true) }.max() ?? 0) + 64,
-        measure(title, 16, true) + 40, measure(caption, 13) + 40,
-        (sections.flatMap { $0.rows }.map { measure(project.signature($0)) }.max() ?? 0) + 32)
+        node.width ?? 176, innerWidth + 64,
+        measure(title, 16, true, italic: item.kind == .abstract) + 40, measure(caption, 13) + 40,
+        (sections.flatMap { $0.rows }.map {
+          measure(project.diagramLabel($0), italic: $0.abstractOperation)
+        }.max() ?? 0) + 32)
       let header = caption.isEmpty ? 50.0 : 68.0
       let edit = expansion?.owner == item.id ? expansion : nil
       let height =
@@ -123,7 +144,7 @@ extension Scene {
       }
       centered(
         title, rect.midX, center + (caption.isEmpty ? 6 : 14), 16, true,
-        style?.text ?? palette.foreground)
+        style?.text ?? palette.foreground, italic: item.kind == .abstract)
       var baseline = rect.minY + header
       for (index, section) in sections.enumerated() {
         let editing = edit?.kind == section.kind
@@ -149,21 +170,34 @@ extension Scene {
         for member in section.rows {
           shapes.append(
             .text(
-              project.signature(member), CGPoint(x: rect.minX + 14, y: baseline + 16),
-              ink: style?.text ?? palette.foreground))
+              project.diagramLabel(member), CGPoint(x: rect.minX + 14, y: baseline + 16),
+              ink: style?.text ?? palette.foreground, italic: member.abstractOperation,
+              underlined: member.kind != .literal && member.isStatic == true))
           baseline += Compartment.rowHeight
         }
         baseline = bottom
       }
-      for rows in inner {
-        let h = CGFloat(rows.count) * 22 + 14
+      for (item, rows) in inner {
+        let h = CGFloat(rows.count + 1) * 22 + 14
         let child = CGRect(x: rect.minX + 12, y: baseline + 6, width: rect.width - 24, height: h)
         shapes.append(.box(child, fill: palette.fill, stroke: palette.accent, width: 1))
-        for (i, text) in rows.enumerated() {
+        shapes.append(
+          .text(
+            item.name, CGPoint(x: child.minX + 10, y: child.minY + 21),
+            bold: true, ink: palette.foreground, italic: item.kind == .abstract))
+        for (i, member) in rows.enumerated() {
+          let y = child.minY + 43 + CGFloat(i) * 22
+          if member.kind == .literal && (i == 0 || rows[i - 1].kind != .literal) {
+            shapes.append(
+              .path(
+                [CGPoint(x: child.minX, y: y - 16), CGPoint(x: child.maxX, y: y - 16)],
+                stroke: palette.accent, width: 1))
+          }
           shapes.append(
             .text(
-              text, CGPoint(x: child.minX + 10, y: child.minY + 21 + CGFloat(i) * 22), size: 14,
-              bold: i == 0, ink: palette.foreground))
+              project.diagramLabel(member), CGPoint(x: child.minX + 10, y: y),
+              ink: palette.foreground, italic: member.abstractOperation,
+              underlined: member.kind != .literal && member.isStatic == true))
         }
         baseline += h + 16
       }

@@ -18,7 +18,9 @@ extension Project {
       ).replacingOccurrences(of: ";", with: ",")
     }
     func key(_ id: UUID) -> String { "E" + id.uuidString.replacingOccurrences(of: "-", with: "") }
-    if diagram.type == .useCase || diagram.type == .activity {
+    if !mermaid, diagram.type == .activity, let activity = plantUMLActivity(diagram, escape: safe) {
+      lines += activity
+    } else if diagram.type == .useCase || diagram.type == .activity {
       let activity = diagram.type == .activity
       if activity {
         if mermaid { lines = ["flowchart TD"] }
@@ -31,7 +33,9 @@ extension Project {
         warnings.append("Use cases approximated as a flowchart.")
       }
       if !activity {
-        warnings.append("Scenario descriptions, extension points and linked diagrams omitted.")
+        warnings.append(
+          "Scenario descriptions, use case extension-point compartments and linked diagrams omitted."
+        )
       }
       for group in [nil] + (diagram.containers ?? []).map(Optional.some) {
         if let group {
@@ -50,12 +54,12 @@ extension Project {
             if mermaid {
               let shape: String =
                 switch kind {
-                case .initial: "((●))"
+                case .initial: "@{ shape: f-circ, label: \"\" }"
                 case .final: "(((●)))"
                 case .decision, .merge: "{\"\(name)\"}"
-                case .fork, .join: "[\"\(name)\"]"
+                case .fork, .join: "@{ shape: fork, label: \"\" }"
                 case .action: "(\"\(name)\")"
-                case .timeEvent: "(\"⌛ \(name)\")"
+                case .timeEvent: "@{ shape: hourglass, label: \"\(name)\" }"
                 }
               lines.append(id + shape)
             } else {
@@ -72,7 +76,8 @@ extension Project {
           } else if mermaid {
             lines.append(item.actor ? "\(id)[\"\(name)\"]" : "\(id)([\"\(name)\"])")
           } else {
-            lines.append((item.actor ? "actor" : "usecase") + " \"\(name)\" as \(id)")
+            let label = item.abstract == true ? "<i>\(name)</i>" : name
+            lines.append((item.actor ? "actor" : "usecase") + " \"\(label)\" as \(id)")
           }
         }
         if group != nil { lines.append(mermaid ? "end" : "}") }
@@ -93,18 +98,46 @@ extension Project {
         switch link.kind {
         case .association: op = mermaid ? "---" : "--"
         case .generalization: op = mermaid ? "-->|generalization|" : "--|>"
-        default: op = mermaid ? "-. \(link.kind.rawValue) .->" : "..>"
+        default: op = mermaid ? "-.->" : "..>"
         }
-        let label =
-          !mermaid && [.extend, .include].contains(link.kind) ? " : <<\(link.kind.rawValue)>>" : ""
-        lines.append("\(key(link.from)) \(op) \(key(link.to))\(label)")
+        if [.extend, .include].contains(link.kind) {
+          let keyword = "«\(link.kind.rawValue)»"
+          if mermaid {
+            let label = [keyword, link.extensionNote.map(safe)].compactMap { $0 }.joined(
+              separator: " — ")
+            lines.append("\(key(link.from)) \(op)|\"\(label)\"| \(key(link.to))")
+          } else {
+            lines.append("\(key(link.from)) \(op) \(key(link.to)) : <<\(link.kind.rawValue)>>")
+            if let note = link.extensionNote {
+              let text = note.components(separatedBy: .newlines).map(safe).joined(separator: "\\n")
+              lines.append("note on link: \(text)")
+            }
+          }
+        } else {
+          lines.append("\(key(link.from)) \(op) \(key(link.to))")
+        }
       }
     } else if let sequence = diagram.sequence {
-      for p in sequence.participants {
+      let participants = Dictionary(uniqueKeysWithValues: sequence.participants.map { ($0.id, $0) })
+      let involvement = sequence.orderedEvents.reduce(into: [UUID: [SequenceDiagram.Event]]()) {
+        result, event in
+        if let from = event.from { result[from, default: []].append(event) }
+        if let to = event.to, to != event.from { result[to, default: []].append(event) }
+      }
+      let created = Set(
+        sequence.participants.compactMap { p -> UUID? in
+          guard let first = involvement[p.id]?.first, first.kind == .create, first.to == p.id,
+            first.from != p.id
+          else { return nil }
+          return p.id
+        })
+      func declaration(_ p: SequenceDiagram.Participant) -> String {
         let kind = mermaid && p.kind != .actor ? "participant" : p.kind.rawValue
-        let name = safe(participantName(p))
-        lines.append(
-          mermaid ? "\(kind) \(key(p.id)) as \(name)" : "\(kind) \"\(name)\" as \(key(p.id))")
+        let name = safe(lifelineLabel(p))
+        return mermaid ? "\(kind) \(key(p.id)) as \(name)" : "\(kind) \"\(name)\" as \(key(p.id))"
+      }
+      for p in sequence.participants where !mermaid || !created.contains(p.id) {
+        lines.append(declaration(p))
       }
       if sequence.numbered == true { lines.append("autonumber") }
       func appendEvents(_ events: [SequenceDiagram.Event]) {
@@ -119,16 +152,37 @@ extension Project {
             lines.append("end")
           } else if let to = event.to {
             if let from = event.from {
-              let arrow: String
+              var arrow: String
               switch event.kind {
               case .reply: arrow = mermaid ? "-->>" : "-->"
               case .asynchronous: arrow = mermaid ? "-)" : "->>"
               default: arrow = mermaid ? "->>" : "->"
               }
-              if event.kind == .create || event.kind == .destroy {
-                warnings.append("Lifecycle exported as message: \(event.id)")
+              var suffix = ""
+              if event.kind == .create {
+                if created.contains(to), involvement[to]?.first?.id == event.id,
+                  let p = participants[to]
+                {
+                  arrow = mermaid ? "-->>" : "-->"
+                  if mermaid { lines.append("create " + declaration(p)) } else { suffix = " **" }
+                } else {
+                  warnings.append(
+                    "Creation on an existing lifeline exported as message: \(event.id)")
+                }
+              } else if event.kind == .destroy {
+                if involvement[to]?.last?.id == event.id {
+                  if mermaid {
+                    lines.append("destroy \(key(to))")
+                    arrow = "-x"
+                  } else {
+                    suffix = " !!"
+                  }
+                } else {
+                  warnings.append(
+                    "Destruction before the last lifeline event exported as message: \(event.id)")
+                }
               }
-              lines.append("\(key(from)) \(arrow) \(key(to)): \(safe(message(event)))")
+              lines.append("\(key(from)) \(arrow) \(key(to))\(suffix): \(safe(message(event)))")
             } else if event.kind == .note {
               lines.append("Note right of \(key(to)): \(safe(event.text ?? ""))")
             } else {
@@ -158,13 +212,28 @@ extension Project {
           let declaration = mermaid ? "class \(id)[\"\(name)\"]" : "\(kind) \"\(name)\" as \(id)"
           var body: [String] = []
           if mermaid && item.kind != .class { body.append("  <<\(item.kind.rawValue)>>") }
-          for member in item.members ?? [] {
-            if node.hiddenMembers?.contains(member.id) == true { continue }
-            if member.kind == .operation ? node.hideOperations == true : node.hideAttributes == true
-            {
-              continue
+          let visible = (item.members ?? []).filter { member in
+            node.hiddenMembers?.contains(member.id) != true
+              && (member.kind == .operation ? node.hideOperations : node.hideAttributes) != true
+          }
+          let compartmentOrder: [Member.Kind] = [.attribute, .operation, .literal]
+          let members = compartmentOrder.flatMap { kind in visible.filter { $0.kind == kind } }
+          for (index, member) in members.enumerated() {
+            if !mermaid, member.kind == .literal, index > 0, members[index - 1].kind != .literal {
+              body.append("  -- literals --")
             }
-            body.append("  " + safe(signature(member)))
+            let label = safe(diagramLabel(member))
+            let isStatic = member.kind != .literal && member.isStatic == true
+            if mermaid {
+              body.append("  " + label + (member.abstractOperation ? "*" : isStatic ? "$" : ""))
+              if member.abstractOperation && isStatic {
+                warnings.append("Static marker omitted on abstract operation: \(member.name)")
+              }
+            } else {
+              let marker =
+                (isStatic ? "{static} " : "") + (member.abstractOperation ? "{abstract} " : "")
+              body.append("  " + marker + label)
+            }
           }
           if body.isEmpty {
             lines.append(declaration)

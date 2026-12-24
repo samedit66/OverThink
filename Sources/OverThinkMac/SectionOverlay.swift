@@ -18,7 +18,7 @@ struct SectionEdit: Identifiable {
     frame = section.frame
     let methods = section.kind == .operation
     operations = methods
-    let members = (item.members ?? []).filter { ($0.kind == .operation) == methods }
+    let members = (item.members ?? []).filter { $0.kind == section.kind }
     let lines = members.map(project.signature)
     let text = lines.joined(separator: "\n")
     original = text

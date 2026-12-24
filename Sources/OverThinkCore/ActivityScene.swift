@@ -8,7 +8,7 @@ extension ActivityKind {
     case .decision, .merge: CGSize(width: 52, height: 42)
     case .fork, .join: CGSize(width: 164, height: 10)
     case .action: CGSize(width: max(132, measure(name, 15, true) + 40), height: 52)
-    case .timeEvent: CGSize(width: measure(name, 15, true) + 58, height: 40)
+    case .timeEvent: CGSize(width: max(42, measure(name, 15, true) + 16), height: 62)
     }
   }
 }
@@ -103,15 +103,18 @@ extension Scene {
       case .fork, .join:
         shapes.append(.box(r, fill: stroke, stroke: stroke, width: 1, radius: 1))
       case .timeEvent:
-        let left = r.minX
-        let a = CGPoint(x: left, y: r.minY)
+        let left = x - 16
+        let top = r.minY
+        let bottom = top + 36
+        let a = CGPoint(x: left, y: top)
         shapes.append(
           .path(
             [
-              a, CGPoint(x: left + 32, y: r.minY), CGPoint(x: left, y: r.maxY),
-              CGPoint(x: left + 32, y: r.maxY), a,
+              a, CGPoint(x: left + 32, y: top), CGPoint(x: x, y: top + 18),
+              CGPoint(x: left, y: bottom), CGPoint(x: left + 32, y: bottom),
+              CGPoint(x: x, y: top + 18), a,
             ], stroke: stroke, fill: fill, width: line))
-        centered(item.name, x + 20, y + 5, 15, true, style?.text)
+        centered(item.name, x, r.maxY - 5, 15, true, style?.text)
       }
     }
     subjectLinks(diagram, project)

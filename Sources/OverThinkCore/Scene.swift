@@ -29,8 +29,12 @@ extension Preview {
   }
 }
 
-func lineFor(_ value: String, _ size: Double, _ bold: Bool) -> CTLine {
-  let font = CTFontCreateWithName((bold ? "Helvetica-Bold" : "Helvetica") as CFString, size, nil)
+func lineFor(_ value: String, _ size: Double, _ bold: Bool, italic: Bool = false) -> CTLine {
+  let name =
+    italic
+    ? (bold ? "Helvetica-BoldOblique" : "Helvetica-Oblique")
+    : (bold ? "Helvetica-Bold" : "Helvetica")
+  let font = CTFontCreateWithName(name as CFString, size, nil)
   return CTLineCreateWithAttributedString(
     NSAttributedString(
       string: value,
@@ -40,8 +44,10 @@ func lineFor(_ value: String, _ size: Double, _ bold: Bool) -> CTLine {
       ]))
 }
 
-func measure(_ value: String, _ size: Double = 14, _ bold: Bool = false) -> Double {
-  ceil(CTLineGetTypographicBounds(lineFor(value, size, bold), nil, nil, nil))
+func measure(_ value: String, _ size: Double = 14, _ bold: Bool = false, italic: Bool = false)
+  -> Double
+{
+  ceil(CTLineGetTypographicBounds(lineFor(value, size, bold, italic: italic), nil, nil, nil))
 }
 
 struct NoteLines {
@@ -61,6 +67,19 @@ struct NoteLines {
       scene.centered(line, x, baseline + Double(index) * lineHeight, 14, false, color)
     }
   }
+
+  func shapes(in rect: CGRect, fill: String, stroke: String, width: Double) -> [Shape] {
+    let a = CGPoint(x: rect.maxX - 10, y: rect.minY)
+    let b = CGPoint(x: rect.maxX, y: rect.minY + 10)
+    return [
+      .path(
+        [
+          CGPoint(x: rect.minX, y: rect.minY), a, b,
+          CGPoint(x: rect.maxX, y: rect.maxY), CGPoint(x: rect.minX, y: rect.maxY),
+        ], stroke: stroke, fill: fill, width: width),
+      .path([a, CGPoint(x: a.x, y: b.y), b], stroke: stroke, width: width),
+    ]
+  }
 }
 
 private func color(_ hex: String) -> CGColor {
@@ -79,7 +98,9 @@ enum Shape {
     [CGPoint], dash: Bool = false, stroke: String = ink, fill: String? = nil, width: Double = 1.5,
     pattern: [Double]? = nil)
   indirect case rotated(Shape, CGPoint, Double)
-  case text(String, CGPoint, size: Double = 14, bold: Bool = false, ink: String = ink)
+  case text(
+    String, CGPoint, size: Double = 14, bold: Bool = false, ink: String = ink,
+    italic: Bool = false, underlined: Bool = false)
 
   var frame: CGRect {
     switch self {
@@ -91,8 +112,10 @@ enum Shape {
           x: -pivot.x, y: -pivot.y))
     case .path(let points, _, _, _, _, _):
       return points.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
-    case .text(let value, let p, let size, let bold, _):
-      return CGRect(x: p.x, y: p.y - size, width: measure(value, size, bold), height: size * 1.3)
+    case .text(let value, let p, let size, let bold, _, let italic, _):
+      return CGRect(
+        x: p.x, y: p.y - size, width: measure(value, size, bold, italic: italic), height: size * 1.3
+      )
     }
   }
 
@@ -131,11 +154,22 @@ enum Shape {
       c.rotate(by: angle)
       c.translateBy(x: -pivot.x, y: -pivot.y)
       item.draw(c, line: nil)
-    case .text(let value, let p, let size, let bold, let hex):
+    case .text(let value, let p, let size, let bold, let hex, let italic, let underlined):
       c.setFillColor(color(hex))
       c.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
       c.textPosition = p
-      CTLineDraw(line ?? lineFor(value, size, bold), c)
+      let text = line ?? lineFor(value, size, bold, italic: italic)
+      CTLineDraw(text, c)
+      if underlined {
+        let y = p.y + size / 8
+        c.setStrokeColor(color(hex))
+        c.setLineWidth(1)
+        c.addLines(between: [
+          CGPoint(x: p.x, y: y),
+          CGPoint(x: p.x + CTLineGetTypographicBounds(text, nil, nil, nil), y: y),
+        ])
+        c.strokePath()
+      }
     }
   }
   var svg: String {
@@ -155,12 +189,12 @@ enum Shape {
     case .rotated(let item, let pivot, let angle):
       return
         #"<g transform="rotate(\#(angle*180/Double.pi) \#(pivot.x) \#(pivot.y))">\#(item.svg)</g>"#
-    case .text(let value, let p, let size, let bold, let hex):
+    case .text(let value, let p, let size, let bold, let hex, let italic, let underlined):
       let escaped = value.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(
         of: "<", with: "&lt;"
       ).replacingOccurrences(of: ">", with: "&gt;")
       return
-        #"<text x="\#(p.x)" y="\#(p.y)" font-weight="\#(bold ? 700 : 400)" font-size="\#(size)" fill="\#(hex)">\#(escaped)</text>"#
+        #"<text x="\#(p.x)" y="\#(p.y)" font-weight="\#(bold ? 700 : 400)" font-size="\#(size)" fill="\#(hex)"\#(italic ? #" font-style="italic""# : "")\#(underlined ? #" text-decoration="underline""# : "")>\#(escaped)</text>"#
     }
   }
 }
@@ -183,12 +217,29 @@ struct Scene {
 
   mutating func centered(
     _ value: String, _ x: Double, _ y: Double, _ size: Double = 14, _ bold: Bool = false,
-    _ color: String? = nil
+    _ color: String? = nil, italic: Bool = false
   ) {
     shapes.append(
       .text(
-        value, CGPoint(x: x - measure(value, size, bold) / 2, y: y), size: size, bold: bold,
-        ink: color ?? palette.foreground))
+        value, CGPoint(x: x - measure(value, size, bold, italic: italic) / 2, y: y), size: size,
+        bold: bold,
+        ink: color ?? palette.foreground, italic: italic))
+  }
+
+  mutating func interactionFrame(
+    _ rect: CGRect, title: String, ink: String, width: Double, textColor: String? = nil
+  ) {
+    let x = rect.minX
+    let y = rect.minY
+    let tab = x + measure(title, 14, true) + 22
+    shapes.append(.box(rect, fill: nil, stroke: ink, width: width, radius: 0))
+    shapes.append(
+      .path(
+        [
+          CGPoint(x: tab + 8, y: y), CGPoint(x: tab + 8, y: y + 12),
+          CGPoint(x: tab, y: y + 20), CGPoint(x: x, y: y + 20),
+        ], stroke: ink, width: width))
+    shapes.append(.text(title, CGPoint(x: x + 8, y: y + 15), bold: true, ink: textColor ?? ink))
   }
 
 }
@@ -198,6 +249,11 @@ extension Project {
     type?.text ?? type?.classId.flatMap { classes[$0]?.name } ?? ""
   }
   package func signature(_ member: Member) -> String {
+    memberSignature(member) + (member.isStatic == true ? " {static}" : "")
+      + (member.isAbstract == true ? " {abstract}" : "")
+  }
+
+  func memberSignature(_ member: Member) -> String {
     var text = (member.visibility?.rawValue ?? "") + member.name
     if member.kind == .operation {
       text +=
@@ -209,12 +265,17 @@ extension Project {
     }
     if member.type != nil { text += ": " + typeName(member.type) }
     if let value = member.defaultValue { text += " = " + value }
-    if member.isStatic == true { text += " {static}" }
-    if member.isAbstract == true { text += " {abstract}" }
     return text
+  }
+  func diagramLabel(_ member: Member) -> String {
+    member.kind == .literal ? member.name : memberSignature(member)
   }
   func participantName(_ p: SequenceDiagram.Participant) -> String {
     p.name ?? p.classId.flatMap { classes[$0]?.name } ?? ""
+  }
+  func lifelineLabel(_ p: SequenceDiagram.Participant) -> String {
+    guard let type = p.classId.flatMap({ classes[$0]?.name }) else { return p.name ?? "" }
+    return p.name.map { "\($0): \(type)" } ?? ":\(type)"
   }
   func message(_ event: SequenceDiagram.Event) -> String {
     if let id = event.operationId {

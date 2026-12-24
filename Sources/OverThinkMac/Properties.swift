@@ -16,7 +16,9 @@ enum PropertyTarget: Identifiable {
     case .diagram: localized("Diagram")
     case .element: localized("Element")
     case .member: localized("Member")
-    case .newMember(_, let kind): localized(kind == .operation ? "Add Method…" : "Add Field…")
+    case .newMember(_, let kind):
+      localized(
+        kind == .operation ? "Add Method…" : kind == .literal ? "Add Literal…" : "Add Field…")
     case .signature: localized("Edit Signature…")
     case .relation: localized("Relation")
     case .note: localized("Note")
@@ -157,7 +159,9 @@ struct MemberForm: View {
         }
       }
       Toggle(localized("Static"), isOn: $item.isStatic.fallback(false))
-      Toggle(localized("Abstract"), isOn: $item.isAbstract.fallback(false))
+      if item.kind == .operation || item.isAbstract == true {
+        Toggle(localized("Abstract"), isOn: $item.isAbstract.fallback(false))
+      }
     }
     Section(localized(item.kind == .operation ? "Return value" : "Value")) {
       TypeFields(classes: classes, type: $item.type)
