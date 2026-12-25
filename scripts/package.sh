@@ -12,6 +12,9 @@ test "$(uname -m)" = arm64
 cp App/Info.plist "$app/Contents/"
 plutil -insert CFBundleShortVersionString -string "$version" "$app/Contents/Info.plist"
 plutil -insert CFBundleVersion -string "$version" "$app/Contents/Info.plist"
+if [ -n "${OVERTHINK_REVISION:-}" ]; then
+  plutil -insert OverThinkRevision -string "$OVERTHINK_REVISION" "$app/Contents/Info.plist"
+fi
 cp .build/release/OverThinkMac "$app/Contents/MacOS/"
 cp .build/release/overthink "$app/Contents/MacOS/"
 resources="$app/Contents/Resources"
@@ -32,6 +35,16 @@ iconutil -c icns "$icons" -o "$resources/OverThink.icns"
 ditto skills/overthink "$resources/skills/overthink"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
+publish_app() {
+  if [ -e .build/OverThink.app ]; then mv .build/OverThink.app "$stage/previous.app"; fi
+  mv "$app" .build/OverThink.app
+  cp scripts/install-app.sh .build/install.sh
+}
+if [ "${1:-}" = --app-only ]; then
+  publish_app
+  exit 0
+fi
+
 # A relocatable local distribution. The CLI and its resource bundle travel together.
 dest="$stage/OverThink"
 mkdir -p "$dest"
@@ -49,7 +62,5 @@ cp plugins/orca/orca-plugin.json plugins/orca/worker.mjs plugins/orca/panel.tsx 
 cp VERSION README.md AGENTS.md Sources/overthink/ot.schema.json "$dest/"
 sed -i '' 's|Sources/overthink/ot.schema.json|ot.schema.json|g' "$dest/docs/user-guide.md" "$dest/docs/document-format.md"
 ditto -c -k --keepParent "$dest" "$stage/$archive"
-if [ -e .build/OverThink.app ]; then mv .build/OverThink.app "$stage/previous.app"; fi
-mv "$app" .build/OverThink.app
-cp scripts/install-app.sh .build/install.sh
+publish_app
 mv "$stage/$archive" .build/

@@ -10,6 +10,9 @@ build:
 install:
     sh scripts/install.sh
 
+update:
+    sh scripts/update.sh
+
 install-system:
     sh scripts/install.sh --system
 
@@ -36,6 +39,7 @@ check: lint test build
     sh Tests/cli.sh
     sh scripts/check-package.sh
     sh scripts/check-install.sh
+    sh scripts/check-update.sh
 
 clean:
     rm -rf .build
