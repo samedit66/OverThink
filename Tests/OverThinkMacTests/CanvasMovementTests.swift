@@ -317,3 +317,42 @@ import Testing
   #expect(route.routing == .polyline)
   #expect(route.points.map { CGPoint(x: $0.x, y: $0.y) } == [CGPoint(x: 350, y: 310)])
 }
+
+@MainActor @Test func doubleClickRespectsViewportAndCreationPreference() throws {
+  let editor = Editor()
+  let defaults = UserDefaults.standard
+  let key = "doubleClickCreation"
+  let old = defaults.object(forKey: key)
+  defer {
+    defaults.set(old, forKey: key)
+    editor.discardProject()
+  }
+  let project = try Project.empty().addingDiagram("Demo", kind: .class)
+  let sheet = project.diagrams[0].id
+  editor.reset(try project.adding("Order", kind: "class", in: sheet, at: .zero), file: nil)
+  let board = Board(frame: CGRect(x: 0, y: 0, width: 1200, height: 800))
+  board.state = CanvasView(
+    editor: editor, preview: editor.preview, selection: [],
+    selectedConnection: nil, zoom: 2, offset: CGSize(width: 50, height: 60))
+  func doubleClick(_ x: CGFloat, _ y: CGFloat) throws {
+    let point = board.convert(CGPoint(x: x * 2 + 50, y: y * 2 + 60), to: nil)
+    let event = try #require(
+      NSEvent.mouseEvent(
+        with: .leftMouseDown, location: point,
+        modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+        eventNumber: 2, clickCount: 2, pressure: 1))
+    board.mouseDown(with: event)
+  }
+  defaults.set(false, forKey: key)
+  try doubleClick(420, 230)
+  #expect(editor.creation == nil)
+  defaults.set(true, forKey: key)
+  try doubleClick(50, 20)
+  #expect(editor.renaming == editor.elements.first?.id)
+  #expect(editor.creation == nil)
+  editor.renaming = nil
+  try doubleClick(420, 230)
+  #expect(editor.creation?.point == CGPoint(x: 420, y: 230))
+  #expect(editor.creation?.kind == "class")
+  #expect(!editor.dirty)
+}
