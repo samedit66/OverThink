@@ -356,3 +356,10 @@ import Testing
   #expect(editor.creation?.kind == "class")
   #expect(!editor.dirty)
 }
+
+@MainActor @Test func gridThinsAtSmallScales() {
+  #expect(CanvasGrid.spacing(zoom: 1) == 18)
+  #expect(CanvasGrid.spacing(zoom: 2) == 36)
+  #expect(CanvasGrid.spacing(zoom: 0.5) == 18)
+  #expect(CanvasGrid.spacing(zoom: 0.1) >= 12)
+}

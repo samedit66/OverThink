@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 @main
 struct OverThinkApp: App {
   @FocusedValue(\.inSettings) private var inSettings
+  @AppStorage("showCanvasGrid") private var showCanvasGrid = true
   @AppStorage("theme") var theme = Theme.system
   @AppStorage("autosave") var autosave = true
   @State private var editor: Editor
@@ -64,6 +65,9 @@ struct OverThinkApp: App {
     }
     .defaultSize(width: 1120, height: 720)
     .commands {
+      CommandGroup(after: .toolbar) {
+        Toggle("Точечная сетка", isOn: $showCanvasGrid)
+      }
       CommandMenu(localized("Diagram")) {
         Button(localized("Next Diagram")) { canvas.cycleDiagram(1) }.keyboardShortcut(
           "]", modifiers: [.command, .shift])

@@ -151,10 +151,13 @@ struct ToolGrid: View {
             LinkIcon(kind: kind)
           }
         }
-      }.padding(6)
-    }.scrollBounceBehavior(.basedOnSize)
-      .frame(width: vertical ? 44 : nil, height: vertical ? nil : 44)
-      .background(.bar)
+      }.padding(5)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 11))
+        .overlay { RoundedRectangle(cornerRadius: 11).stroke(.separator, lineWidth: 0.5) }
+        .padding(3)
+    }.defaultScrollAnchor(.center, for: .alignment).scrollBounceBehavior(.basedOnSize)
+      .frame(width: vertical ? 50 : nil, height: vertical ? nil : 50)
+      .background(Brand.canvas)
       .onChange(of: editor.current) { hovered = nil }
       .onChange(of: vertical) { hovered = nil }
   }

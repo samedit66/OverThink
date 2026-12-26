@@ -78,7 +78,7 @@ struct SessionReview: View {
         CanvasView(
           editor: canvas, preview: canvas.preview, selection: canvas.selectedObjects,
           selectedConnection: canvas.selectedConnection, zoom: canvas.zoom, offset: canvas.offset
-        ).background(Brand.canvas)
+        ).background { CanvasGrid(editor: canvas) }.background(Brand.canvas)
           .onGeometryChange(for: CGSize.self) {
             $0.size
           } action: {

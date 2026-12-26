@@ -48,7 +48,7 @@ struct Workspace: View {
         SectionCanvas(
           editor: editor, growth: editor.sectionEdit?.growth ?? 0
         )
-        .background(Brand.canvas)
+        .background { CanvasGrid(editor: editor) }.background(Brand.canvas)
         .overlay(alignment: .topLeading) {
           if showArrowBar, editor.captionEdit == nil, !editor.readOnly,
             let id = editor.selectedConnection,
