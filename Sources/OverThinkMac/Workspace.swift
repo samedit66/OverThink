@@ -11,6 +11,8 @@ struct Workspace: View {
   let reviewCanvas: Editor
   private var canvas: Editor { editor.reviewing ? reviewCanvas : editor }
   @State private var measuredCanvas = false
+  @State private var previousColumns: NavigationSplitViewVisibility?
+  @State private var width: CGFloat = 0
   @State private var columns: NavigationSplitViewVisibility = .all
 
   private func finishRename(_ id: UUID) {
@@ -189,6 +191,20 @@ struct Workspace: View {
         editor.undoManager = undo
         editor.refreshLibrary()
         columns = .all
+      }
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.width
+      } action: {
+        width = $0
+      }
+      .onChange(of: editor.reviewing) {
+        if editor.reviewing && width - sidebarWidth < 850 {
+          previousColumns = columns
+          columns = .detailOnly
+        } else if !editor.reviewing, let previousColumns {
+          columns = previousColumns
+          self.previousColumns = nil
+        }
       }
       .onChange(of: editor.project != nil) { columns = .all }
       .sheet(
