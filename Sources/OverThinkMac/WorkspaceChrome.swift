@@ -1,3 +1,4 @@
+import OverThinkCore
 import SwiftUI
 
 enum Brand {
@@ -53,5 +54,65 @@ struct ZoomControls: View {
       Button(localized("Zoom to Fit"), systemImage: "viewfinder") { editor.fit() }.labelStyle(
         .iconOnly)
     }.controlSize(.small).fixedSize()
+  }
+}
+
+extension Editor {
+  var pendingCount: Int { proposals.count + discussion.questions.count }
+
+  func restoreSession(_ item: LibrarySession) {
+    updateSession(item) { value in
+      value.archived = nil
+      if value.removed { try value.bind(nil) }
+    }
+  }
+}
+
+struct ReviewButton: View {
+  let editor: Editor
+
+  var body: some View {
+    let title = editor.library == nil ? localized("Agent proposals") : "Обсуждения"
+    Button {
+      editor.showProposals.toggle()
+    } label: {
+      HStack(spacing: 6) {
+        Image(systemName: editor.pendingCount > 0 ? "tray.full.fill" : "tray")
+        Text(title)
+        PendingCount(count: editor.pendingCount)
+      }
+    }.disabled(editor.file == nil).help(title)
+  }
+}
+
+struct WorkspaceStatusBar: View {
+  let editor: Editor
+
+  var body: some View {
+    HStack(spacing: 10) {
+      if let item = editor.library, let reason = item.archived {
+        Label("Сессия в архиве", systemImage: "lock").help(reason)
+        Button("Восстановить") { editor.restoreSession(item) }
+      } else if editor.readOnly {
+        Label(localized(editor.locked ? "Locked" : "Unknown fields"), systemImage: "lock")
+      } else if editor.dirty {
+        Text(localized("Unsaved changes"))
+      } else if editor.file != nil {
+        Label("Сохранено", systemImage: "checkmark")
+      }
+      if editor.abandonedOwner != nil { Button(localized("Unlock…")) { editor.reclaim() } }
+      DiagramActions(editor: editor).fixedSize()
+      if let warning = editor.preview?.warnings.first {
+        Text(diagnostic(warning)).help(diagnostic(warning)).foregroundStyle(.orange)
+      } else if let path = editor.library?.worktree {
+        Label(
+          URL(fileURLWithPath: path).lastPathComponent,
+          systemImage: "point.3.connected.trianglepath.dotted"
+        ).help(path)
+      }
+      Spacer(minLength: 0)
+      ZoomControls(editor: editor)
+    }.font(.callout).foregroundStyle(.secondary).lineLimit(1).controlSize(.small)
+      .padding(.horizontal, 12).padding(.vertical, 6).background(.bar)
   }
 }

@@ -60,7 +60,7 @@ struct Workspace: View {
           editor: editor, discussion: editor.discussion, item: library, canvas: reviewCanvas
         ).id(library.id)
       } else if editor.diagram == nil {
-        Welcome(editor: editor)
+        Welcome(editor: editor).overlay { Snowfall() }
       } else {
         SectionCanvas(
           editor: editor, growth: editor.sectionEdit?.growth ?? 0
@@ -161,19 +161,7 @@ struct Workspace: View {
           }
         }
         .safeAreaInset(edge: .bottom) {
-          HStack {
-            if editor.readOnly {
-              Label(
-                editor.library?.archived ?? localized(editor.locked ? "Locked" : "Unknown fields"),
-                systemImage: "lock")
-            }
-            if editor.abandonedOwner != nil { Button(localized("Unlock…")) { editor.reclaim() } }
-            DiagramActions(editor: editor).fixedSize()
-            if editor.dirty { Text(localized("Unsaved changes")) }
-            Text(editor.preview?.warnings.first.map(diagnostic) ?? "").lineLimit(1)
-            Spacer()
-            ZoomControls(editor: editor)
-          }.padding(10).background(.bar)
+          WorkspaceStatusBar(editor: editor)
         }
         .modifier(ToolInset(editor: editor))
       }
@@ -190,18 +178,14 @@ struct Workspace: View {
       }
       .frame(minWidth: 820, minHeight: 500)
       .navigationTitle(
-        editor.library == nil
-          ? editor.file?.url.lastPathComponent ?? editor.project?.name ?? "OverThink"
-          : active.diagram?.name ?? "OverThink"
+        [
+          editor.library?.name ?? editor.file?.url.lastPathComponent ?? editor.project?.name
+            ?? "OverThink", active.diagram?.name,
+        ].compactMap { $0 }.joined(separator: " / ")
       )
       .toolbar {
         if editor.project != nil {
-          Button(
-            localized("Agent proposals"),
-            systemImage: editor.hasPendingProposals || editor.discussion.hasQuestions
-              ? "tray.full.fill" : "tray"
-          ) { editor.showProposals.toggle() }.disabled(editor.file == nil).help(
-            localized("Agent proposals"))
+          ReviewButton(editor: editor)
           Button(localized("Export"), systemImage: "square.and.arrow.up") {
             active.showExportOptions.toggle()
           }
@@ -229,7 +213,7 @@ struct Workspace: View {
           get: { editor.library == nil && editor.showProposals },
           set: { if editor.library == nil { editor.showProposals = $0 } })
       ) {
-        ProposalsPanel(editor: editor).overlay { Snowfall() }
+        ProposalsPanel(editor: editor)
       }
       .onChange(of: editor.editingDiagram) {
         if editor.editingDiagram == .choose { columns = .all }
@@ -238,9 +222,7 @@ struct Workspace: View {
         if let project = editor.project,
           let i = project.diagrams.firstIndex(where: { $0.id == editor.current })
         {
-          Properties(editor: editor, project: project, index: i, target: target).overlay {
-            Snowfall()
-          }
+          Properties(editor: editor, project: project, index: i, target: target)
         }
       }
       .onChange(of: editor.current) {
@@ -248,7 +230,7 @@ struct Workspace: View {
       }
       .onChange(of: editor.readOnly) { if editor.readOnly { editor.connectionTool = nil } }
       .sheet(isPresented: $editor.palette) {
-        Palette(editor: editor, canvas: canvas).overlay { Snowfall() }
+        Palette(editor: editor, canvas: canvas)
       }
       .sheet(
         isPresented: Binding(
@@ -260,7 +242,7 @@ struct Workspace: View {
           editor.linkTarget = nil
         }
       ) {
-        EditForm(editor: editor).overlay { Snowfall() }
+        EditForm(editor: editor)
       }
       .alert(
         "OverThink",
