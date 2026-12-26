@@ -65,7 +65,7 @@ import Testing
 
 @MainActor @Test func inspectorFollowsSelection() {
   let editor = Editor()
-  let inspector = Inspector(editor: editor)
+  let inspector = Inspector(editor: editor, expanded: .constant(false))
   #expect(!inspector.hasContent)
   editor.selection = UUID()
   #expect(inspector.hasContent)

@@ -14,7 +14,8 @@ import Testing
   editor.reset(project, file: nil)
   editor.selectedConnection = try #require(editor.diagram?.relations.first)
   for width: CGFloat in [225, 280, 440] {
-    let inspector = Inspector(editor: editor).environment(\.compactInspector, width < 280)
+    let inspector = Inspector(editor: editor, expanded: .constant(false)).environment(
+      \.compactInspector, width < 280)
     let controller = NSHostingController(rootView: inspector)
     let size = controller.sizeThatFits(in: CGSize(width: width, height: 400))
     #expect(size.width <= width)

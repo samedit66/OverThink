@@ -3,12 +3,30 @@ import SwiftUI
 
 struct Inspector: View {
   @Bindable var editor: Editor
+  @Binding var expanded: Bool
+  @State private var appearance = false
+
+  private var expandButton: some View {
+    let title = expanded ? "Вернуть навигацию" : "Развернуть свойства"
+    return Button(
+      title,
+      systemImage: expanded
+        ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+    ) {
+      expanded.toggle()
+    }.labelStyle(.iconOnly).buttonStyle(.plain).help(title)
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       if let project = editor.project, let diagram = editor.diagram,
         let index = project.diagrams.firstIndex(where: { $0.id == diagram.id })
       {
         if let name = editor.editingStyle, let style = project.document.styles?[name] {
+          HStack {
+            expandButton
+            Text(name).fontWeight(.semibold).lineLimit(1)
+          }
           ScrollView {
             VStack(alignment: .leading, spacing: 12) {
               StyleDetail(editor: editor, name: name, style: style).id(name)
@@ -18,13 +36,10 @@ struct Inspector: View {
           let id = editor.selection ?? editor.selectedNote ?? editor.selectedConnection
         {
           HStack {
-            Button {
-              editor.selection = nil
-              editor.connectionTool = nil
-            } label: {
-              Label(localized("Deselect"), systemImage: "chevron.left")
-            }.buttonStyle(.plain)
-            Spacer()
+            expandButton
+            Text(editor.selectedName.isEmpty ? localized("Properties") : editor.selectedName)
+              .fontWeight(.semibold).lineLimit(1).help(editor.selectedName)
+            Spacer(minLength: 0)
             Menu {
               Button(localized("Copy UUID")) {
                 NSPasteboard.general.clearContents()
@@ -41,6 +56,10 @@ struct Inspector: View {
             } label: {
               Image(systemName: "ellipsis")
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            Button(localized("Deselect"), systemImage: "xmark") {
+              editor.selection = nil
+              editor.connectionTool = nil
+            }.labelStyle(.iconOnly).buttonStyle(.plain).help(localized("Deselect"))
           }
           Picker("", selection: $editor.metadata) {
             Text(localized("Properties")).tag(false)
@@ -59,8 +78,10 @@ struct Inspector: View {
                 MetadataLinks(editor: editor, project: project, diagram: diagram, id: id)
               } else {
                 if let value = diagram.appearance(id) {
-                  ObjectAppearance(editor: editor, diagram: diagram, id: id, value: value).disabled(
-                    editor.readOnly)
+                  DisclosureGroup("Оформление", isExpanded: $appearance) {
+                    ObjectAppearance(editor: editor, diagram: diagram, id: id, value: value)
+                      .disabled(editor.readOnly)
+                  }
                 }
                 if editor.selectedConnection == id {
                   ArrowPlacement(editor: editor, diagram: diagram, id: id).disabled(editor.readOnly)
@@ -77,7 +98,7 @@ struct Inspector: View {
           }
         }
       }
-    }.padding(.horizontal, 12).controlSize(.small)
+    }.padding(.horizontal, 12).padding(.top, 6).controlSize(.small)
   }
   var target: PropertyTarget? {
     if editor.connectionTool != nil { return nil }
