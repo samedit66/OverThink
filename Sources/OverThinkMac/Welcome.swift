@@ -1,17 +1,5 @@
 import SwiftUI
 
-enum Brand {
-  @MainActor static let mark =
-    appResources.url(forResource: "Mark", withExtension: "png")
-    .flatMap { NSImage(contentsOf: $0) } ?? NSApp.applicationIconImage!
-  static let violet = Color(
-    nsColor: NSColor(name: nil) { appearance in
-      appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        ? NSColor(srgbRed: 0.75, green: 0.55, blue: 1, alpha: 1)
-        : NSColor(srgbRed: 0.43, green: 0.14, blue: 0.8, alpha: 1)
-    })
-}
-
 struct Welcome: View {
   let editor: Editor
   @AppStorage("showQuotes") private var showQuotes = true

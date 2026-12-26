@@ -25,11 +25,7 @@ struct DiagramRow: View {
           .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
           .padding(8).contentShape(Rectangle())
       }.buttonStyle(.plain)
-        .foregroundStyle(.primary)
-        .background(
-          Brand.violet.opacity(selected ? 0.22 : 0), in: RoundedRectangle(cornerRadius: 7)
-        )
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .navigationHighlight(selected).help(diagram.name)
         .simultaneousGesture(TapGesture(count: 2).onEnded { rename() })
         .contextMenu {
           Button(localized("Properties…")) {

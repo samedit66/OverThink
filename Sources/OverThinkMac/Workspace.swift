@@ -65,7 +65,7 @@ struct Workspace: View {
         SectionCanvas(
           editor: editor, growth: editor.sectionEdit?.growth ?? 0
         )
-        .background(scheme == .dark ? Color(white: 0.11) : Color.white)
+        .background(Brand.canvas)
         .overlay(alignment: .topLeading) {
           if showArrowBar, editor.captionEdit == nil, !editor.readOnly,
             let id = editor.selectedConnection,
@@ -172,9 +172,7 @@ struct Workspace: View {
             if editor.dirty { Text(localized("Unsaved changes")) }
             Text(editor.preview?.warnings.first.map(diagnostic) ?? "").lineLimit(1)
             Spacer()
-            Button("−") { editor.zoom = max(0.1, editor.zoom / 1.2) }
-            Button("\(Int(editor.zoom*100))%") { editor.fit() }
-            Button("+") { editor.zoom = min(5, editor.zoom * 1.2) }
+            ZoomControls(editor: editor)
           }.padding(10).background(.bar)
         }
         .modifier(ToolInset(editor: editor))

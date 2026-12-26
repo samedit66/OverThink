@@ -78,7 +78,7 @@ struct SessionReview: View {
         CanvasView(
           editor: canvas, preview: canvas.preview, selection: canvas.selectedObjects,
           selectedConnection: canvas.selectedConnection, zoom: canvas.zoom, offset: canvas.offset
-        ).background(scheme == .dark ? Color(white: 0.11) : Color.white)
+        ).background(Brand.canvas)
           .onGeometryChange(for: CGSize.self) {
             $0.size
           } action: {
@@ -92,9 +92,7 @@ struct SessionReview: View {
         HStack {
           Text(canvas.diagram?.name ?? "").lineLimit(1)
           Spacer()
-          Button("−") { canvas.zoom = max(0.1, canvas.zoom / 1.2) }
-          Button("\(Int(canvas.zoom*100))%") { canvas.fit() }
-          Button("+") { canvas.zoom = min(5, canvas.zoom * 1.2) }
+          ZoomControls(editor: canvas)
         }.padding(10).background(.bar)
       }.frame(minWidth: 220)
       VStack(spacing: 12) {
