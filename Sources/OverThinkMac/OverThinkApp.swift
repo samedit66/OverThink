@@ -139,7 +139,6 @@ struct OverThinkApp: App {
 final class Editor {
   var library: LibrarySession?
   var sessions = [LibrarySession]()
-  var browsing = false
   var discussion = Discussion()
   var restoredViewport = false
   var showProposals = false {
@@ -347,7 +346,6 @@ final class Editor {
       rememberViewport()
       library = LibrarySession.at(file?.url)
       discussion = Discussion()
-      browsing = false
       proposals.removeAll()
       showProposals = false
       restoredViewport = false

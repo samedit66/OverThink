@@ -29,13 +29,13 @@ struct ProjectSidebar: View {
   private var navigation: some View {
     VStack(spacing: 0) {
       Picker("", selection: $editor.stylesTab) {
-        Text(localized("Diagrams")).tag(false)
+        Text("Сессии").tag(false)
         Text(localized("Styles")).tag(true)
-      }.labelsHidden().pickerStyle(.segmented).buttonSizing(.flexible).padding(12)
+      }.labelsHidden().pickerStyle(.segmented).buttonSizing(.flexible).padding(8)
       if editor.stylesTab {
         ScrollView { StyleLibrary(editor: editor) }
       } else {
-        DiagramBrowser(editor: editor)
+        SessionLibrary(editor: editor)
       }
     }
   }

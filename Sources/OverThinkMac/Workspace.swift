@@ -23,29 +23,12 @@ struct Workspace: View {
   private var layout: some View {
     NavigationSplitView(columnVisibility: $columns) {
       VStack(spacing: 0) {
-        if editor.browsing || editor.project == nil {
+        if editor.reviewing {
+          ScrollView { DiagramBrowser(editor: reviewCanvas) }
+        } else if editor.project == nil {
           SessionLibrary(editor: editor)
         } else {
-          Button {
-            editor.browsing = true
-          } label: {
-            HStack {
-              Image(systemName: editor.library == nil ? "doc" : "square.stack")
-              Text(
-                editor.library?.name ?? editor.file?.url.lastPathComponent ?? editor.project?.name
-                  ?? "Сессии"
-              )
-              .fontWeight(.semibold).lineLimit(1)
-              Spacer()
-              Image(systemName: "chevron.down")
-            }.padding(12).contentShape(Rectangle())
-          }.buttonStyle(.plain)
-          Divider()
-          if editor.reviewing {
-            DiagramBrowser(editor: reviewCanvas)
-          } else {
-            ProjectSidebar(editor: editor)
-          }
+          ProjectSidebar(editor: editor)
         }
       }
       .onGeometryChange(for: CGFloat.self) {
