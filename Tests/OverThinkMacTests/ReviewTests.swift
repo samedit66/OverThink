@@ -105,3 +105,18 @@ private func withProposal(_ test: (Editor, PendingProposal, URL) throws -> Void)
     #expect(reply.isEmpty)
   }
 }
+
+@Test func groupClassWithItsViewWithoutLosingDetails() throws {
+  let base = try Project.empty().addingDiagram("Domain", kind: .class)
+  let next = try base.adding("Order", kind: "class", in: base.diagrams[0].id)
+  let changes = try base.changes(to: next)
+  let groups = ChangeSummary.grouped(changes)
+  #expect(groups.count == 1)
+  let group = try #require(groups.first)
+  #expect(group.count == 2)
+  var summary = ChangeSummary()
+  try summary.indexNames(next.object)
+  #expect(summary.title(group[0]) == "Класс Order")
+  #expect(summary.title(group[1]).contains("Domain"))
+  #expect(ChangeSummary.grouped(try next.changes(to: base)).count == 1)
+}

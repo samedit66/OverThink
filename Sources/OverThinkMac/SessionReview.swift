@@ -12,7 +12,8 @@ struct SessionReview: View {
   @State private var before = false
   @State private var alternative: Data?
   @State private var changes = [Change]()
-  @State private var names = [String: String]()
+  @State private var details = ChangeSummary()
+  @State private var groups = [[Change]]()
   @State private var focused: UUID?
   @State private var retry: Feedback.Message?
   @State private var previousProposal: UUID?
@@ -21,25 +22,16 @@ struct SessionReview: View {
     canvas.selection ?? canvas.selectedConnection ?? canvas.selectedNote ?? canvas.current
       ?? item.id
   }
-  private func index(_ raw: Any) {
-    if let obj = raw as? JSONObject {
-      if let id = obj["id"] as? String {
-        names[id] = (obj["name"] ?? obj["text"] ?? obj["kind"]) as? String
-      }
-      obj.values.forEach(index)
-    } else if let arr = raw as? [Any] {
-      arr.forEach(index)
-    }
-  }
   private func display(_ preferred: UUID? = nil, fit: Bool = false) {
     editor.attempt {
       guard let live = editor.project else { return }
       let next = try alternative.map { try Project(data: $0) } ?? proposal?.candidate ?? live
       let source = proposal?.base ?? live
       changes = try source.changes(to: next)
-      names = [:]
-      try index(source.object)
-      try index(next.object)
+      groups = ChangeSummary.grouped(changes)
+      details = ChangeSummary()
+      try details.indexNames(source.object)
+      try details.indexNames(next.object)
       let value = before ? source : next
       let id = preferred ?? canvas.current ?? editor.current
       canvas.viewOnly = true
@@ -227,29 +219,41 @@ struct SessionReview: View {
             display()
           }
         }
-        ForEach(changes.indices, id: \.self) { i in
-          let change = changes[i]
-          let parts = change.path.split(separator: "/").map(String.init)
+        ForEach(groups.indices, id: \.self) { i in
+          let group = groups[i]
+          let change = group[0]
           Button {
             before = change.kind == "delete"
-            let ids = parts.compactMap(UUID.init(uuidString:))
+            let ids = (group.last ?? change).path.split(separator: "/").compactMap {
+              UUID(uuidString: String($0))
+            }
             display(
               ids.first(where: { id in canvas.project?.diagrams.contains { $0.id == id } == true }))
-            if let id = ids.last { canvas.reveal(id) }
+            if let id = ids.reversed().first(where: { position($0) != nil }) { canvas.reveal(id) }
           } label: {
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 4) {
               Label(
-                parts.map { names[$0] ?? $0 }.joined(separator: " › "),
+                details.title(change),
                 systemImage: change.kind == "create"
                   ? "plus.circle.fill"
                   : change.kind == "delete" ? "minus.circle.fill" : "pencil.circle.fill"
-              ).foregroundStyle(tint(change)).multilineTextAlignment(.leading)
+              )
+              .foregroundStyle(tint(change)).multilineTextAlignment(.leading)
+              ForEach(group.dropFirst(), id: \.path) { view in
+                Text(details.title(view)).font(.caption).foregroundStyle(.secondary)
+              }
               if change.kind == "update" {
-                Text((change.before ?? "") + " → " + (change.after ?? "")).font(.caption).lineLimit(
-                  4)
+                Text(details.describe(change.before) + " → " + details.describe(change.after)).font(
+                  .caption
+                ).lineLimit(4)
               }
             }
           }.buttonStyle(.plain)
+        }
+        DisclosureGroup("Технические подробности") {
+          ForEach(changes, id: \.path) { c in
+            Text(c.path).font(.caption.monospaced()).textSelection(.enabled)
+          }
         }
       } else {
         Text(localized("No pending proposals"))
@@ -303,7 +307,7 @@ struct SessionReview: View {
   }
   private var thread: some View {
     Group {
-      Text(names[target.uuidString] ?? canvas.diagram?.name ?? item.name).font(.headline)
+      Text(details.names[target.uuidString] ?? canvas.diagram?.name ?? item.name).font(.headline)
       InputField(label: "Комментарий…", text: text(\.comments, target)).id(target)
       Button("Отправить комментарий") {
         editor.attempt {
