@@ -41,15 +41,22 @@ extension Board {
     func add(_ title: String, _ action: @escaping () -> Void) {
       menu.addItem(MenuAction(title, run: action))
     }
+    func comment(_ target: UUID, in actions: NSMenu) {
+      if editor.library != nil {
+        actions.addItem(MenuAction("Оставить комментарий…") { editor.openComment(target) })
+      }
+    }
     editor.connectionTool = nil
     if !editor.readOnly {
       if let id = note(at: p) {
+        comment(id, in: menu)
         add("Edit Note…") { editor.properties = .note(id) }
       } else if editor.diagram?.type == .sequence,
         let message = state.preview?.relations(at: p, tolerance: 5 / state.zoom).first
           ?? state.preview?.messageFrames.first(where: { $0.value.contains(p) })?.key
       {
 
+        comment(message, in: menu)
         add("Properties…") { editor.properties = .event(message) }
         add("Move To…") {
           editor.event = message
@@ -91,6 +98,7 @@ extension Board {
             }
           }
         }
+        comment(id, in: menu)
         add("Attach Note…") {
           editor.noteAnchor = id
           editor.action = "Note"
@@ -146,6 +154,7 @@ extension Board {
             }
             actions.addItem(MenuAction("Reset route") { editor.resetRoute(id) })
           }
+          comment(id, in: actions)
           actions.addItem(
             MenuAction("Relation Properties…") { editor.properties = .relation(id) })
           actions.addItem(
@@ -156,6 +165,7 @@ extension Board {
             MenuAction("Delete from Model…") { editor.deleteRelation(id, in: diagram.id) })
         }
       } else {
+        if let id = editor.current { comment(id, in: menu) }
         add("Add Element…") {
           editor.pending = p
           editor.action = "Element"

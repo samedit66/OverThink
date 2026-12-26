@@ -55,6 +55,7 @@ enum Orca {
   var history = Feedback()
   var sending = Set<UUID>()
   private var modified: Date?
+  var requestedComment: UUID?
   var current: UUID?
   var questions: [ReviewRecord.Question] {
     let submitted = Set(history.messages.flatMap { $0.questions ?? [] })
@@ -213,5 +214,22 @@ enum Orca {
         if editor.library?.id == item.id { editor.discussion.history = fresh }
       } catch { editor.error = errorMessage(error) }
     }
+  }
+}
+
+extension Editor {
+  func openComment(_ target: UUID) {
+    guard library != nil else { return }
+    discussion.requestedComment = target
+    showProposals = true
+  }
+}
+
+extension Discussion {
+  func deliveryStatus(_ message: Feedback.Message) -> String {
+    if sending.contains(message.id) { return "Отправляется в Orca" }
+    if message.sent { return "Отправлено в Orca" }
+    if message.uncertain { return "Доставка не подтверждена" }
+    return message.chat == nil ? "Сохранено локально" : "Не доставлено в Orca"
   }
 }

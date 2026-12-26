@@ -120,3 +120,18 @@ private func withProposal(_ test: (Editor, PendingProposal, URL) throws -> Void)
   #expect(summary.title(group[1]).contains("Domain"))
   #expect(ChangeSummary.grouped(try next.changes(to: base)).count == 1)
 }
+
+@MainActor @Test func distinguishLocalAndRemoteFeedback() {
+  let discussion = Discussion()
+  let local = Feedback.Message(review: nil, decision: nil, text: "OK", chat: nil)
+  #expect(discussion.deliveryStatus(local) == "Сохранено локально")
+  var remote = Feedback.Message(review: nil, decision: nil, text: "OK", chat: UUID())
+  #expect(discussion.deliveryStatus(remote) == "Не доставлено в Orca")
+  discussion.sending.insert(remote.id)
+  #expect(discussion.deliveryStatus(remote) == "Отправляется в Orca")
+  discussion.sending.remove(remote.id)
+  remote.uncertain = true
+  #expect(discussion.deliveryStatus(remote) == "Доставка не подтверждена")
+  remote.sent = true
+  #expect(discussion.deliveryStatus(remote) == "Отправлено в Orca")
+}

@@ -40,6 +40,10 @@ struct Inspector: View {
             Text(editor.selectedName.isEmpty ? localized("Properties") : editor.selectedName)
               .fontWeight(.semibold).lineLimit(1).help(editor.selectedName)
             Spacer(minLength: 0)
+            if editor.library != nil {
+              Button("Оставить комментарий", systemImage: "bubble.left") { editor.openComment(id) }
+                .buttonStyle(.plain).labelStyle(.iconOnly).help("Оставить комментарий")
+            }
             Menu {
               Button(localized("Copy UUID")) {
                 NSPasteboard.general.clearContents()

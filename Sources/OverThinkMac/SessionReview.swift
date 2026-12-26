@@ -113,6 +113,11 @@ struct SessionReview: View {
       discussion.current = nil
       display(editor.current, fit: true)
       canvas.selection = nil
+      if let id = discussion.requestedComment {
+        discussion.requestedComment = nil
+        if id != canvas.current { canvas.selection = id }
+        tab = .thread
+      }
     }
     .onChange(of: canvas.current) { canvas.fit() }
     .onChange(of: editor.current) { display(editor.current, fit: true) }
@@ -181,7 +186,7 @@ struct SessionReview: View {
         Divider()
         InputField(label: "Сообщение агенту (необязательно)", text: text(\.notes, proposal.id))
         if !discussion.answers.isEmpty {
-          Text("Вместе с решением будут переданы ответы: \\(discussion.answers.count)").font(
+          Text("Вместе с решением будут переданы ответы: \(discussion.answers.count)").font(
             .caption)
         }
         HStack {
@@ -222,6 +227,11 @@ struct SessionReview: View {
     }.buttonStyle(.plain)
   }
 
+  private var commentTargets: [UUID] {
+    Set(discussion.history.messages.filter { $0.diagram == canvas.current }.compactMap(\.target))
+      .filter { $0 != canvas.current }.sorted { $0.uuidString < $1.uuidString }
+  }
+
   private var inbox: some View {
     Group {
       if editor.pendingCount == 0 { Text("Нет предложений и вопросов").foregroundStyle(.secondary) }
@@ -233,6 +243,13 @@ struct SessionReview: View {
       }
       Divider()
       entry("Комментарии к диаграмме", "bubble.left") { open(.thread) }
+      ForEach(commentTargets, id: \.self) { id in
+        entry(details.names[id.uuidString] ?? "Комментарий к объекту", "text.bubble") {
+          open(.thread)
+          canvas.selection = id
+          canvas.reveal(id)
+        }
+      }
       access
     }
   }
@@ -349,7 +366,10 @@ struct SessionReview: View {
     Group {
       Text(details.names[target.uuidString] ?? canvas.diagram?.name ?? item.name).font(.headline)
       InputField(label: "Комментарий…", text: text(\.comments, target)).id(target)
-      Button("Отправить комментарий") {
+      if let draft = discussion.drafts.comments[target], !draft.isEmpty {
+        Text("Черновик сохранён локально").font(.caption).foregroundStyle(.secondary)
+      }
+      Button(item.chat == nil ? "Сохранить комментарий" : "Отправить в Orca") {
         editor.attempt {
           try discussion.submit(
             editor, comment: target, diagram: canvas.current, review: discussion.current)
@@ -367,8 +387,10 @@ struct SessionReview: View {
         }
       ) { message in
         Divider()
-        Text(message.text).textSelection(.enabled)
-        if !message.sent && item.chat != nil {
+        Text(discussion.deliveryStatus(message)).font(.caption).foregroundStyle(.secondary)
+        Text(message.text.split(separator: "\n").dropFirst().joined(separator: "\n")).textSelection(
+          .enabled)
+        if !message.sent && item.chat != nil && item.archived == nil {
           Button(message.uncertain ? "Проверить чат перед повтором…" : "Повторить отправку") {
             if message.uncertain {
               retry = message
@@ -424,11 +446,7 @@ struct SessionReview: View {
           }
         }
       }
-      ForEach(
-        Set(
-          discussion.history.messages.filter { $0.diagram == canvas.current }.compactMap(\.target)
-        ).sorted(by: { $0.uuidString < $1.uuidString }), id: \.self
-      ) { id in
+      ForEach(commentTargets, id: \.self) { id in
         if let p = position(id) {
           Button {
             canvas.selection = id
