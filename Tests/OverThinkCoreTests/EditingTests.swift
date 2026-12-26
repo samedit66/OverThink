@@ -125,6 +125,10 @@ import Testing
     let darkSVG = String(decoding: try dark.render(format: "svg"), as: UTF8.self)
     #expect(darkSVG.contains("#BF8CFF"))
     #expect(darkSVG.contains("#49217E"))
+    if diagram.type == .class {
+      #expect(darkSVG.contains("#403554"))
+      #expect(darkSVG.contains("#2C2C2E"))
+    }
     #expect(normal.frames == editor.frames)
     #expect(normal.bounds == editor.bounds)
     let svg = String(decoding: try editor.render(format: "svg"), as: UTF8.self)

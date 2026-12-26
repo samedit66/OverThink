@@ -132,19 +132,33 @@ extension Scene {
       }
       boxes.append(Box(item: item, rect: rect))
       frames[item.id] = rect
-      shapes.append(
-        .box(
-          rect,
-          fill: style?.fill
-            ?? (caption.isEmpty ? palette.surface : palette.fill),
-          stroke: style?.stroke ?? palette.accent, width: style?.lineWidth ?? 1.5))
-      let center = sections.isEmpty && inner.isEmpty ? rect.midY : rect.minY + header / 2
-      if !caption.isEmpty {
-        centered(caption, rect.midX, center - 8, 13, false, style?.text ?? palette.accent)
+      let compact = sections.isEmpty && inner.isEmpty
+      let center = compact ? rect.midY : rect.minY + header / 2
+      let border = palette == .dark ? "#595961" : "#B9B9C9"
+      if let style {
+        shapes.append(
+          .box(
+            rect, fill: style.fill ?? (caption.isEmpty ? palette.surface : palette.fill),
+            stroke: style.stroke ?? palette.accent, width: style.lineWidth ?? 1.5))
+      } else {
+        classCard(item, rect: rect, header: compact ? rect.height : header, border: border)
       }
-      centered(
-        title, rect.midX, center + (caption.isEmpty ? 6 : 14), 16, true,
-        style?.text ?? palette.foreground, italic: item.kind == .abstract)
+      if !caption.isEmpty {
+        centered(
+          caption, rect.midX + (style == nil ? 12 : 0), center - 8, 13, false,
+          style?.text ?? palette.accent)
+      }
+      let baselineY = center + (caption.isEmpty ? 6 : 14)
+      if style == nil {
+        shapes.append(
+          .text(
+            title, CGPoint(x: rect.minX + 32, y: baselineY), size: 16,
+            bold: true, ink: palette.foreground, italic: item.kind == .abstract))
+      } else {
+        centered(
+          title, rect.midX, baselineY, 16, true, style?.text ?? palette.foreground,
+          italic: item.kind == .abstract)
+      }
       var baseline = rect.minY + header
       for (index, section) in sections.enumerated() {
         let editing = edit?.kind == section.kind
@@ -160,7 +174,8 @@ extension Scene {
         shapes.append(
           .path(
             [CGPoint(x: rect.minX, y: baseline), CGPoint(x: rect.maxX, y: baseline)],
-            stroke: style?.stroke ?? (palette == .dark ? style?.text : nil) ?? palette.foreground,
+            stroke: style?.stroke ?? (palette == .dark ? style?.text : nil)
+              ?? (style == nil ? border : palette.foreground),
             width: 1))
         if editing {
           baseline = bottom
@@ -222,6 +237,39 @@ extension Scene {
   }
 
   private var routeWarnings: Int { warnings.filter { $0.hasPrefix("Route intersection:") }.count }
+
+  // Keep the existing frame and compartment boundaries for hit testing and routing.
+  private mutating func classCard(_ item: Classifier, rect: CGRect, header: CGFloat, border: String)
+  {
+    let dark = palette == .dark
+    let tint: String
+    let badge: String
+    let letter: String
+    switch item.kind {
+    case .class:
+      (tint, badge, letter) = (dark ? "#403554" : "#EEE8FC", dark ? palette.accent : "#7452BF", "C")
+    case .abstract:
+      (tint, badge, letter) = (dark ? "#323F56" : "#E4EEFC", "#356FA9", "A")
+    case .interface:
+      (tint, badge, letter) = (dark ? "#24483F" : "#DDF3EC", "#177D69", "I")
+    case .enumeration:
+      (tint, badge, letter) = (dark ? "#503C2C" : "#FCEBD9", "#A45D20", "E")
+    }
+    let top = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: header)
+    shapes.append(.box(rect, fill: palette.surface, stroke: border, width: 1, radius: 9))
+    shapes.append(.box(top, fill: tint, stroke: tint, width: 0, radius: 9))
+    if header < rect.height {
+      shapes.append(
+        .box(
+          CGRect(x: top.minX, y: top.maxY - 10, width: top.width, height: 10),
+          fill: tint, stroke: tint, width: 0, radius: 0))
+    }
+    shapes.append(.box(rect, fill: nil, stroke: border, width: 1.25, radius: 9))
+    let icon = CGRect(x: rect.minX + 8, y: top.midY - 9, width: 18, height: 18)
+    shapes.append(.box(icon, fill: badge, stroke: badge, width: 0, radius: 5))
+    centered(
+      letter, icon.midX, icon.midY + 4, 12, true, dark && item.kind == .class ? ink : "#FFFFFF")
+  }
 
   private mutating func drawRelations(
     _ diagram: Diagram, _ project: Project, _ proxies: [UUID: UUID], move: CanvasMove? = nil
