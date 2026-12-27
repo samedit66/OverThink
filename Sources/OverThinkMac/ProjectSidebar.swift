@@ -35,7 +35,9 @@ struct ProjectSidebar: View {
             .environment(\.compactInspector, geometry.size.width < 280)
         }
       }
-      .onChange(of: editor.stylesTab) { if editor.stylesTab { expanded = false } }
+      .onChange(of: editor.stylesTab) {
+        if editor.stylesTab && editor.editingStyle == nil { expanded = false }
+      }
       .onChange(of: editor.editingDiagram) { if editor.editingDiagram != nil { expanded = false } }
     }
   }

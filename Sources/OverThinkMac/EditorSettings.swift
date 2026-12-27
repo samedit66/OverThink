@@ -27,6 +27,7 @@ enum ToolPosition: String, CaseIterable {
 }
 
 struct EditorSettings: View {
+  @AppStorage("splitInspector") var splitInspector = false
   @AppStorage("theme") var theme = Theme.system
   @AppStorage("toolPosition") var position = ToolPosition.top
   @AppStorage("doubleClickCreation") var create = true
@@ -47,6 +48,10 @@ struct EditorSettings: View {
       }
       Picker(localized("Tool palette"), selection: $position) {
         ForEach(ToolPosition.allCases, id: \.self) { Text(localized($0.rawValue)) }
+      }
+      Picker("Инспектор", selection: $splitInspector) {
+        Text("Вместо списка диаграмм").tag(false)
+        Text("Под списком диаграмм").tag(true)
       }
       Toggle(localized("Double-click empty canvas to create an element"), isOn: $create)
       Toggle(localized("Autosave projects"), isOn: $autosave)
