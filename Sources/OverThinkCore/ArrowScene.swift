@@ -120,7 +120,7 @@ extension Preview {
   package func drawConnection(
     in context: CGContext, from source: UUID, to target: UUID?,
     cursor: CGPoint, route: Route, kind: Relation.Kind, zoom: Double, project: Project,
-    messageY: CGFloat? = nil
+    messageY: CGFloat? = nil, activation: Activation? = nil, autoActivate: Bool = false
   ) {
     guard let frame = frames[source] else { return }
     let a = project.connectionFrame(frame, for: source)
@@ -132,10 +132,17 @@ extension Preview {
     style.lineWidth = 2 / zoom
     var scene = Scene()
     if let y = messageY {
-      guard abs(a.midX - b.midX) > 1 else { return }
+      let reply = kind == .dependency
+      let start = activation?.frame.midX ?? a.midX
+      let parent = activation?.parent.flatMap { id in activations.first { $0.id == id } }
+      let end = reply ? parent?.frame.midX ?? b.midX : b.midX
+      let sign = end > start ? 1.0 : -1.0
+      let x = start + (activation == nil ? 0 : 8 * sign)
+      let dest = end - (target != nil && (reply ? parent != nil : autoActivate) ? 8 * sign : 0)
+      guard (dest - x) * sign > 1 else { return }
       scene.arrow(
-        [CGPoint(x: a.midX, y: y), CGPoint(x: b.midX, y: y)], kind,
-        id: route.relationId, style: style, solid: true)
+        [CGPoint(x: x, y: y), CGPoint(x: dest, y: y)], kind, id: route.relationId, style: style,
+        solid: !reply)
     } else {
       let from = project.subjects[source]
       let to = target.flatMap { project.subjects[$0] }

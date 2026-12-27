@@ -140,6 +140,7 @@ extension Project {
         lines.append(declaration(p))
       }
       if sequence.numbered == true { lines.append("autonumber") }
+      var manualDepth = [UUID: Int]()
       func appendEvents(_ events: [SequenceDiagram.Event]) {
         // Emit automatic activations only for paired events in the same branch.
         var automatic = Set<UUID>()
@@ -209,6 +210,11 @@ extension Project {
             } else if event.kind == .note {
               lines.append("Note right of \(key(to)): \(safe(event.text ?? ""))")
             } else {
+              if event.kind == .activate { manualDepth[to, default: 0] += 1 }
+              if event.kind == .deactivate && !automatic.contains(event.id) {
+                guard manualDepth[to, default: 0] > 0 else { continue }
+                manualDepth[to, default: 0] -= 1
+              }
               lines.append("\(event.kind.rawValue) \(key(to))")
             }
           }

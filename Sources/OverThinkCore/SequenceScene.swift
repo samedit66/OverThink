@@ -85,7 +85,6 @@ extension Scene {
       bar.end = event
       bar.insertion = event.map { .before($0.id) } ?? destination
       scene.activations[index] = bar
-      behind.append(.box(bar.frame, fill: colors.activation, stroke: accent, width: 1, radius: 3))
     }
     func renderEvents(
       _ events: [SequenceDiagram.Event], _ depth: Int, at boundary: EventDestination
@@ -141,8 +140,12 @@ extension Scene {
         switch event.kind {
         case .activate: open(to, event, at: y - 18)
         case .deactivate:
-          close(to, event)
-          y += 34
+          if let index = starts[to]?.last, scene.activations[index].caller != nil {
+            close(to, event)
+            y += 34
+          } else {
+            close(to, event)
+          }
         case .note:
           let lines = NoteLines(event.text ?? "")
           let rect = CGRect(
@@ -228,12 +231,22 @@ extension Scene {
           y += 58
         }
       }
-      for id in Array(starts.keys) {
+      for id in starts.keys where starts[id]?.isEmpty == false {
         while let last = starts[id]?.last, last >= first { close(id, at: boundary) }
       }
     }
     renderEvents(seq.events, 0, at: .end)
     self = scene
+    // Paint in opening order so a reentrant call stays above its parent.
+    for bar in activations {
+      if let index = order[bar.participant] {
+        let color = seq.participants[index].kind.headerColor
+        behind.append(
+          .box(
+            bar.frame, fill: color.tint(dark: colors == .dark), stroke: color.rawValue, width: 1.4,
+            radius: 3))
+      }
+    }
     for (p, card, _) in cards {
       guard let rect = frames[p.id] else { continue }
       let x = rect.midX

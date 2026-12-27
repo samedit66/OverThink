@@ -24,7 +24,6 @@ extension Preview {
     package var fill: String { self == .dark ? "#403052" : "#F1EAFE" }
     var noteFill: String { self == .dark ? "#493D1C" : "#FFF2B0" }
     var noteStroke: String { self == .dark ? "#E7C466" : "#C6A341" }
-    var activation: String { self == .dark ? "#573A7D" : "#E4D3FA" }
     var lifeline: String { self == .dark ? "#AAA3B4" : "#827C8B" }
   }
 }

@@ -23,6 +23,30 @@ extension Project {
     try modifying(diagram) { view, _ in view.sequence?.autoReply = value }
   }
 
+  package func removingCallTree(_ id: UUID, in diagram: UUID, activations: [Activation]) throws
+    -> Project
+  {
+    var ids: Set<UUID> = [id]
+    for bar in activations where bar.id == id || bar.parent.map(ids.contains) == true {
+      ids.insert(bar.id)
+      if let end = bar.end, bar.adjustable { ids.insert(end.id) }
+    }
+    return try modifying(diagram) { view, _ in
+      func remove(_ events: inout [SequenceDiagram.Event]) {
+        events.removeAll { ids.contains($0.id) }
+        for i in events.indices {
+          if var branches = events[i].branches {
+            for j in branches.indices { remove(&branches[j].events) }
+            events[i].branches = branches
+          }
+        }
+      }
+      guard var seq = view.sequence else { throw ProjectError("Expected sequence") }
+      remove(&seq.events)
+      view.sequence = seq
+    }
+  }
+
   package func removingMessage(_ id: UUID, in diagram: UUID, activations: [Activation]) throws
     -> Project
   {
@@ -54,9 +78,9 @@ extension Project {
       guard let seq = view.sequence else { throw ProjectError("Expected sequence") }
       var items = [SequenceDiagram.Event(id: id, kind: .synchronous, from: from, to: to)]
       if seq.autoReply == true {
-        items.append(.init(id: UUID(), kind: .reply, from: to, to: from, text: "return"))
+        items.append(.init(id: UUID(), kind: .reply, from: to, to: from, text: "return", gap: 16))
       } else if seq.autoActivate == true {
-        items.append(.init(id: UUID(), kind: .deactivate, to: to))
+        items.append(.init(id: UUID(), kind: .deactivate, to: to, gap: 16))
       }
       try view.sequence?.events.insertEvents(items, at: destination)
     }
