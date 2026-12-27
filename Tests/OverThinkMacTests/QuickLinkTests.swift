@@ -267,3 +267,22 @@ import Testing
   #expect(editor.preview?.activations.count == 3)
   #expect(editor.preview?.activations.last?.parent == db.id)
 }
+
+@MainActor @Test func dragPackageByTab() throws {
+  let canvas = try LinkCanvas(.class, "class", "class")
+  defer { canvas.close() }
+  let editor = canvas.editor
+  let base = try #require(editor.project)
+  let d = base.diagrams[0].id
+  let box = Container(id: UUID(), name: "Test", x: 10, y: 10, width: 340, height: 220)
+  editor.reset(try base.framing(box, in: d), file: nil)
+  let start = CGPoint(x: 38, y: 24)
+  let end = CGPoint(x: 68, y: 64)
+  try canvas.send(.leftMouseDown, start)
+  #expect(editor.selection == box.id)
+  try canvas.send(.leftMouseDragged, end)
+  try canvas.send(.leftMouseUp, end)
+  #expect(editor.preview?.containerFrames[box.id]?.minX == 40)
+  #expect(editor.diagram?.nodes.first?.container == box.id)
+  #expect(editor.diagram?.nodes.first?.x == 70)
+}

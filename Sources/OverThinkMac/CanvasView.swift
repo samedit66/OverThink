@@ -139,7 +139,15 @@ final class Board: NSView {
       }
     }
     if let id = state.selection.first, let bounds = preview?.containerFrames[id] {
-      c.stroke(bounds)
+      if state.editor.diagram?.type == .class,
+        let box = state.editor.diagram?.containers?.first(where: { $0.id == id })
+      {
+        c.addLines(between: box.packageTab(in: bounds))
+        c.closePath()
+        c.strokePath()
+      } else {
+        c.stroke(bounds)
+      }
       c.setFillColor(NSColor(Brand.violet).cgColor)
       c.fill(CGRect(x: bounds.maxX - 5, y: bounds.maxY - 5, width: 10, height: 10))
     }

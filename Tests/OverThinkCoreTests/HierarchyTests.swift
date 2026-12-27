@@ -101,3 +101,18 @@ private func example() throws -> Project {
     #expect(throws: ProjectError.self) { try Project(data: bytes) }
   }
 }
+
+@Test func packageTintIsLimitedToTab() throws {
+  var p = try Project.empty().addingDiagram("Demo", kind: .class)
+  let d = p.diagrams[0].id
+  let box = Container(id: UUID(), name: "Test", x: 0, y: 0, width: 520, height: 340)
+  p = try p.framing(box, in: d).adding(
+    "InnerClass", kind: "class", in: d, at: CGPoint(x: 38, y: 84))
+  for palette in [Preview.Palette.editor, .dark] {
+    let view = try Preview(project: p, diagram: p.diagrams[0], palette: palette)
+    #expect(view.containerFrames[box.id] == box.rect)
+    let svg = String(decoding: try view.render(format: "svg"), as: UTF8.self)
+    #expect(svg.contains(ClassHeader.blue.tint(dark: palette == .dark)))
+    #expect(!svg.contains(palette.container))
+  }
+}
