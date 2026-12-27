@@ -10,35 +10,17 @@ struct ClassInspector: View {
   private var divider: some View { Rectangle().fill(Brand.line).frame(height: 1) }
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 13) {
-        Group {
-          SignatureField(title: "Имя класса", value: item.name) { value in
-            guard let current = editor.project else { return }
-            try editor.apply(current.renamed(item.id, to: value))
-          }
-          divider
-          members(.attribute)
-          members(.operation)
-          divider
-          if let appearance = diagram.appearance(item.id) {
-            colors(appearance)
-          }
-        }.disabled(editor.readOnly)
-        if editor.library != nil {
-          divider
-          Button {
-            editor.openComment(item.id)
-          } label: {
-            Label("Комментарий", systemImage: "text.bubble").frame(maxWidth: .infinity).frame(
-              height: 30
-            )
-            .contentShape(Rectangle()).overlay {
-              RoundedRectangle(cornerRadius: 7).strokeBorder(Brand.line)
-            }
-          }
-        }
-      }.buttonStyle(.plain).font(.system(size: 13)).padding(.vertical, 1)
+
+    SignatureField(title: "Имя класса", value: item.name) { value in
+      guard let current = editor.project else { return }
+      try editor.apply(current.renamed(item.id, to: value))
+    }
+    divider
+    members(.attribute)
+    members(.operation)
+    divider
+    if let appearance = diagram.appearance(item.id) {
+      colors(appearance)
     }
   }
 
@@ -131,9 +113,10 @@ extension ClassHeader {
   }
 }
 
-private struct SignatureField: View {
+struct SignatureField: View {
   let title: String
   let value: String
+  var multiline = false
   let submit: (String) throws -> Void
   @State private var draft: String?
   @State private var failure: String?
@@ -147,10 +130,10 @@ private struct SignatureField: View {
         set: {
           draft = $0
           failure = nil
-        })
+        }), axis: multiline ? .vertical : .horizontal
     )
-    .textFieldStyle(.plain).focused($focused)
-    .padding(.horizontal, 9).frame(height: 36)
+    .lineLimit(multiline ? 6 : 1).textFieldStyle(.plain).focused($focused)
+    .padding(.horizontal, 9).padding(.vertical, 7).frame(minHeight: 36)
     .overlay {
       RoundedRectangle(cornerRadius: 7).strokeBorder(
         failure != nil ? Color.red : focused ? Brand.violet : Brand.line)
@@ -172,7 +155,7 @@ private struct SignatureField: View {
   }
   private func save() -> Bool {
     guard let draft else { return true }
-    let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    let text = multiline ? draft : draft.trimmingCharacters(in: .whitespacesAndNewlines)
     do {
       if text != value { try submit(text) }
       reset()

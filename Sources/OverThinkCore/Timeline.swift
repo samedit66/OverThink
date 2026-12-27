@@ -190,3 +190,16 @@ extension Project {
     }
   }
 }
+
+extension Project {
+  package func anchoringNote(_ id: UUID, in diagram: UUID, to target: UUID?, preview: Preview)
+    throws -> Project
+  {
+    try modifying(diagram) { view, _ in
+      guard let i = view.notes?.firstIndex(where: { $0.id == id }), let note = view.notes?[i] else {
+        throw ProjectError("Unknown note")
+      }
+      view.notes?[i] = preview.reanchoring(note, to: target)
+    }
+  }
+}

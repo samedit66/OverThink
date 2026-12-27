@@ -36,69 +36,46 @@ struct Inspector: View {
         } else if let target,
           let id = editor.selection ?? editor.selectedNote ?? editor.selectedConnection
         {
-          if !detailed, let item = project.document.model.classes.first(where: { $0.id == id }),
-            diagram.type == .class
-          {
-            HStack(spacing: 12) {
-              expandButton
-              Menu {
-                Button("Все свойства и метаданные") { detailed = true }
-                Button(localized("Copy UUID")) {
-                  NSPasteboard.general.clearContents()
-                  NSPasteboard.general.setString(id.uuidString, forType: .string)
-                }
+          let summary = ObjectInspector(editor: editor, project: project, diagram: diagram, id: id)
+          HStack(spacing: 12) {
+            expandButton
+            Menu {
+              Button("Все свойства и метаданные") {
+                detailed = true
+                editor.metadata = false
+              }
+              Button(localized("Copy UUID")) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(id.uuidString, forType: .string)
+              }
+              if editor.selection != nil {
                 Divider()
                 SelectionMenu(editor: editor, project: project, diagram: diagram, element: id)
                   .disabled(editor.readOnly)
-              } label: {
-                Text(item.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+              } else if editor.selectedConnection != nil {
+                Button(localized("Remove from Diagram"), role: .destructive) {
+                  editor.removeConnection(id)
+                }.disabled(editor.readOnly)
               }
-              .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(Brand.ink).help(
-                "Все свойства и действия класса")
-              Spacer(minLength: 0)
-              Button(localized("Deselect"), systemImage: "xmark") { editor.selection = nil }
-                .labelStyle(.iconOnly).buttonStyle(.plain)
-            }.font(.system(size: 13)).padding(.horizontal, 7).frame(height: 30)
-            ClassInspector(editor: editor, project: project, diagram: diagram, item: item).id(id)
+            } label: {
+              Text(summary.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(Brand.ink).help(
+              "Все свойства и действия")
+            Spacer(minLength: 0)
+            Button(localized("Deselect"), systemImage: "xmark") {
+              editor.selection = nil
+              editor.connectionTool = nil
+            }
+            .labelStyle(.iconOnly).buttonStyle(.plain)
+          }.font(.system(size: 13)).padding(.horizontal, 7).frame(height: 30)
+          if !detailed {
+            summary.id(target.id)
           } else {
-            if detailed {
-              Button("Краткие свойства", systemImage: "chevron.left") {
-                detailed = false
-                editor.metadata = false
-              }.buttonStyle(.plain)
-            }
-            HStack {
-              expandButton
-              Text(editor.selectedName.isEmpty ? localized("Properties") : editor.selectedName)
-                .fontWeight(.semibold).lineLimit(1).help(editor.selectedName)
-              Spacer(minLength: 0)
-              if editor.library != nil {
-                Button("Оставить комментарий", systemImage: "bubble.left") {
-                  editor.openComment(id)
-                }
-                .buttonStyle(.plain).labelStyle(.iconOnly).help("Оставить комментарий")
-              }
-              Menu {
-                Button(localized("Copy UUID")) {
-                  NSPasteboard.general.clearContents()
-                  NSPasteboard.general.setString(id.uuidString, forType: .string)
-                }
-                if editor.selection != nil {
-                  SelectionMenu(editor: editor, project: project, diagram: diagram, element: id)
-                    .disabled(editor.readOnly)
-                } else if editor.selectedConnection != nil {
-                  Button(localized("Remove from Diagram"), role: .destructive) {
-                    editor.removeConnection(id)
-                  }.disabled(editor.readOnly)
-                }
-              } label: {
-                Image(systemName: "ellipsis")
-              }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-              Button(localized("Deselect"), systemImage: "xmark") {
-                editor.selection = nil
-                editor.connectionTool = nil
-              }.labelStyle(.iconOnly).buttonStyle(.plain).help(localized("Deselect"))
-            }
+            Button("Краткие свойства", systemImage: "chevron.left") {
+              detailed = false
+              editor.metadata = false
+            }.buttonStyle(.plain)
             Picker("", selection: $editor.metadata) {
               Text(localized("Properties")).tag(false)
               Text(localized("Metadata")).tag(true)
@@ -121,7 +98,7 @@ struct Inspector: View {
                         .disabled(editor.readOnly)
                     }
                   }
-                  if editor.selectedConnection == id {
+                  if editor.selectedConnection == id && diagram.noteText(id) == nil {
                     ArrowPlacement(editor: editor, diagram: diagram, id: id).disabled(
                       editor.readOnly)
                   }
@@ -139,7 +116,10 @@ struct Inspector: View {
         }
       }
     }.padding(.horizontal, 14).padding(.top, 10).controlSize(.small).foregroundStyle(Brand.ink)
-      .onChange(of: editor.selection) { detailed = false }
+      .onChange(of: target?.id) {
+        detailed = false
+        appearance = false
+      }
 
   }
   var target: PropertyTarget? {

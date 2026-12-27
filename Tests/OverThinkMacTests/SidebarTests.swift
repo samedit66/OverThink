@@ -85,3 +85,38 @@ import Testing
     }
   }
 }
+
+@MainActor @Test func compactInspectorCoversEveryDiagramKind() throws {
+  let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent()
+  let editor = Editor()
+  defer { editor.discardProject() }
+  for file in ["Shop", "Checkout"] {
+    let source = try Project(
+      data: Data(contentsOf: root.appending(path: "Examples/" + file + ".ot")))
+    for diagram in source.diagrams {
+      let project = try source.addingNote("Comment", in: diagram.id)
+      editor.reset(project, file: nil)
+      editor.current = diagram.id
+      let note = try #require(editor.diagram?.notes?.last)
+      let view = Inspector(editor: editor, expanded: .constant(true))
+      func check() {
+        #expect(view.hasContent)
+        let size = NSHostingController(rootView: view).sizeThatFits(
+          in: CGSize(width: 225, height: 500))
+        #expect(size.width <= 225)
+      }
+      editor.selectObjects([note.id])
+      check()
+      if let first = editor.elements.first {
+        editor.selection = first.id
+        check()
+      }
+      if let relation = diagram.relations.first ?? diagram.sequence?.orderedEvents.first?.id {
+        editor.selection = nil
+        editor.selectedConnection = relation
+        check()
+      }
+    }
+  }
+}
