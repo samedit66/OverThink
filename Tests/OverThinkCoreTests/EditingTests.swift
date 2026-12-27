@@ -172,3 +172,24 @@ import Testing
     #expect(error.signatureLine == 3)
   }
 }
+
+@Test func headerPresetsKeepGeometryAndLocalScope() throws {
+  var project = try Project.empty().addingDiagram("One", kind: .class).addingDiagram(
+    "Two", kind: .class)
+  let a = project.diagrams[0].id
+  let b = project.diagrams[1].id
+  project = try project.adding("Product", kind: "class", in: a).adding(
+    "Product", kind: "class", in: b)
+  let id = try #require(project.diagrams[0].nodes.first?.elementId)
+  let initial = try Preview(project: project, diagram: project.diagrams[0])
+  for color in ClassHeader.allCases {
+    let next = try project.applying(color.appearance, to: id, in: a)
+    let preview = try Preview(project: next, diagram: next.diagrams[0])
+    #expect(initial.frames == preview.frames)
+    #expect(next.diagrams[1].appearance(id) == Appearance())
+    let svg = String(decoding: try preview.render(format: "svg"), as: UTF8.self)
+    #expect(svg.contains(color.rawValue))
+    #expect(svg.contains(color.tint(dark: false)))
+    #expect(ClassHeader.preset(Appearance(name: "Custom", local: color.appearance.local)) == nil)
+  }
+}

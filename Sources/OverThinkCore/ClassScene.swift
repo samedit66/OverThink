@@ -1,5 +1,39 @@
 import Foundation
 
+// Paired local colors keep the preset readable in older v4 clients, which tint the entire box.
+package enum ClassHeader: String, CaseIterable {
+  case violet = "#8C69E6"
+  case blue = "#438DCD"
+  case green = "#2AA288"
+  case orange = "#D79143"
+  case pink = "#DB6986"
+
+  func tint(dark: Bool) -> String {
+    switch self {
+    case .violet: dark ? "#403554" : "#F0EBFC"
+    case .blue: dark ? "#323F56" : "#E8F0F9"
+    case .green: dark ? "#24483F" : "#E5F4F1"
+    case .orange: dark ? "#503C2C" : "#FAF0E7"
+    case .pink: dark ? "#543440" : "#FBEAF0"
+    }
+  }
+
+  package var appearance: Appearance {
+    Appearance(local: Style(fill: tint(dark: false), stroke: rawValue))
+  }
+  package static func preset(_ appearance: Appearance) -> Self? {
+    allCases.first { $0.appearance == appearance }
+  }
+  package static func standard(_ kind: Classifier.Kind) -> Self {
+    switch kind {
+    case .class: .violet
+    case .abstract: .blue
+    case .interface: .green
+    case .enumeration: .orange
+    }
+  }
+}
+
 package struct Compartment {
   static let inset = 8.0
   static let rowHeight = 22.0
@@ -44,7 +78,8 @@ extension Scene {
     for node in diagram.nodes.sorted(by: { $0.x != nil && $1.x == nil }) {
       if proxies[node.elementId] != nil { continue }
       guard let item = project.classes[node.elementId] else { throw ProjectError("Unknown class") }
-      let style = palette.readable(node.resolved(project))
+      let preset = ClassHeader.preset(node.appearance)
+      let style = preset == nil ? palette.readable(node.resolved(project)) : nil
       var captions = item.stereotypes ?? []
       if item.kind == .interface || item.kind == .enumeration {
         captions.insert(item.kind.rawValue, at: 0)
@@ -134,14 +169,16 @@ extension Scene {
       frames[item.id] = rect
       let compact = sections.isEmpty && inner.isEmpty
       let center = compact ? rect.midY : rect.minY + header / 2
-      let border = palette == .dark ? "#595961" : "#B9B9C9"
+      let border = palette == .dark ? "#484751" : "#DFDFE7"
       if let style {
         shapes.append(
           .box(
             rect, fill: style.fill ?? (caption.isEmpty ? palette.surface : palette.fill),
             stroke: style.stroke ?? palette.accent, width: style.lineWidth ?? 1.5))
       } else {
-        classCard(item, rect: rect, header: compact ? rect.height : header, border: border)
+        classCard(
+          item, color: preset ?? .standard(item.kind), rect: rect,
+          header: compact ? rect.height : header, border: border)
       }
       if !caption.isEmpty {
         centered(
@@ -152,7 +189,7 @@ extension Scene {
       if style == nil {
         shapes.append(
           .text(
-            title, CGPoint(x: rect.minX + 32, y: baselineY), size: 16,
+            title, CGPoint(x: rect.minX + 37, y: baselineY), size: 16,
             bold: true, ink: palette.foreground, italic: item.kind == .abstract))
       } else {
         centered(
@@ -186,7 +223,10 @@ extension Scene {
           shapes.append(
             .text(
               project.diagramLabel(member), CGPoint(x: rect.minX + 14, y: baseline + 16),
-              ink: style?.text ?? palette.foreground, italic: member.abstractOperation,
+              ink: style?.text
+                ?? (style == nil && member.kind == .operation
+                  ? (palette == .dark ? "#B2B1BE" : "#656576") : palette.foreground),
+              italic: member.abstractOperation,
               underlined: member.kind != .literal && member.isStatic == true))
           baseline += Compartment.rowHeight
         }
@@ -239,36 +279,33 @@ extension Scene {
   private var routeWarnings: Int { warnings.filter { $0.hasPrefix("Route intersection:") }.count }
 
   // Keep the existing frame and compartment boundaries for hit testing and routing.
-  private mutating func classCard(_ item: Classifier, rect: CGRect, header: CGFloat, border: String)
-  {
+  private mutating func classCard(
+    _ item: Classifier, color: ClassHeader, rect: CGRect, header: CGFloat, border: String
+  ) {
     let dark = palette == .dark
-    let tint: String
-    let badge: String
-    let letter: String
-    switch item.kind {
-    case .class:
-      (tint, badge, letter) = (dark ? "#403554" : "#EEE8FC", dark ? palette.accent : "#7452BF", "C")
-    case .abstract:
-      (tint, badge, letter) = (dark ? "#323F56" : "#E4EEFC", "#356FA9", "A")
-    case .interface:
-      (tint, badge, letter) = (dark ? "#24483F" : "#DDF3EC", "#177D69", "I")
-    case .enumeration:
-      (tint, badge, letter) = (dark ? "#503C2C" : "#FCEBD9", "#A45D20", "E")
-    }
+    let tint = color.tint(dark: dark)
+    let badge = dark && color == .violet ? palette.accent : color.rawValue
+    let letter =
+      switch item.kind {
+      case .class: "C"
+      case .abstract: "A"
+      case .interface: "I"
+      case .enumeration: "E"
+      }
     let top = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: header)
-    shapes.append(.box(rect, fill: palette.surface, stroke: border, width: 1, radius: 9))
-    shapes.append(.box(top, fill: tint, stroke: tint, width: 0, radius: 9))
+    shapes.append(.box(rect, fill: palette.surface, stroke: border, width: 1, radius: 10))
+    shapes.append(.box(top, fill: tint, stroke: tint, width: 0, radius: 10))
     if header < rect.height {
       shapes.append(
         .box(
           CGRect(x: top.minX, y: top.maxY - 10, width: top.width, height: 10),
           fill: tint, stroke: tint, width: 0, radius: 0))
     }
-    shapes.append(.box(rect, fill: nil, stroke: border, width: 1.25, radius: 9))
-    let icon = CGRect(x: rect.minX + 8, y: top.midY - 9, width: 18, height: 18)
+    shapes.append(.box(rect, fill: nil, stroke: border, width: 1.25, radius: 10))
+    let icon = CGRect(x: rect.minX + 10, y: top.midY - 10, width: 20, height: 20)
     shapes.append(.box(icon, fill: badge, stroke: badge, width: 0, radius: 5))
     centered(
-      letter, icon.midX, icon.midY + 4, 12, true, dark && item.kind == .class ? ink : "#FFFFFF")
+      letter, icon.midX, icon.midY + 4, 12, true, "#FFFFFF")
   }
 
   private mutating func drawRelations(
