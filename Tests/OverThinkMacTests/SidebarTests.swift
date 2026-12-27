@@ -39,3 +39,24 @@ import Testing
     #expect(size.width <= width)
   }
 }
+
+@MainActor @Test func fitOrderModelBelowFloatingTools() throws {
+  let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent()
+  let project = try Project(data: Data(contentsOf: root.appending(path: "Examples/Orders.ot")))
+  let editor = Editor()
+  defer { editor.discardProject() }
+  editor.reset(project, file: nil)
+  editor.viewport = CGSize(width: 781, height: 596)
+  editor.fit()
+  let frame = try #require(editor.preview?.contentBounds).offsetBy(
+    dx: editor.offset.width, dy: editor.offset.height)
+  let edge =
+    ToolPosition(rawValue: UserDefaults.standard.string(forKey: "toolPosition") ?? "") ?? .top
+  #expect(editor.zoom == 1)
+  #expect(frame.minX >= (edge == .left ? 64 : 16))
+  #expect(frame.maxX <= editor.viewport.width - (edge == .right ? 64 : 16))
+  #expect(frame.minY >= (edge == .top ? 64 : 16))
+  #expect(frame.maxY <= editor.viewport.height - (edge == .bottom ? 64 : 16))
+  if edge == .top { #expect(frame.minY <= 65) }
+}

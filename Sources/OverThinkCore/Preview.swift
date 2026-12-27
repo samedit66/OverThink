@@ -62,6 +62,8 @@ public struct Preview {
   public var warnings: [String] { scene.warnings }
   public var frames: [UUID: CGRect] { scene.frames }
   public private(set) var bounds = CGRect.null
+  // The canvas supplies its own padding and reserves space for the floating tools.
+  package private(set) var contentBounds = CGRect.null
 
   public init(project: Project, diagram: Diagram, margin: Double = 32, palette: Palette = .document)
     throws
@@ -166,6 +168,7 @@ public struct Preview {
         drawing.append((frame.insetBy(dx: -8, dy: -8), nil))
       }
     }
+    contentBounds = bounds.integral
     bounds = bounds.insetBy(dx: -margin, dy: -margin).integral
     if !scene.shapes.isEmpty
       && ![bounds.minX, bounds.maxX, bounds.minY, bounds.maxY].allSatisfy({ abs($0) < 1e9 })

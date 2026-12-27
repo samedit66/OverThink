@@ -392,7 +392,7 @@ final class Editor {
     offset.height = max(16 - frame.minY * zoom, min(offset.height, 16 + height - frame.maxY * zoom))
   }
   func fit() {
-    guard let b = preview?.bounds, !b.isNull else {
+    guard let b = preview?.contentBounds, !b.isNull else {
       zoom = 1
       offset = CGSize(width: 60, height: 72)
       return
