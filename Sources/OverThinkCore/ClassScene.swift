@@ -1,5 +1,39 @@
 import Foundation
 
+// Paired local colors keep the preset readable in older v4 clients, which tint the entire box.
+package enum ClassHeader: String, CaseIterable {
+  case violet = "#8C69E6"
+  case blue = "#438DCD"
+  case green = "#2AA288"
+  case orange = "#D79143"
+  case pink = "#DB6986"
+
+  func tint(dark: Bool) -> String {
+    switch self {
+    case .violet: dark ? "#403554" : "#F0EBFC"
+    case .blue: dark ? "#323F56" : "#E8F0F9"
+    case .green: dark ? "#24483F" : "#E5F4F1"
+    case .orange: dark ? "#503C2C" : "#FAF0E7"
+    case .pink: dark ? "#543440" : "#FBEAF0"
+    }
+  }
+
+  package var appearance: Appearance {
+    Appearance(local: Style(fill: tint(dark: false), stroke: rawValue))
+  }
+  package static func preset(_ appearance: Appearance) -> Self? {
+    allCases.first { $0.appearance == appearance }
+  }
+  package static func standard(_ kind: Classifier.Kind) -> Self {
+    switch kind {
+    case .class: .violet
+    case .abstract: .blue
+    case .interface: .green
+    case .enumeration: .orange
+    }
+  }
+}
+
 package struct Compartment {
   static let inset = 8.0
   static let rowHeight = 22.0
@@ -44,7 +78,8 @@ extension Scene {
     for node in diagram.nodes.sorted(by: { $0.x != nil && $1.x == nil }) {
       if proxies[node.elementId] != nil { continue }
       guard let item = project.classes[node.elementId] else { throw ProjectError("Unknown class") }
-      let style = palette.readable(node.resolved(project))
+      let preset = ClassHeader.preset(node.appearance)
+      let style = preset == nil ? palette.readable(node.resolved(project)) : nil
       var captions = item.stereotypes ?? []
       if item.kind == .interface || item.kind == .enumeration {
         captions.insert(item.kind.rawValue, at: 0)
@@ -82,9 +117,15 @@ extension Scene {
             measure(child.name, 14, true, italic: child.kind == .abstract),
             rows.map { measure(project.diagramLabel($0), italic: $0.abstractOperation) }.max() ?? 0)
         }.max() ?? 0
+      let card = CardHeader(title: title, caption: caption, italic: item.kind == .abstract)
+      let labelWidth =
+        style == nil
+        ? card.minimumWidth
+        : max(
+          measure(title, 16, true, italic: card.italic), measure(caption, 13)) + 40
       let width = max(
         node.width ?? 176, innerWidth + 64,
-        measure(title, 16, true, italic: item.kind == .abstract) + 40, measure(caption, 13) + 40,
+        labelWidth,
         (sections.flatMap { $0.rows }.map {
           measure(project.diagramLabel($0), italic: $0.abstractOperation)
         }.max() ?? 0) + 32)
@@ -132,19 +173,30 @@ extension Scene {
       }
       boxes.append(Box(item: item, rect: rect))
       frames[item.id] = rect
-      shapes.append(
-        .box(
-          rect,
-          fill: style?.fill
-            ?? (caption.isEmpty ? palette.surface : palette.fill),
-          stroke: style?.stroke ?? palette.accent, width: style?.lineWidth ?? 1.5))
-      let center = sections.isEmpty && inner.isEmpty ? rect.midY : rect.minY + header / 2
-      if !caption.isEmpty {
-        centered(caption, rect.midX, center - 8, 13, false, style?.text ?? palette.accent)
+      let compact = sections.isEmpty && inner.isEmpty
+      let center = compact ? rect.midY : rect.minY + header / 2
+      let border = cardBorder
+      if let style {
+        shapes.append(
+          .box(
+            rect, fill: style.fill ?? (caption.isEmpty ? palette.surface : palette.fill),
+            stroke: style.stroke ?? palette.accent, width: style.lineWidth ?? 1.5))
+        if !caption.isEmpty {
+          centered(caption, rect.midX, center - 8, 13, false, style.text ?? palette.accent)
+        }
+        centered(
+          title, rect.midX, center + (caption.isEmpty ? 6 : 14), 16, true,
+          style.text ?? palette.foreground, italic: card.italic)
+      } else {
+        drawCard(
+          card, letter: String(item.kind.rawValue.prefix(1)).uppercased(),
+          color: preset ?? .standard(item.kind), rect: rect,
+          header: compact ? rect.height : header)
       }
-      centered(
-        title, rect.midX, center + (caption.isEmpty ? 6 : 14), 16, true,
-        style?.text ?? palette.foreground, italic: item.kind == .abstract)
+      classTitles[item.id] = shapes.last?.frame
+      let spare =
+        rect.height - header - extra - (edit?.growth ?? 0)
+        - sections.reduce(0.0) { $0 + Compartment.height($1.rows.count) }
       var baseline = rect.minY + header
       for (index, section) in sections.enumerated() {
         let editing = edit?.kind == section.kind
@@ -152,6 +204,7 @@ extension Scene {
           index == sections.count - 1
           ? rect.maxY - extra
           : baseline + Compartment.height(section.rows.count) + (editing ? edit?.growth ?? 0 : 0)
+            + (style == nil && index == 0 ? max(0, spare) * 0.75 : 0)
         compartments[item.id, default: []].append(
           Compartment(
             kind: section.kind,
@@ -160,7 +213,8 @@ extension Scene {
         shapes.append(
           .path(
             [CGPoint(x: rect.minX, y: baseline), CGPoint(x: rect.maxX, y: baseline)],
-            stroke: style?.stroke ?? (palette == .dark ? style?.text : nil) ?? palette.foreground,
+            stroke: style?.stroke ?? (palette.isDark ? style?.text : nil)
+              ?? (style == nil ? border : palette.foreground),
             width: 1))
         if editing {
           baseline = bottom
@@ -168,10 +222,21 @@ extension Scene {
         }
         baseline += Compartment.inset
         for member in section.rows {
+          let label = project.diagramLabel(member)
+          let spaced =
+            member.visibility == nil || member.kind == .literal
+            ? label : label.prefix(1) + " " + label.dropFirst()
+          let large =
+            style == nil
+            && measure(String(spaced), 15, italic: member.abstractOperation) + 28 <= rect.width
           shapes.append(
             .text(
-              project.diagramLabel(member), CGPoint(x: rect.minX + 14, y: baseline + 16),
-              ink: style?.text ?? palette.foreground, italic: member.abstractOperation,
+              large ? String(spaced) : label, CGPoint(x: rect.minX + 14, y: baseline + 16),
+              size: large ? 15 : 14,
+              ink: style?.text
+                ?? (style == nil && member.kind == .operation
+                  ? palette.secondary : palette.foreground),
+              italic: member.abstractOperation,
               underlined: member.kind != .literal && member.isStatic == true))
           baseline += Compartment.rowHeight
         }
@@ -255,7 +320,12 @@ extension Scene {
       let route =
         source != edge.from || target != edge.to
         ? nil : diagram.routes?.first { $0.relationId == id }
-      let edgeStyle = route?.resolved(project)
+      let edgeStyle =
+        route?.resolved(project)
+        ?? (edge.kind == .association
+          ? Style(
+            stroke: palette.colors?.wire ?? (palette.isDark ? "#9B9BA8" : "#77798B"),
+            text: palette.secondary) : nil)
       let cached = route?.points.isEmpty != false ? move?.path(id, from: source, to: target) : nil
       // Anchored paths use their own constrained search, or the stationary path during a drag.
       let pinned =

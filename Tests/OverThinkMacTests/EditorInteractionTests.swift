@@ -65,7 +65,7 @@ import Testing
 
 @MainActor @Test func inspectorFollowsSelection() {
   let editor = Editor()
-  let inspector = Inspector(editor: editor)
+  let inspector = Inspector(editor: editor, expanded: .constant(false))
   #expect(!inspector.hasContent)
   editor.selection = UUID()
   #expect(inspector.hasContent)
@@ -226,4 +226,75 @@ import Testing
     try #require(editor.project), from: start, to: end, kind: "controlFlow",
     diagram: project.diagrams[0].id)
   #expect(editor.diagram?.relations.count == 1)
+}
+
+@MainActor @Test func classTitleAndAppendStayInsideCard() throws {
+  let editor = Editor()
+  defer { editor.discardProject() }
+  let base = try Project.empty().addingDiagram("One", kind: .class)
+  let project = try base.adding("Invoice", kind: "class", in: base.diagrams[0].id, at: .zero)
+  let id = try #require(project.diagrams[0].nodes.first?.elementId)
+  editor.reset(try project.addingMembers("-id: UUID\n+pay()", to: id), file: nil)
+  let frame = try #require(editor.preview?.frames[id])
+  for scale: CGFloat in [0.4, 0.8, 1, 2] {
+    let input = CreationOverlay.classField(
+      frame: frame, origin: CGPoint(x: 40, y: 20), scale: scale,
+      viewport: CGSize(width: 900, height: 600),
+      title: try #require(editor.preview?.classTitleFrame(id)))
+    #expect(input.minX >= 40 + 40 * scale)
+    #expect(input.maxX < 40 + frame.width * scale)
+    #expect(abs(input.midY - (20 + 25 * scale)) <= 3 * scale)
+  }
+  for kind in [Member.Kind.attribute, .operation] {
+    #expect(editor.startSection(id, kind: kind))
+    let edit = try #require(editor.sectionEdit)
+    #expect(edit.initialText == edit.original + "\n")
+    #expect(edit.cursor == edit.initialText.endIndex)
+    #expect(editor.properties == nil)
+  }
+}
+
+@MainActor @Test func inlineNoteKeepsAnchorAndRejectsStaleDrafts() throws {
+  let editor = Editor()
+  defer { editor.discardProject() }
+  for type in [Diagram.Kind.class, .activity, .useCase, .sequence] {
+    let base = try Project.empty().addingDiagram("Test", kind: type)
+    let diagram = base.diagrams[0].id
+    editor.reset(base, file: nil)
+    let project = try base.adding("Owner", kind: editor.defaultElement, in: diagram)
+    let owner = try #require(project.elements(in: project.diagrams[0]).first?.id)
+    let value = try project.addingNote("Before", in: diagram, anchor: owner)
+    editor.reset(value, file: nil)
+    let note = try #require(editor.diagram?.notes?.first)
+    #expect(editor.startNote(note.id))
+    let draft = try #require(editor.noteEdit)
+    #expect(throws: ProjectError.self) { try editor.saveNote(draft, text: " ") }
+    try editor.saveNote(draft, text: "One\nTwo")
+    #expect(editor.diagram?.noteText(note.id) == "One\nTwo")
+    #expect(editor.diagram?.notes?.first?.anchorId == owner)
+    #expect(editor.noteEdit == nil && editor.properties == nil)
+    #expect(editor.startNote(note.id))
+    let stale = try #require(editor.noteEdit)
+    try editor.apply(value)
+    #expect(throws: ProjectError.self) { try editor.saveNote(stale, text: "Lost") }
+    #expect(editor.diagram?.noteText(note.id) == "Before")
+  }
+}
+
+@MainActor @Test func editSequenceNoteWithoutChangingParticipants() throws {
+  let editor = Editor()
+  defer { editor.discardProject() }
+  let base = try Project.empty().addingDiagram("Test", kind: .sequence)
+  let sheet = base.diagrams[0].id
+  let withOwner = try base.adding("Client", kind: "participant", in: sheet)
+  let owner = try #require(withOwner.diagrams[0].sequence?.participants.first?.id)
+  let project = try withOwner.connecting(owner, owner, kind: "note", label: "First", in: sheet)
+  editor.reset(project, file: nil)
+  let id = try #require(editor.diagram?.sequence?.orderedEvents.first?.id)
+  #expect(editor.startNote(id))
+  let draft = try #require(editor.noteEdit)
+  try editor.saveNote(draft, text: "Second")
+  #expect(editor.diagram?.noteText(id) == "Second")
+  #expect(editor.diagram?.sequence?.orderedEvents.first?.to == owner)
+  #expect(editor.selectedConnection == id)
 }

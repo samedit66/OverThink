@@ -119,19 +119,39 @@ extension Style {
 extension Preview {
   package func drawConnection(
     in context: CGContext, from source: UUID, to target: UUID?,
-    cursor: CGPoint, route: Route, kind: Relation.Kind, zoom: Double
+    cursor: CGPoint, route: Route, kind: Relation.Kind, zoom: Double, project: Project,
+    messageY: CGFloat? = nil, activation: Activation? = nil, autoActivate: Bool = false
   ) {
-    guard let a = frames[source] else { return }
+    guard let frame = frames[source] else { return }
+    let a = project.connectionFrame(frame, for: source)
     let b =
-      target.flatMap { frames[$0] }
+      target.flatMap { id in frames[id].map { project.connectionFrame($0, for: id) } }
       ?? CGRect(x: cursor.x - 0.01, y: cursor.y - 0.01, width: 0.02, height: 0.02)
     var style = route.overrides ?? Style()
-    style.stroke = "#1677EC"
+    style.stroke = "#8055EB"
     style.lineWidth = 2 / zoom
-    let geometry = ArrowGeometry(
-      a, b, route: route, style: style, fallback: [], obstacles: Array(frames.values))
     var scene = Scene()
-    scene.arrow(geometry.path, kind, id: route.relationId, style: style)
+    if let y = messageY {
+      let reply = kind == .dependency
+      let start = activation?.frame.midX ?? a.midX
+      let parent = activation?.parent.flatMap { id in activations.first { $0.id == id } }
+      let end = reply ? parent?.frame.midX ?? b.midX : b.midX
+      let sign = end > start ? 1.0 : -1.0
+      let x = start + (activation == nil ? 0 : 8 * sign)
+      let dest = end - (target != nil && (reply ? parent != nil : autoActivate) ? 8 * sign : 0)
+      guard (dest - x) * sign > 1 else { return }
+      scene.arrow(
+        [CGPoint(x: x, y: y), CGPoint(x: dest, y: y)], kind, id: route.relationId, style: style,
+        solid: !reply)
+    } else {
+      let from = project.subjects[source]
+      let to = target.flatMap { project.subjects[$0] }
+      let geometry = ArrowGeometry(
+        a, b, route: route, style: style, fallback: [], useCase: from != nil,
+        ellipses: (from?.ellipse == true, to?.ellipse == true),
+        diamonds: (from?.diamond == true, to?.diamond == true), obstacles: Array(frames.values))
+      scene.arrow(geometry.path, kind, id: route.relationId, style: style)
+    }
     for shape in scene.shapes { shape.draw(context, line: nil) }
   }
 }

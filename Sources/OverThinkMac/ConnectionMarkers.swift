@@ -5,7 +5,7 @@ struct NewRoute {
   let routing: Routing
   let radius: Double
   init(defaults: UserDefaults = .standard) {
-    routing = Routing(rawValue: defaults.string(forKey: "newRouting") ?? "") ?? .auto
+    routing = Routing(rawValue: defaults.string(forKey: "newRouting") ?? "") ?? .straight
     radius = defaults.object(forKey: "newRadius") as? Double ?? 7
   }
   func configure(_ route: inout Route, anchor: OverThinkCore.Anchor?) {
@@ -28,9 +28,18 @@ extension Editor {
     label: String = "", destination: EventDestination = .end,
     operation: UUID? = nil
   ) throws {
-    let next = try project.connecting(
-      from, to, kind: kind, label: label, in: diagram,
-      destination: destination, operation: operation)
+    let next: Project
+    if kind == Relation.Kind.directedAssociation.rawValue {
+      next = try project.addingClassArrow(from: from, to: to, in: diagram)
+    } else if project.diagrams.first(where: { $0.id == diagram })?.type == .useCase,
+      let type = UseLink.Kind(rawValue: kind)
+    {
+      next = try project.addingUseCaseArrow(from: from, to: to, kind: type, in: diagram)
+    } else {
+      next = try project.connecting(
+        from, to, kind: kind, label: label, in: diagram,
+        destination: destination, operation: operation)
+    }
     guard let view = next.diagrams.first(where: { $0.id == diagram }), view.type != .sequence,
       let id = view.relations.last
     else { return try apply(next) }
@@ -50,40 +59,63 @@ extension Editor {
 }
 
 extension Board {
+  func connectionFrame(_ id: UUID, state: CanvasView) -> CGRect? {
+    guard let rect = state.preview?.frames[id] else { return nil }
+    return state.editor.project?.connectionFrame(rect, for: id) ?? rect
+  }
+
   func markerFrame(_ state: CanvasView) -> CGRect? {
     let editor = state.editor
-    guard !editor.readOnly, editor.diagram?.type == .class, editor.connectionTool == nil,
+    guard !editor.readOnly, editor.diagram?.type != .sequence, editor.connectionTool == nil,
       editor.placement == nil, editor.creation == nil, editor.sectionEdit == nil,
       editor.renaming == nil,
-      let id = editor.selection,
+      let id = editor.selection, editor.project?.subjects[id]?.activity != .final,
       editor.diagram?.nodes.contains(where: { $0.elementId == id }) == true
     else { return nil }
-    return state.preview?.frames[id]
+    return connectionFrame(id, state: state)
   }
 
   func marker(at p: CGPoint, frame: CGRect, zoom: Double) -> Side? {
-    Side.allCases.first { side in
+    Side.allCases.min { a, b in
+      let x = OverThinkCore.Anchor(a).point(in: frame)
+      let y = OverThinkCore.Anchor(b).point(in: frame)
+      return hypot(x.x - p.x, x.y - p.y) < hypot(y.x - p.x, y.y - p.y)
+    }.flatMap { side in
       let q = OverThinkCore.Anchor(side).point(in: frame)
-      return hypot(q.x - p.x, q.y - p.y) <= 8 / zoom
+      return hypot(q.x - p.x, q.y - p.y) <= 9 / zoom ? side : nil
     }
   }
 
   // Include the outer half of each marker, even at the maximum edges of a frame.
   func connectionTarget(at p: CGPoint, state: CanvasView) -> UUID? {
     guard note(at: p) == nil, let diagram = state.editor.diagram else { return nil }
+    if diagram.type == .sequence {
+      let header = state.preview?.frames.first { $0.value.contains(p) }?.key
+      guard let id = header ?? lifeline(at: p, state: state), quickKind(to: id, state: state) != nil
+      else { return nil }
+      return id
+    }
     return diagram.nodes.last { node in
-      guard node.elementId != state.editor.connectionSource,
-        let frame = state.preview?.frames[node.elementId]
+      let id = node.elementId
+      guard id != state.editor.connectionSource, let frame = state.preview?.frames[id],
+        frame.insetBy(dx: -9 / state.zoom, dy: -9 / state.zoom).contains(p),
+        let outline = connectionFrame(id, state: state)
       else { return false }
-      let margin = 8 / state.zoom
-      guard frame.insetBy(dx: -margin, dy: -margin).contains(p) else { return false }
-      return frame.contains(p) || marker(at: p, frame: frame, zoom: state.zoom) != nil
+      if marker(at: p, frame: outline, zoom: state.zoom) == nil {
+        guard frame.contains(p) else { return false }
+        let subject = state.editor.project?.subjects[id]
+        let u = abs(p.x - frame.midX) / frame.width
+        let v = abs(p.y - frame.midY) / frame.height
+        if subject?.ellipse == true && hypot(u, v) > 0.5 { return false }
+        if subject?.diamond == true && u + v > 0.5 { return false }
+      }
+      return state.editor.quickLink == nil || quickKind(to: id, state: state) != nil
     }?.elementId
   }
 
   private func endpoints(_ state: CanvasView) -> [ClassEndpoint] {
     let editor = state.editor
-    guard let selected = editor.selection,
+    guard editor.diagram?.type == .class, let selected = editor.selection,
       let diagram = editor.diagram, let project = editor.project, let preview = state.preview
     else { return [] }
     var result = [ClassEndpoint]()
@@ -101,49 +133,106 @@ extension Board {
     return result
   }
 
+  func highlightNode(_ id: UUID, frame: CGRect, in context: CGContext, state: CanvasView) {
+    let item = state.editor.project?.subjects[id]
+    context.setLineWidth(2.5 / state.zoom)
+    if item?.ellipse == true {
+      context.strokeEllipse(in: frame)
+    } else if item?.diamond == true {
+      context.addLines(between: Side.allCases.map { OverThinkCore.Anchor($0).point(in: frame) })
+      context.closePath()
+      context.strokePath()
+    } else if item?.actor == true && item?.rectangle != true {
+      context.stroke(frame.insetBy(dx: -4 / state.zoom, dy: -4 / state.zoom))
+    } else {
+      let radius: CGFloat = item?.activity == .action ? 16 : 10
+      context.addPath(
+        CGPath(roundedRect: frame, cornerWidth: radius, cornerHeight: radius, transform: nil))
+      context.strokePath()
+    }
+  }
+
   func drawMarkers(_ context: CGContext, state: CanvasView) {
     let editor = state.editor
-    guard movement == nil, !link, !editor.readOnly, editor.diagram?.type == .class,
+    guard movement == nil, !link, !editor.readOnly, let project = editor.project,
       let preview = state.preview
     else { return }
     context.saveGState()
     defer { context.restoreGState() }
-    let blue = NSColor.systemBlue.cgColor
-    context.setStrokeColor(blue)
+    let accent = NSColor(Brand.violet).cgColor
+    context.setStrokeColor(accent)
     context.setLineWidth(2 / state.zoom)
-    var frame = markerFrame(state)
-    if let tool = editor.connectionTool, let kind = Relation.Kind(rawValue: tool),
-      let p = hoverPoint
-    {
-      let target = connectionTarget(at: p, state: state)
-      frame = target.flatMap { preview.frames[$0] }
-      if let source = editor.connectionSource {
-        if let frame { context.stroke(frame.insetBy(dx: -3 / state.zoom, dy: -3 / state.zoom)) }
-        var route = Route.empty(source)
-        NewRoute().configure(&route, anchor: editor.markerAnchor)
-        if let frame, let side = marker(at: p, frame: frame, zoom: state.zoom) {
-          route.target = OverThinkCore.Anchor(side)
-        }
-        preview.drawConnection(
-          in: context, from: source, to: target, cursor: p, route: route,
-          kind: kind, zoom: state.zoom)
-      }
-    }
-    guard let frame else { return }
     func dot(_ p: CGPoint, _ radius: CGFloat, _ color: CGColor) {
       let r = radius / state.zoom
       context.setFillColor(color)
       context.addEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
       context.drawPath(using: .fillStroke)
     }
+    var frame = markerFrame(state)
+    if let tool = editor.connectionTool, let p = hoverPoint,
+      editor.quickLink != nil || editor.diagram?.type == .class
+    {
+      let target = connectionTarget(at: p, state: state)
+      frame = target.flatMap { connectionFrame($0, state: state) }
+      if let source = editor.connectionSource {
+        let raw = target.flatMap { quickKind(to: $0, state: state) } ?? tool
+        let kind =
+          Relation.Kind(rawValue: raw)
+          ?? (["include", "extend", "reply"].contains(raw) ? .dependency : .directedAssociation)
+        if let target, let bounds = preview.frames[target] {
+          highlightNode(target, frame: bounds, in: context, state: state)
+          context.setLineWidth(2 / state.zoom)
+        }
+        var route = Route.empty(source)
+        NewRoute().configure(&route, anchor: editor.markerAnchor)
+        route.target = target.flatMap { targetPin($0, at: p, state: state) }
+        let y =
+          raw == "reply" ? editor.quickLink?.activation?.frame.maxY : editor.quickLink?.messageY
+        preview.drawConnection(
+          in: context, from: source, to: target, cursor: p, route: route,
+          kind: kind, zoom: state.zoom, project: project, messageY: y,
+          activation: editor.quickLink?.activation,
+          autoActivate: editor.diagram?.sequence?.autoActivate == true)
+        if hoverProgress > 0, let frame, hoverTarget == target,
+          let center = y.map({ CGPoint(x: frame.midX, y: $0) }) ?? route.target?.point(in: frame)
+        {
+          context.setStrokeColor(accent)
+          context.addArc(
+            center: center, radius: 11 / state.zoom, startAngle: -.pi / 2,
+            endAngle: -.pi / 2 + 2 * .pi * hoverProgress, clockwise: false)
+          context.strokePath()
+        }
+        context.setStrokeColor(NSColor(Brand.paper).cgColor)
+        if let y {
+          if editor.quickLink?.activation != nil { return }
+          if let start = preview.frames[source] { dot(CGPoint(x: start.midX, y: y), 5, accent) }
+          if let frame { dot(CGPoint(x: frame.midX, y: y), 6, accent) }
+          return
+        }
+        if let anchor = editor.markerAnchor, let start = connectionFrame(source, state: state) {
+          dot(anchor.point(in: start), 6, accent)
+        }
+      }
+    } else if editor.diagram?.type == .sequence, editor.connectionTool == nil,
+      editor.placement == nil,
+      let point = hoverPoint, let id = lifeline(at: point, state: state),
+      let rect = preview.frames[id]
+    {
+      context.setStrokeColor(NSColor(Brand.paper).cgColor)
+      if preview.activation(at: point, tolerance: 3 / state.zoom) == nil {
+        dot(CGPoint(x: rect.midX, y: point.y), 6, accent)
+      }
+      return
+    }
+    guard let frame else { return }
     let hover = hoverPoint.flatMap { marker(at: $0, frame: frame, zoom: state.zoom) }
+    context.setStrokeColor(NSColor(Brand.paper).cgColor)
     for side in Side.allCases {
       dot(
-        OverThinkCore.Anchor(side).point(in: frame), side == hover ? 6.5 : 4.5,
-        side == hover ? blue : NSColor.white.cgColor)
+        OverThinkCore.Anchor(side).point(in: frame), side == hover ? 7 : 6,
+        accent)
     }
     if editor.connectionTool == nil {
-      let accent = NSColor(Brand.violet).cgColor
       context.setStrokeColor(accent)
       for end in endpoints(state) {
         if end.id == movingEndpoint?.id && end.source == movingEndpoint?.source,
@@ -159,10 +248,28 @@ extension Board {
 
   func markerClick(_ p: CGPoint, state: CanvasView) -> Bool {
     let editor = state.editor
-    guard !editor.readOnly, let diagram = editor.diagram, diagram.type == .class else {
-      return false
+    guard !editor.readOnly, let diagram = editor.diagram else { return false }
+    if editor.quickLink != nil {
+      finishQuickLink(at: p, state: state)
+      return true
+    }
+    if diagram.type == .sequence, editor.connectionTool == nil, editor.placement == nil,
+      editor.creation == nil, editor.renaming == nil, note(at: p) == nil
+    {
+      if let bar = state.preview?.activations.last(where: {
+        $0.adjustable && abs(p.x - $0.frame.midX) <= 9 / state.zoom
+          && abs(p.y - $0.frame.maxY) <= 5 / state.zoom
+      }) {
+        activationResize = ActivationResize(
+          bar: bar, point: p, diagram: diagram.id, revision: editor.revision)
+        return true
+      }
+      guard let id = lifeline(at: p, state: state) else { return false }
+      beginQuickLink(id, at: p, side: nil, state: state)
+      return true
     }
     if let kind = editor.connectionTool {
+      guard diagram.type == .class else { return false }
       guard let target = connectionTarget(at: p, state: state),
         let frame = state.preview?.frames[target]
       else {
@@ -204,12 +311,8 @@ extension Board {
 
   private func startQuickLink(at p: CGPoint, frame: CGRect, state: CanvasView) -> Bool {
     guard let side = marker(at: p, frame: frame, zoom: state.zoom) else { return false }
-    let editor = state.editor
-    editor.connectionTool = "directedAssociation"
-    editor.connectionSource = editor.selection
-    editor.markerAnchor = OverThinkCore.Anchor(side)
-    hoverPoint = p
-    needsDisplay = true
+    guard let id = state.editor.selection else { return false }
+    beginQuickLink(id, at: p, side: side, state: state)
     return true
   }
 
@@ -224,6 +327,18 @@ extension Board {
     needsDisplay = true
     if !end.dragged && hypot(p.x - end.point.x, p.y - end.point.y) < 8 / state.zoom {
       if commit { _ = startQuickLink(at: end.point, frame: frame, state: state) }
+      return
+    }
+    // A drag to another side of this card repositions its existing endpoint.
+    // Leaving the card from a shared marker starts a new connection.
+    if !frame.insetBy(dx: -12 / state.zoom, dy: -12 / state.zoom).contains(p),
+      let side = marker(at: end.point, frame: frame, zoom: state.zoom)
+    {
+      movingEndpoint = nil
+      dragPreview = nil
+      beginQuickLink(end.node, at: end.point, side: side, state: state)
+      updateMarkerDrag(p, state: state)
+      if commit { finishQuickLink(at: p, state: state) }
       return
     }
     movingEndpoint?.dragged = true

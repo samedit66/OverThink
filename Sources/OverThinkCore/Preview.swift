@@ -11,6 +11,7 @@ struct Box {
 public struct Preview {
   private var scene = Scene()
   private var drawing: [(frame: CGRect, line: CTLine?)] = []
+  package func classTitleFrame(_ id: UUID) -> CGRect? { scene.classTitles[id] }
   package var compartments: [UUID: [Compartment]] { scene.compartments }
   package var containerFrames: [UUID: CGRect] { scene.containerFrames }
   package var noteFrames: [UUID: CGRect] { scene.noteFrames }
@@ -50,18 +51,26 @@ public struct Preview {
     }
   }
 
+  package var connectionPaths: [UUID: [CGPoint]] { scene.arrowPaths }
   package func connectionPoints(_ id: UUID) -> [CGPoint]? {
     scene.arrowPaths[id]
   }
   package func handles(_ id: UUID) -> [CGPoint]? { scene.vertices[id] }
   package func labelFrame(_ id: UUID) -> CGRect? { scene.labelFrames[id] }
 
+  package func messageDestination(at y: CGFloat) -> EventDestination {
+    scene.messageSlots.first { $0.until > y }?.destination ?? .end
+  }
+  package var activations: [Activation] { scene.activations }
+  package var lifelineEnds: [UUID: CGFloat] { scene.lifelineEnds }
   public var messageFrames: [UUID: CGRect] { scene.messageFrames }
   var boxes: [Box] = []
   public var intersections: Int { scene.intersections }
   public var warnings: [String] { scene.warnings }
   public var frames: [UUID: CGRect] { scene.frames }
   public private(set) var bounds = CGRect.null
+  // The canvas supplies its own padding and reserves space for the floating tools.
+  package private(set) var contentBounds = CGRect.null
 
   public init(project: Project, diagram: Diagram, margin: Double = 32, palette: Palette = .document)
     throws
@@ -112,7 +121,8 @@ public struct Preview {
       } else {
         boxes = try scene.classes(diagram, project, expansion: expansion, move: move)
       }
-      scene.backgrounds(diagram, project)
+      scene.backgrounds(
+        diagram, project, frozen: diagram.type == .class ? move?.base.containerFrames : nil)
     }
     let hidden = diagram.projection(project)
     for note in diagram.notes ?? [] {
@@ -166,6 +176,7 @@ public struct Preview {
         drawing.append((frame.insetBy(dx: -8, dy: -8), nil))
       }
     }
+    contentBounds = bounds.integral
     bounds = bounds.insetBy(dx: -margin, dy: -margin).integral
     if !scene.shapes.isEmpty
       && ![bounds.minX, bounds.maxX, bounds.minY, bounds.maxY].allSatisfy({ abs($0) < 1e9 })

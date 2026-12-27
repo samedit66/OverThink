@@ -1,0 +1,225 @@
+{
+  "version" : 4,
+  "diagrams" : [
+    {
+      "id" : "3B154EA0-2197-4A93-9136-A77844F69A36",
+      "name" : "Модель заказа",
+      "nodes" : [
+        {
+          "elementId" : "02D51CBA-D57B-43D1-99D2-AD65B5058BE7",
+          "height" : 168,
+          "width" : 233,
+          "x" : 0,
+          "y" : 0
+        },
+        {
+          "elementId" : "CED56C54-E988-4008-8332-8645DCAEFB1D",
+          "height" : 168,
+          "overrides" : {
+            "fill" : "#E8F0F9",
+            "stroke" : "#438DCD"
+          },
+          "width" : 233,
+          "x" : 396,
+          "y" : 0
+        },
+        {
+          "elementId" : "E44875E9-9348-4928-B440-C236C1F7B797",
+          "height" : 168,
+          "overrides" : {
+            "fill" : "#E5F4F1",
+            "stroke" : "#2AA288"
+          },
+          "width" : 233,
+          "x" : 0,
+          "y" : 285
+        },
+        {
+          "elementId" : "68183859-E40C-49E7-B76C-9B214ACA1DE2",
+          "height" : 168,
+          "overrides" : {
+            "fill" : "#FAF0E7",
+            "stroke" : "#D79143"
+          },
+          "width" : 233,
+          "x" : 396,
+          "y" : 285
+        }
+      ],
+      "relations" : [
+        "999F7513-34E6-4DBD-8AB9-73780627CA75",
+        "38D1A767-5E55-4EAC-8134-849D8137DFEF",
+        "33AAB612-DB0C-4041-B508-7B2C062229EE"
+      ],
+      "type" : "class"
+    }
+  ],
+  "id" : "41679217-06BD-486E-BA76-22F136F1BD40",
+  "model" : {
+    "classes" : [
+      {
+        "id" : "02D51CBA-D57B-43D1-99D2-AD65B5058BE7",
+        "kind" : "class",
+        "members" : [
+          {
+            "id" : "3C73FEB2-448F-4ABC-8CD8-D1CE01DC50AD",
+            "kind" : "attribute",
+            "name" : "id",
+            "type" : {
+              "text" : "UUID"
+            },
+            "visibility" : "-"
+          },
+          {
+            "id" : "5FFF6EA7-379B-4A2C-9C80-687C99355740",
+            "kind" : "attribute",
+            "name" : "email",
+            "type" : {
+              "text" : "String"
+            },
+            "visibility" : "-"
+          },
+          {
+            "id" : "681B635A-3480-4CEE-87C0-45154A5181DE",
+            "kind" : "operation",
+            "name" : "placeOrder",
+            "visibility" : "+"
+          }
+        ],
+        "name" : "Customer"
+      },
+      {
+        "id" : "CED56C54-E988-4008-8332-8645DCAEFB1D",
+        "kind" : "class",
+        "members" : [
+          {
+            "id" : "1732539D-7E12-4116-82F8-65F700CC80BE",
+            "kind" : "attribute",
+            "name" : "number",
+            "type" : {
+              "text" : "String"
+            },
+            "visibility" : "-"
+          },
+          {
+            "id" : "358A36B4-687F-4DD2-9673-A9D2B31BB219",
+            "kind" : "attribute",
+            "name" : "total",
+            "type" : {
+              "text" : "Decimal"
+            },
+            "visibility" : "-"
+          },
+          {
+            "id" : "510C0220-01EC-4CBD-9576-4CF2872DC446",
+            "kind" : "operation",
+            "name" : "confirm",
+            "visibility" : "+"
+          }
+        ],
+        "name" : "Order"
+      },
+      {
+        "id" : "E44875E9-9348-4928-B440-C236C1F7B797",
+        "kind" : "class",
+        "members" : [
+          {
+            "id" : "231B268C-B438-4F44-8B82-D9B5F31B32AB",
+            "kind" : "attribute",
+            "name" : "sku",
+            "type" : {
+              "text" : "String"
+            },
+            "visibility" : "-"
+          },
+          {
+            "id" : "E526B56F-BC99-4525-AA26-448A386961C5",
+            "kind" : "attribute",
+            "name" : "price",
+            "type" : {
+              "text" : "Decimal"
+            },
+            "visibility" : "-"
+          },
+          {
+            "id" : "DF0CEEDB-E867-4560-8353-054215C4D47D",
+            "kind" : "operation",
+            "name" : "changePrice",
+            "visibility" : "+"
+          }
+        ],
+        "name" : "Product"
+      },
+      {
+        "id" : "68183859-E40C-49E7-B76C-9B214ACA1DE2",
+        "kind" : "class",
+        "members" : [
+          {
+            "id" : "BD2302CE-BA49-47B7-9AC3-B930527A42F9",
+            "kind" : "attribute",
+            "name" : "quantity",
+            "type" : {
+              "text" : "Int"
+            },
+            "visibility" : "-"
+          },
+          {
+            "id" : "662C74CE-9AD6-4E62-9448-38B1676B9557",
+            "kind" : "attribute",
+            "name" : "price",
+            "type" : {
+              "text" : "Decimal"
+            },
+            "visibility" : "-"
+          },
+          {
+            "id" : "29545E87-D5DF-46C8-8F52-FC3F73950F4E",
+            "kind" : "operation",
+            "name" : "subtotal",
+            "visibility" : "+"
+          }
+        ],
+        "name" : "OrderItem"
+      }
+    ],
+    "relations" : [
+      {
+        "from" : "02D51CBA-D57B-43D1-99D2-AD65B5058BE7",
+        "fromEnd" : {
+          "multiplicity" : "1"
+        },
+        "id" : "999F7513-34E6-4DBD-8AB9-73780627CA75",
+        "kind" : "association",
+        "to" : "CED56C54-E988-4008-8332-8645DCAEFB1D",
+        "toEnd" : {
+          "multiplicity" : "0..*"
+        }
+      },
+      {
+        "from" : "CED56C54-E988-4008-8332-8645DCAEFB1D",
+        "fromEnd" : {
+          "multiplicity" : "1"
+        },
+        "id" : "38D1A767-5E55-4EAC-8134-849D8137DFEF",
+        "kind" : "association",
+        "to" : "68183859-E40C-49E7-B76C-9B214ACA1DE2",
+        "toEnd" : {
+          "multiplicity" : "1..*"
+        }
+      },
+      {
+        "from" : "E44875E9-9348-4928-B440-C236C1F7B797",
+        "fromEnd" : {
+          "multiplicity" : "1"
+        },
+        "id" : "33AAB612-DB0C-4041-B508-7B2C062229EE",
+        "kind" : "association",
+        "to" : "68183859-E40C-49E7-B76C-9B214ACA1DE2",
+        "toEnd" : {
+          "multiplicity" : "0..*"
+        }
+      }
+    ]
+  },
+  "name" : "Магазин"
+}

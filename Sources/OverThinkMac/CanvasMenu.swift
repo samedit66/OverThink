@@ -41,15 +41,25 @@ extension Board {
     func add(_ title: String, _ action: @escaping () -> Void) {
       menu.addItem(MenuAction(title, run: action))
     }
+    func comment(_ target: UUID, in actions: NSMenu) {
+      if editor.library != nil {
+        actions.addItem(MenuAction("Оставить комментарий…") { editor.openComment(target) })
+      }
+    }
     editor.connectionTool = nil
     if !editor.readOnly {
       if let id = note(at: p) {
-        add("Edit Note…") { editor.properties = .note(id) }
+        comment(id, in: menu)
+        add("Edit Note…") { editor.startNote(id) }
       } else if editor.diagram?.type == .sequence,
         let message = state.preview?.relations(at: p, tolerance: 5 / state.zoom).first
           ?? state.preview?.messageFrames.first(where: { $0.value.contains(p) })?.key
       {
 
+        comment(message, in: menu)
+        if editor.diagram?.noteText(message) != nil {
+          add("Edit Note…") { editor.startNote(message) }
+        }
         add("Properties…") { editor.properties = .event(message) }
         add("Move To…") {
           editor.event = message
@@ -63,16 +73,21 @@ extension Board {
             section.kind == .operation
             ? "Add Method…" : section.kind == .literal ? "Add Literal…" : "Add Field…"
           add(title) {
-            editor.properties = .newMember(id, section.kind)
+            if !editor.startSection(id, kind: section.kind) {
+              editor.properties = .newMember(id, section.kind)
+            }
           }
           if let row = section.member(at: p) {
             if section.kind != .literal {
-              add("Edit Signature…") { editor.properties = .signature(row) }
+              add("Edit Signature…") { editor.startSection(id, kind: section.kind, at: p) }
             }
             add("Properties…") { editor.properties = .member(row) }
           }
         } else {
-          add("Rename…") { editor.action = "Rename" }
+          add("Rename…") {
+            editor.inlineName = editor.selectedName
+            editor.renaming = id
+          }
           add("Properties…") { editor.properties = .element(id) }
         }
         if editor.diagram?.type == .class {
@@ -91,6 +106,7 @@ extension Board {
             }
           }
         }
+        comment(id, in: menu)
         add("Attach Note…") {
           editor.noteAnchor = id
           editor.action = "Note"
@@ -146,6 +162,7 @@ extension Board {
             }
             actions.addItem(MenuAction("Reset route") { editor.resetRoute(id) })
           }
+          comment(id, in: actions)
           actions.addItem(
             MenuAction("Relation Properties…") { editor.properties = .relation(id) })
           actions.addItem(
@@ -156,6 +173,7 @@ extension Board {
             MenuAction("Delete from Model…") { editor.deleteRelation(id, in: diagram.id) })
         }
       } else {
+        if let id = editor.current { comment(id, in: menu) }
         add("Add Element…") {
           editor.pending = p
           editor.action = "Element"

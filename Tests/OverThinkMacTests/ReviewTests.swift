@@ -105,3 +105,33 @@ private func withProposal(_ test: (Editor, PendingProposal, URL) throws -> Void)
     #expect(reply.isEmpty)
   }
 }
+
+@Test func groupClassWithItsViewWithoutLosingDetails() throws {
+  let base = try Project.empty().addingDiagram("Domain", kind: .class)
+  let next = try base.adding("Order", kind: "class", in: base.diagrams[0].id)
+  let changes = try base.changes(to: next)
+  let groups = ChangeSummary.grouped(changes)
+  #expect(groups.count == 1)
+  let group = try #require(groups.first)
+  #expect(group.count == 2)
+  var summary = ChangeSummary()
+  try summary.indexNames(next.object)
+  #expect(summary.title(group[0]) == "Класс Order")
+  #expect(summary.title(group[1]).contains("Domain"))
+  #expect(ChangeSummary.grouped(try next.changes(to: base)).count == 1)
+}
+
+@MainActor @Test func distinguishLocalAndRemoteFeedback() {
+  let discussion = Discussion()
+  let local = Feedback.Message(review: nil, decision: nil, text: "OK", chat: nil)
+  #expect(discussion.deliveryStatus(local) == "Сохранено локально")
+  var remote = Feedback.Message(review: nil, decision: nil, text: "OK", chat: UUID())
+  #expect(discussion.deliveryStatus(remote) == "Не доставлено в Orca")
+  discussion.sending.insert(remote.id)
+  #expect(discussion.deliveryStatus(remote) == "Отправляется в Orca")
+  discussion.sending.remove(remote.id)
+  remote.uncertain = true
+  #expect(discussion.deliveryStatus(remote) == "Доставка не подтверждена")
+  remote.sent = true
+  #expect(discussion.deliveryStatus(remote) == "Отправлено в Orca")
+}

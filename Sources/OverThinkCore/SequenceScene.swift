@@ -1,5 +1,17 @@
 import Foundation
 
+extension SequenceDiagram.Participant.Kind {
+  fileprivate var headerColor: ClassHeader {
+    switch self {
+    case .participant: .violet
+    case .actor, .boundary: .blue
+    case .entity, .database: .green
+    case .control: .orange
+    case .queue: .pink
+    }
+  }
+}
+
 extension Scene {
   mutating func sequence(_ seq: SequenceDiagram, _ project: Project) {
     let colors = palette
@@ -17,17 +29,20 @@ extension Scene {
       requiredSpacing[target] = max(requiredSpacing[target] ?? 0, width / Double(abs(i - j)))
     }
     var previousX: Double?
-    let fixed = seq.participants.compactMap { p -> CGRect? in
-      guard let x = p.x else { return nil }
-      return CGRect(
-        x: x, y: 0, width: max(164, measure(project.lifelineLabel(p), 16, true) + 40), height: 64)
+    let cards = seq.participants.map { p in
+      let card = CardHeader(
+        title: project.lifelineLabel(p),
+        caption: p.kind == .participant ? "" : "«\(p.kind.rawValue)»")
+      let rect = CGRect(x: p.x ?? 0, y: 0, width: max(176, card.minimumWidth), height: 68)
+      return (p, card, rect)
     }
-    for p in seq.participants {
-      let name = project.lifelineLabel(p)
-      let width = max(164, measure(name, 16, true) + 40)
+    let fixed = cards.compactMap { p, _, rect in p.x == nil ? nil : rect }
+    for (p, _, frame) in cards {
+      let width = frame.width
       if let previousX { next = max(next, previousX + (requiredSpacing[p.id] ?? 0) - width / 2) }
-      var rect = CGRect(x: p.x ?? next, y: 0, width: width, height: 64)
+      var rect = frame
       if p.x == nil {
+        rect.origin.x = next
         while let other = fixed.first(where: { $0.insetBy(dx: -90, dy: 0).intersects(rect) }) {
           rect.origin.x = other.maxX + 160
         }
@@ -44,23 +59,43 @@ extension Scene {
     let right = (frames.values.map(\.maxX).max() ?? 0) + 20
     var y = 110.0
     var number = 0
-    var starts = [UUID: [Double]]()
+    var starts = [UUID: [Int]]()
     var ends = [UUID: Double]()
     var seen = Set<UUID>()
     var behind: [Shape] = []
-    func close(_ id: UUID) {
-      guard let x = centers[id], let start = starts[id]?.popLast() else { return }
-      let offset = Double(starts[id]?.count ?? 0) * 5
-      behind.append(
-        .box(
-          CGRect(x: x - 6 + offset, y: start, width: 12, height: max(8, y - start)),
-          fill: colors.activation, stroke: accent, width: 1, radius: 1))
+    var scene = self
+    func center(_ id: UUID) -> Double {
+      starts[id]?.last.map { scene.activations[$0].frame.midX } ?? centers[id] ?? 0
     }
-    func renderEvents(_ events: [SequenceDiagram.Event], _ depth: Int, _ scene: inout Scene) {
+    func open(_ id: UUID, _ event: SequenceDiagram.Event, at top: Double) {
+      let parent = event.from.flatMap { starts[$0]?.last }.map { scene.activations[$0].id }
+      let x = centers[id, default: 0] + Double(starts[id]?.count ?? 0) * 10
+      starts[id, default: []].append(scene.activations.count)
+      scene.activations.append(
+        Activation(
+          id: event.id, participant: id, caller: event.from, parent: parent,
+          frame: CGRect(x: x - 8, y: top, width: 16, height: 0), insertion: .end))
+    }
+    func close(
+      _ id: UUID, _ event: SequenceDiagram.Event? = nil, at destination: EventDestination = .end
+    ) {
+      guard let index = starts[id]?.popLast() else { return }
+      var bar = scene.activations[index]
+      bar.frame.size.height = max(8, y - bar.frame.minY)
+      bar.end = event
+      bar.insertion = event.map { .before($0.id) } ?? destination
+      scene.activations[index] = bar
+    }
+    func renderEvents(
+      _ events: [SequenceDiagram.Event], _ depth: Int, at boundary: EventDestination
+    ) {
+      let first = scene.activations.count
       for event in events {
         let edgeStyle =
           event.kind == .note ? colors.readable(event.resolved(project)) : event.resolved(project)
         y += event.gap ?? 0
+        // Preserve the enclosing branch when inserting a message from a lifeline.
+        scene.messageSlots.append((event.branches == nil ? y : y - 20, .before(event.id)))
         if let branches = event.branches {
           let start = y - 20
           let inset = min(Double(depth) * 12, (right - left) / 4)
@@ -85,7 +120,8 @@ extension Scene {
                     ink: edgeStyle?.text ?? accent))
               }
               y += 44
-              renderEvents(branch.events, depth + 1, &scene)
+              renderEvents(branch.events, depth + 1, at: .branch(event.id, index))
+              scene.messageSlots.append((y - 14, .branch(event.id, index)))
             }
           } else {
             y += 40
@@ -102,8 +138,14 @@ extension Scene {
         }
         let firstUse = seen.insert(to).inserted
         switch event.kind {
-        case .activate: starts[to, default: []].append(y - 18)
-        case .deactivate: close(to)
+        case .activate: open(to, event, at: y - 18)
+        case .deactivate:
+          if let index = starts[to]?.last, scene.activations[index].caller != nil {
+            close(to, event)
+            y += 34
+          } else {
+            close(to, event)
+          }
         case .note:
           let lines = NoteLines(event.text ?? "")
           let rect = CGRect(
@@ -115,7 +157,7 @@ extension Scene {
           lines.draw(in: &scene, x: x, baseline: y, color: edgeStyle?.text)
           y += 52 + lines.extraHeight
         default:
-          guard let from = event.from, let origin = centers[from] else { continue }
+          guard let from = event.from, let sender = centers[from] else { continue }
           seen.insert(from)
           number += 1
           let text = (seq.numbered == true ? "\(number). " : "") + project.message(event)
@@ -124,30 +166,38 @@ extension Scene {
             if firstUse && from != to {
               receiver.origin.y = y - receiver.height / 2
               scene.frames[to] = receiver
-              targetX = origin < x ? receiver.minX : receiver.maxX
+              targetX = sender < x ? receiver.minX : receiver.maxX
             } else {
               scene.warnings.append("Creation after lifeline start: \(event.id)")
             }
           }
+          let sourceX = center(from)
+          let activeSource = starts[from]?.last != nil
           if seq.autoActivate == true && event.kind == .synchronous {
-            starts[to, default: []].append(y)
+            open(to, event, at: y)
           }
-          if seq.autoActivate == true && event.kind == .reply { close(from) }
+          let sign = x >= sender ? 1.0 : -1.0
+          let origin = sourceX + (activeSource ? 8 * sign : 0)
+          if event.kind != .create {
+            targetX = center(to) - (starts[to]?.last == nil ? 0 : 8 * sign)
+            if from == to { targetX = origin }
+          }
+          if seq.autoActivate == true && event.kind == .reply { close(from, event) }
           let start = CGPoint(x: origin, y: y)
           scene.messageFrames[event.id] = CGRect(
             x: min(origin, targetX), y: y - 28, width: max(54, abs(origin - targetX)), height: 36)
           let firstShape = scene.shapes.count
           var points = [start]
-          if origin == x {
+          if from == to {
             if event.label == nil {
               scene.labelFrames[event.id] = CGRect(
-                x: x + 14, y: y - 24, width: measure(text), height: 18)
+                x: origin + 14, y: y - 24, width: measure(text), height: 18)
               scene.shapes.append(
-                .text(text, CGPoint(x: x + 14, y: y - 10), ink: edgeStyle?.text ?? ink))
+                .text(text, CGPoint(x: origin + 14, y: y - 10), ink: edgeStyle?.text ?? ink))
             }
-            points.append(CGPoint(x: x + 54, y: y))
+            points.append(CGPoint(x: origin + 54, y: y))
             y += 30
-            points.append(CGPoint(x: x + 54, y: y))
+            points.append(CGPoint(x: origin + 54, y: y))
           } else {
             if measure(text) + 16 > abs(targetX - origin) {
               scene.warnings.append("Long message: \(event.id)")
@@ -174,34 +224,41 @@ extension Scene {
           }
           if event.kind == .destroy {
             ends[to] = y
-            while starts[to]?.isEmpty == false { close(to) }
+            while starts[to]?.isEmpty == false { close(to, event) }
             scene.centered("×", x, y + 7, 24, true)
           }
           scene.relationShapes.append((event.id, Array(scene.shapes[firstShape...])))
           y += 58
         }
       }
+      for id in starts.keys where starts[id]?.isEmpty == false {
+        while let last = starts[id]?.last, last >= first { close(id, at: boundary) }
+      }
     }
-    renderEvents(seq.events, 0, &self)
-    for p in seq.participants {
+    renderEvents(seq.events, 0, at: .end)
+    self = scene
+    // Paint in opening order so a reentrant call stays above its parent.
+    for bar in activations {
+      if let index = order[bar.participant] {
+        let color = seq.participants[index].kind.headerColor
+        behind.append(
+          .box(
+            bar.frame, fill: colors.headerTint(color),
+            stroke: colors.colors?.badge(color) ?? color.rawValue, width: 1.4,
+            radius: 3))
+      }
+    }
+    for (p, card, _) in cards {
       guard let rect = frames[p.id] else { continue }
       let x = rect.midX
-      while starts[p.id]?.isEmpty == false { close(p.id) }
+      lifelineEnds[p.id] = ends[p.id] ?? y
       behind.insert(
         .path(
           [CGPoint(x: x, y: rect.maxY), CGPoint(x: x, y: ends[p.id] ?? y)], dash: true,
           stroke: colors.lifeline, width: 1), at: 0)
-      let style = palette.readable(p.resolved(project))
-      shapes.append(
-        .box(
-          rect, fill: style?.fill ?? colors.fill, stroke: style?.stroke ?? accent,
-          width: style?.lineWidth ?? 1.5, radius: 0))
-      if p.kind != .participant {
-        centered("«\(p.kind.rawValue)»", x, rect.minY + 24, 12, false, style?.text ?? accent)
-      }
-      centered(
-        project.lifelineLabel(p), x, rect.minY + (p.kind == .participant ? 38 : 46),
-        16, true, style?.text ?? ink)
+      drawCard(
+        card, letter: String(p.kind.rawValue.prefix(1)).uppercased(), color: p.kind.headerColor,
+        rect: rect, header: rect.height, style: palette.readable(p.resolved(project)))
     }
     shapes.insert(contentsOf: behind, at: 0)
   }

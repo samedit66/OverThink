@@ -174,3 +174,36 @@ extension Validator {
         && [label.dx, label.dy, label.offset].allSatisfy { abs($0 ?? 0) < 1e8 }, "Invalid label")
   }
 }
+
+extension Project {
+  // A new arrow has a temporary default kind. Never reuse another view's relation
+  // based on this kind, since the next gesture may change its type or endpoints.
+  package func addingClassArrow(from: UUID, to: UUID, in diagram: UUID) throws -> Project {
+    try modifying(diagram) { view, model in
+      guard view.type == .class else { throw ProjectError("Expected class diagram") }
+      let edge = Relation(id: UUID(), kind: .directedAssociation, from: from, to: to)
+      model.relations.append(edge)
+      view.relations.append(edge.id)
+    }
+  }
+
+  package func changingClassArrow(_ id: UUID, in diagram: UUID, _ body: (inout Relation) -> Void)
+    throws -> Project
+  {
+    try modifying(diagram) { view, model in
+      guard view.type == .class, view.relations.contains(id),
+        let index = model.relations.firstIndex(where: { $0.id == id })
+      else { throw ProjectError("Unknown relation") }
+      body(&model.relations[index])
+    }
+  }
+}
+
+extension Relation {
+  package mutating func setMultiplicity(_ text: String?, source: Bool) {
+    var end = (source ? fromEnd : toEnd) ?? .empty()
+    end.multiplicity = text
+    let value = end.role == nil && end.multiplicity == nil ? nil : end
+    if source { fromEnd = value } else { toEnd = value }
+  }
+}

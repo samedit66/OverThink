@@ -233,3 +233,36 @@ extension Project {
     return try value.updating(linked)
   }
 }
+
+extension Project {
+  // Include and generalization must remain acyclic, even across diagrams.
+  package func linkKinds(from: UUID, to: UUID, excluding id: UUID? = nil) -> [UseLink.Kind] {
+    guard let a = subjects[from], let b = subjects[to] else { return [] }
+    return UseLink.Kind.allCases.filter { kind in
+      guard UseLink.allows(kind, from: a, to: b) else { return false }
+      guard kind == .include || kind == .generalization else { return true }
+      let outgoing = Dictionary(
+        grouping: links.values.filter { $0.kind == kind && $0.id != id }, by: \.from)
+      var pending = [to]
+      var seen = Set<UUID>()
+      while let node = pending.popLast() {
+        if node == from { return false }
+        if seen.insert(node).inserted {
+          pending += (outgoing[node] ?? []).map(\.to)
+        }
+      }
+      return true
+    }
+  }
+
+  package func addingUseCaseArrow(from: UUID, to: UUID, kind: UseLink.Kind, in diagram: UUID) throws
+    -> Project
+  {
+    try modifying(diagram) { view, model in
+      guard view.type == .useCase else { throw ProjectError("Expected use case diagram") }
+      let edge = UseLink(id: UUID(), kind: kind, from: from, to: to)
+      model.links = (model.links ?? []) + [edge]
+      view.relations.append(edge.id)
+    }
+  }
+}

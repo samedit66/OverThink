@@ -1,5 +1,19 @@
 import Foundation
 
+extension Container {
+  var tabWidth: CGFloat { measure(name, 15, true) + 36 }
+
+  package func packageTab(in frame: CGRect) -> [CGPoint] {
+    let x = frame.minX
+    let y = frame.minY
+    return ArrowGeometry.rounded(
+      [
+        CGPoint(x: x, y: y + 28), CGPoint(x: x, y: y),
+        CGPoint(x: x + tabWidth, y: y), CGPoint(x: x + tabWidth, y: y + 28),
+      ], 7)
+  }
+}
+
 extension Scene {
   func freeOrigin(_ rect: CGRect, inside box: Container) -> CGPoint {
     var r = rect
@@ -10,46 +24,58 @@ extension Scene {
     return r.origin
   }
 
-  mutating func backgrounds(_ diagram: Diagram, _ project: Project) {
+  mutating func backgrounds(_ diagram: Diagram, _ project: Project, frozen: [UUID: CGRect]? = nil) {
     var background: [Shape] = []
     let hidden = diagram.projection(project)
     let visible = diagram.orderedContainers.filter {
       hidden[$0.id] == nil || hidden[$0.id] == $0.id
     }
     for group in visible.reversed() {
+      if let frame = frozen?[group.id] {
+        containerFrames[group.id] = frame
+        continue
+      }
       var r = group.rect
       for child in visible where child.parentId == group.id {
         if let bounds = containerFrames[child.id] { r = r.union(bounds.insetBy(dx: -20, dy: -20)) }
       }
       for node in diagram.nodes where node.container == group.id {
         if let frame = frames[node.elementId] {
+          // A pinned class may deliberately live outside its package on this sheet.
+          if diagram.type == .class, node.pinned == true,
+            !group.rect.contains(CGPoint(x: frame.midX, y: frame.midY))
+          {
+            continue
+          }
           r.size.width = max(r.width, frame.maxX + 24 - r.minX)
           r.size.height = max(r.height, frame.maxY + 24 - r.minY)
         }
       }
-      let w = measure(group.name, 15, true) + 36
-      r.size.width = max(w + 20, r.width)
+      r.size.width = max(group.tabWidth + 20, r.width)
       containerFrames[group.id] = group.collapsed == true ? group.foldedFrame : r
     }
     for group in visible {
       guard let r = containerFrames[group.id] else { continue }
-      let w = measure(group.name, 15, true) + 36
       let style = palette.readable(group.resolved(project))
       let stroke = style?.stroke ?? palette.accent
       let width = style?.lineWidth ?? 1.5
       let x = r.minX
       let y = r.minY
       if diagram.type == .class {
+        let dark = palette.isDark
+        let border = style?.stroke ?? palette.colors?.wire ?? (dark ? "#666A78" : "#B9C1D0")
+        let top = CGPoint(x: x, y: y + 28)
+        let outline = ArrowGeometry.rounded(
+          [
+            top, CGPoint(x: r.maxX, y: top.y), CGPoint(x: r.maxX, y: r.maxY),
+            CGPoint(x: x, y: r.maxY), top,
+          ], 10)
+        background.append(.path(outline, stroke: border, width: style?.lineWidth ?? 1.25))
         background.append(
           .path(
-            [
-              CGPoint(x: x, y: y), CGPoint(x: x + w, y: y), CGPoint(x: x + w, y: y + 28),
-              CGPoint(x: r.maxX, y: y + 28), CGPoint(x: r.maxX, y: r.maxY),
-              CGPoint(x: x, y: r.maxY), CGPoint(x: x, y: y),
-            ], stroke: stroke, fill: style?.fill ?? palette.container, width: width))
-        background.append(
-          .path(
-            [CGPoint(x: x, y: y + 28), CGPoint(x: x + w, y: y + 28)], stroke: stroke, width: width))
+            group.packageTab(in: r), stroke: border,
+            fill: style?.fill ?? palette.headerTint(.blue), width: style?.lineWidth ?? 1.25)
+        )
       } else {
         background.append(
           .box(r, fill: style?.fill ?? palette.container, stroke: stroke, width: width, radius: 0))
@@ -61,7 +87,8 @@ extension Scene {
         }
       }
       if group.collapsed == true {
-        background.append(.text("[+]", CGPoint(x: x + 12, y: y + 50), ink: stroke))
+        background.append(
+          .text("[+]", CGPoint(x: x + 12, y: y + 50), ink: style?.stroke ?? palette.foreground))
       }
       background.append(
         .text(
@@ -69,7 +96,7 @@ extension Scene {
           CGPoint(
             x: diagram.type == .activity ? r.midX - measure(group.name, 15, true) / 2 : x + 18,
             y: y + 20), size: 15, bold: true,
-          ink: style?.text ?? palette.accent))
+          ink: style?.text ?? (diagram.type == .class ? palette.foreground : palette.accent)))
     }
     shapes.insert(contentsOf: background, at: 0)
   }
@@ -157,12 +184,8 @@ extension Scene {
       guard let edge = project.links[id], let a = frames[edge.from], let b = frames[edge.to] else {
         continue
       }
-      func endpoint(_ r: CGRect, _ id: UUID) -> CGRect {
-        guard let item = project.subjects[id], item.actor, item.rectangle != true else { return r }
-        return CGRect(x: r.midX - 22, y: r.minY, width: 44, height: 70)
-      }
-      let source = endpoint(a, edge.from)
-      let target = endpoint(b, edge.to)
+      let source = project.connectionFrame(a, for: edge.from)
+      let target = project.connectionFrame(b, for: edge.to)
       var route = diagram.routes?.first { $0.relationId == id }
       if edge.kind == .controlFlow {
         func barAnchor(_ id: UUID, _ rect: CGRect, _ other: CGRect) -> Anchor? {
@@ -253,5 +276,12 @@ extension Scene {
         dash: true, stroke: palette.noteStroke, width: 1))
     shapes += lines.shapes(in: rect, fill: palette.noteFill, stroke: palette.noteStroke, width: 1)
     lines.draw(in: &self, x: rect.midX, baseline: rect.minY + 22, color: nil)
+  }
+}
+
+extension Project {
+  package func connectionFrame(_ frame: CGRect, for id: UUID) -> CGRect {
+    guard let item = subjects[id], item.actor, item.rectangle != true else { return frame }
+    return CGRect(x: frame.midX - 22, y: frame.minY, width: 44, height: 70)
   }
 }

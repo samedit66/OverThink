@@ -3,14 +3,28 @@ import SwiftUI
 
 struct Workspace: View {
   @Bindable var editor: Editor
+  @AppStorage("theme") private var theme = Theme.system
   @Environment(\.colorScheme) var scheme
   @Environment(\.undoManager) var undo
   @AppStorage("showArrowBar") var showArrowBar = true
-  @AppStorage("sidebarWidth") private var sidebarWidth = 280.0
+  @AppStorage("workspaceSidebarWidth") private var sidebarWidth = 242.0
+  @State private var draggingWidth: CGFloat?
+  @AppStorage("splitInspector") private var splitInspector = false
+  @State private var temporarilyExpanded = false
+  private var inspectorExpansion: Binding<Bool> {
+    Binding(
+      get: { !splitInspector || temporarilyExpanded },
+      set: { value in
+        if splitInspector { temporarilyExpanded = value } else { hideInspector = !value }
+      })
+  }
+  @State private var hideInspector = false
   @AppStorage("character") private var character = "off"
   let reviewCanvas: Editor
   private var canvas: Editor { editor.reviewing ? reviewCanvas : editor }
   @State private var measuredCanvas = false
+  @State private var previousColumns: NavigationSplitViewVisibility?
+  @State private var width: CGFloat = 0
   @State private var columns: NavigationSplitViewVisibility = .all
 
   private func finishRename(_ id: UUID) {
@@ -21,201 +35,196 @@ struct Workspace: View {
   }
 
   private var layout: some View {
-    NavigationSplitView(columnVisibility: $columns) {
-      VStack(spacing: 0) {
-        if editor.browsing || editor.project == nil {
-          SessionLibrary(editor: editor)
-        } else {
-          Button {
-            editor.browsing = true
-          } label: {
-            HStack {
-              Image(systemName: editor.library == nil ? "doc" : "square.stack")
-              Text(
-                editor.library?.name ?? editor.file?.url.lastPathComponent ?? editor.project?.name
-                  ?? "Сессии"
-              )
-              .fontWeight(.semibold).lineLimit(1)
-              Spacer()
-              Image(systemName: "chevron.down")
-            }.padding(12).contentShape(Rectangle())
-          }.buttonStyle(.plain)
-          Divider()
+    HStack(spacing: 0) {
+      if columns != .detailOnly {
+        VStack(spacing: 0) {
           if editor.reviewing {
-            DiagramBrowser(editor: reviewCanvas)
+            ScrollView { DiagramBrowser(editor: reviewCanvas) }.padding(9)
+          } else if editor.project == nil {
+            SessionLibrary(editor: editor)
           } else {
-            ProjectSidebar(editor: editor)
+            ProjectSidebar(
+              editor: editor, expanded: inspectorExpansion, hideInspector: hideInspector)
           }
         }
+        .frame(width: sidebarWidth).frame(maxHeight: .infinity).background(Brand.paper)
+        Rectangle().fill(Brand.line).frame(width: 1)
+          .overlay {
+            Color.clear.frame(width: 8).contentShape(Rectangle())
+              .onHover { if $0 { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() } }
+              .gesture(
+                DragGesture(coordinateSpace: .global).onChanged { drag in
+                  if draggingWidth == nil { draggingWidth = sidebarWidth }
+                  sidebarWidth = min(
+                    440, max(225, (draggingWidth ?? sidebarWidth) + drag.translation.width))
+                }.onEnded { _ in draggingWidth = nil })
+          }.zIndex(1)
       }
-      .onGeometryChange(for: CGFloat.self) {
-        $0.size.width
-      } action: { width in
-        if (225...440).contains(width) { sidebarWidth = width }
-      }
-      .navigationSplitViewColumnWidth(min: 225, ideal: sidebarWidth, max: 440)
-    } detail: {
-      if editor.showProposals, let library = editor.library {
-        SessionReview(
-          editor: editor, discussion: editor.discussion, item: library, canvas: reviewCanvas
-        ).id(library.id)
-      } else if editor.diagram == nil {
-        Welcome(editor: editor)
-      } else {
-        SectionCanvas(
-          editor: editor, growth: editor.sectionEdit?.growth ?? 0
-        )
-        .background(scheme == .dark ? Color(white: 0.11) : Color.white)
-        .overlay(alignment: .topLeading) {
-          if showArrowBar, editor.captionEdit == nil, !editor.readOnly,
-            let id = editor.selectedConnection,
-            let view = editor.diagram, let appearance = view.appearance(id),
-            let points = editor.preview?.connectionPoints(id), !points.isEmpty
-          {
-            let a = points[(points.count - 1) / 2]
-            let b = points[points.count / 2]
-            let p = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
-            ArrowBar(editor: editor, id: id, diagram: view, value: appearance)
-              .offset(
-                x: max(
-                  8,
-                  min(editor.viewport.width - 310, p.x * editor.zoom + editor.offset.width - 151)
-                ),
-                y: max(
-                  8,
-                  min(editor.viewport.height - 100, p.y * editor.zoom + editor.offset.height - 65)
-                ))
-          }
-        }
-        .overlay(alignment: .topLeading) {
-          if let draft = editor.captionEdit, !editor.readOnly {
-            let x = draft.center.x * editor.zoom + editor.offset.width
-            let y = draft.center.y * editor.zoom + editor.offset.height
-            InlineNameField(
-              title: localized("Label"),
-              text: Binding(
-                get: { editor.captionEdit?.text ?? "" },
-                set: { editor.captionEdit?.text = $0 }),
-              commit: { editor.finishCaption(draft.id) }, cancel: { editor.captionEdit = nil }
-            )
-            .id(draft.id)
-            .frame(width: 200)
-            .offset(
-              x: max(0, min(editor.viewport.width - 202, x - 100)),
-              y: max(0, min(editor.viewport.height - 32, y - 12)))
-          } else if let creation = editor.creation {
-            CreationOverlay(editor: editor, creation: creation)
-          }
-        }
-
-        .overlay(alignment: .topLeading) {
-          if let id = editor.renaming,
-            let rect = editor.preview?.frames[id]
-              ?? editor.diagram?.containers?.first(where: { $0.id == id })?.rect
-          {
-            InlineNameField(
-              title: localized("Name"), text: $editor.inlineName,
-              commit: { finishRename(id) }, cancel: { editor.renaming = nil }
-            )
-            .frame(width: max(140, rect.width * editor.zoom))
-            .offset(
-              x: rect.minX * editor.zoom + editor.offset.width,
-              y: rect.minY * editor.zoom + editor.offset.height + 8
-            )
-          }
-        }
-        .onChange(of: editor.selection) {
-          if editor.selection != editor.renaming { editor.renaming = nil }
-        }
-        .overlay(alignment: .top) {
-          if editor.placement != nil || editor.connectionTool != nil, !editor.readOnly {
-            HStack {
-              if let kind = editor.connectionTool {
-                Text(localized(kind))
-                Text(editor.connectionPrompt)
-              } else {
-                Text(localized("Click the canvas to place the element"))
+      Group {
+        if editor.showProposals, let library = editor.library {
+          SessionReview(
+            editor: editor, discussion: editor.discussion, item: library, canvas: reviewCanvas
+          ).id(library.id)
+        } else if editor.diagram == nil {
+          Welcome(editor: editor)
+        } else {
+          SectionCanvas(
+            editor: editor, growth: editor.sectionEdit?.growth ?? 0
+          )
+          .background { Atmosphere() }.background { CanvasGrid(editor: editor) }.background(
+            Brand.canvas
+          )
+          .overlay(alignment: .topLeading) {
+            if editor.captionEdit == nil, !editor.readOnly,
+              let id = editor.selectedConnection,
+              let view = editor.diagram, view.type != .sequence,
+              let points = editor.preview?.connectionPoints(id), !points.isEmpty
+            {
+              let a = points[(points.count - 1) / 2]
+              let b = points[points.count / 2]
+              let p = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+              if let project = editor.project,
+                let edge = MenuEdge(id, project: project, diagram: view)
+              {
+                ArrowMenu(editor: editor, diagram: view, edge: edge, anchor: p).id(id)
               }
-              Button(localized("Cancel")) { editor.connectionTool = nil }.keyboardShortcut(
-                .cancelAction)
-            }.padding(8).background(.regularMaterial, in: Capsule()).padding(8)
-          }
-        }
-        .onGeometryChange(for: CGSize.self) {
-          $0.size
-        } action: { size in
-          editor.viewport = size
-          // Only the first measurement replaces the provisional size used on open.
-          // Resizing the window or sidebar must preserve the user's pan and zoom.
-          if !measuredCanvas, size.width > 0, size.height > 0 {
-            measuredCanvas = true
-            if !editor.restoredViewport { editor.fit() }
-          }
-        }
-        .onDisappear { measuredCanvas = false }
-        .overlay {
-          switch character {
-          case "alina": Companion<AlinaPose>(editor: editor)
-          case "litovkin": Companion<LitovkinPose>(editor: editor)
-          default: EmptyView()
-          }
-        }
-        .safeAreaInset(edge: .bottom) {
-          HStack {
-            if editor.readOnly {
-              Label(
-                editor.library?.archived ?? localized(editor.locked ? "Locked" : "Unknown fields"),
-                systemImage: "lock")
             }
-            if editor.abandonedOwner != nil { Button(localized("Unlock…")) { editor.reclaim() } }
-            DiagramActions(editor: editor).fixedSize()
-            if editor.dirty { Text(localized("Unsaved changes")) }
-            Text(editor.preview?.warnings.first.map(diagnostic) ?? "").lineLimit(1)
-            Spacer()
-            Button("−") { editor.zoom = max(0.1, editor.zoom / 1.2) }
-            Button("\(Int(editor.zoom*100))%") { editor.fit() }
-            Button("+") { editor.zoom = min(5, editor.zoom * 1.2) }
-          }.padding(10).background(.bar)
+          }
+          .overlay(alignment: .topLeading) {
+            if let draft = editor.noteEdit,
+              let rect = editor.preview?.noteFrames[draft.id]
+                ?? editor.preview?.messageFrames[draft.id]
+            {
+              NoteOverlay(editor: editor, draft: draft, rect: rect).id(draft.id)
+            } else if let draft = editor.captionEdit, !editor.readOnly {
+              let x = draft.center.x * editor.zoom + editor.offset.width
+              let y = draft.center.y * editor.zoom + editor.offset.height
+              InlineNameField(
+                title: localized("Label"),
+                text: Binding(
+                  get: { editor.captionEdit?.text ?? "" },
+                  set: { editor.captionEdit?.text = $0 }),
+                commit: { editor.finishCaption(draft.id) }, cancel: { editor.captionEdit = nil }
+              )
+              .id(draft.id)
+              .frame(width: 200)
+              .offset(
+                x: max(0, min(editor.viewport.width - 202, x - 100)),
+                y: max(0, min(editor.viewport.height - 32, y - 12)))
+            } else if let creation = editor.creation {
+              CreationOverlay(editor: editor, creation: creation)
+            }
+          }
+
+          .overlay(alignment: .topLeading) {
+            if let id = editor.renaming,
+              let rect = editor.preview?.frames[id]
+                ?? editor.diagram?.containers?.first(where: { $0.id == id })?.rect
+            {
+              let scale = editor.zoom
+              let origin = CGPoint(x: editor.offset.width, y: editor.offset.height)
+              let input =
+                editor.preview?.classTitleFrame(id).map {
+                  CreationOverlay.classField(
+                    frame: rect, origin: origin, scale: scale, viewport: editor.viewport, title: $0)
+                }
+                ?? CGRect(
+                  x: rect.minX * scale + origin.x, y: rect.minY * scale + origin.y + 8,
+                  width: max(140, rect.width * scale), height: 26)
+              InlineNameField(
+                title: localized("Name"), text: $editor.inlineName, commit: { finishRename(id) },
+                cancel: { editor.renaming = nil }
+              )
+              .frame(width: input.width).offset(x: input.minX, y: input.minY)
+            }
+          }
+          .onChange(of: editor.selection) {
+            if editor.selection != editor.renaming { editor.renaming = nil }
+          }
+          .overlay(alignment: .bottom) {
+            if let link = editor.quickLink, let bar = link.activation, !editor.readOnly {
+              ActivationActions(editor: editor, bar: bar, link: link).padding(.bottom, 62)
+            } else if showArrowBar, !editor.readOnly, editor.captionEdit == nil,
+              let view = editor.diagram, view.type == .sequence, let id = editor.selectedConnection,
+              let appearance = view.appearance(id), editor.preview?.connectionPoints(id) != nil
+            {
+              ArrowBar(editor: editor, id: id, diagram: view, value: appearance).id(id).padding(
+                .bottom, 62)
+            }
+          }
+          .overlay(alignment: .top) {
+            if editor.quickLink?.activation == nil,
+              editor.placement != nil || editor.connectionTool != nil, !editor.readOnly
+            {
+              HStack {
+                if let kind = editor.connectionTool {
+                  if editor.quickLink == nil || editor.diagram?.type != .useCase {
+                    Text(localized(kind))
+                  }
+                  Text(editor.connectionPrompt)
+                } else {
+                  Text(localized("Click the canvas to place the element"))
+                }
+                Button(localized("Cancel")) { editor.connectionTool = nil }.keyboardShortcut(
+                  .cancelAction)
+              }.padding(8).background(.regularMaterial, in: Capsule()).padding(.top, 62)
+            }
+          }
+          .onGeometryChange(for: CGSize.self) {
+            $0.size
+          } action: { size in
+            editor.viewport = size
+            // Only the first measurement replaces the provisional size used on open.
+            // Resizing the window or sidebar must preserve the user's pan and zoom.
+            // AppKit proposes a tiny nonzero size before the split view lays out its columns.
+            if !measuredCanvas, size.width >= 300, size.height >= 240 {
+              measuredCanvas = true
+              if !editor.restoredViewport { editor.fit() }
+            }
+          }
+          .onDisappear { measuredCanvas = false }
+          .overlay {
+            if hideInspector || columns == .detailOnly
+              || !Inspector(editor: editor, expanded: inspectorExpansion).hasContent
+            {
+              switch character {
+              case "alina": Companion<AlinaPose>(editor: editor)
+              case "litovkin": Companion<LitovkinPose>(editor: editor)
+              default: EmptyView()
+              }
+            }
+          }
+          .modifier(ToolInset(editor: editor))
         }
-        .modifier(ToolInset(editor: editor))
-      }
+      }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
   }
 
   private var workspace: some View {
     @Bindable var active = canvas
     return
-      layout
-      .onChange(of: scheme, initial: true) {
-        editor.canvasPalette = scheme == .dark ? .dark : .editor
+      VStack(spacing: 0) {
+        WorkspaceHeader(
+          editor: editor, active: active, columns: $columns, expanded: inspectorExpansion,
+          hideInspector: $hideInspector, sidebarWidth: sidebarWidth)
+        Rectangle().fill(Brand.line).frame(height: 1)
+        layout
+        if editor.diagram != nil && !editor.reviewing {
+          Rectangle().fill(Brand.line).frame(height: 1)
+          WorkspaceStatusBar(editor: editor)
+        }
+      }.ignoresSafeArea(.container, edges: .top).background(Brand.paper)
+      .onChange(of: theme.palette(scheme), initial: true) {
+        editor.canvasPalette = theme.palette(scheme)
         editor.rebuild()
       }
       .frame(minWidth: 820, minHeight: 500)
       .navigationTitle(
-        editor.library == nil
-          ? editor.file?.url.lastPathComponent ?? editor.project?.name ?? "OverThink"
-          : active.diagram?.name ?? "OverThink"
+        [
+          editor.library?.name ?? editor.file?.url.lastPathComponent ?? editor.project?.name
+            ?? "OverThink", active.diagram?.name,
+        ].compactMap { $0 }.joined(separator: " / ")
       )
-      .toolbar {
-        if editor.project != nil {
-          Button(
-            localized("Agent proposals"),
-            systemImage: editor.hasPendingProposals || editor.discussion.hasQuestions
-              ? "tray.full.fill" : "tray"
-          ) { editor.showProposals.toggle() }.disabled(editor.file == nil).help(
-            localized("Agent proposals"))
-          Button(localized("Export"), systemImage: "square.and.arrow.up") {
-            active.showExportOptions.toggle()
-          }
-          .help(localized("Export"))
-          .disabled(active.preview == nil)
-          .popover(isPresented: $active.showExportOptions) {
-            ExportPopover(editor: active)
-              .background(Color(nsColor: .windowBackgroundColor))
-              .preferredColorScheme(scheme)
-          }
-        }
-      }
   }
 
   var body: some View {
@@ -225,13 +234,36 @@ struct Workspace: View {
         editor.refreshLibrary()
         columns = .all
       }
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.width
+      } action: {
+        width = $0
+      }
+      .onChange(of: editor.reviewing) {
+        if editor.reviewing && width - sidebarWidth < 900 {
+          previousColumns = columns
+          columns = .detailOnly
+        } else if !editor.reviewing, let previousColumns {
+          columns = previousColumns
+          self.previousColumns = nil
+        }
+      }
+      .onChange(of: Inspector(editor: editor, expanded: inspectorExpansion).target?.id) {
+        hideInspector = false
+        temporarilyExpanded = false
+      }
+      .onChange(of: editor.editingStyle) { hideInspector = false }
+      .onChange(of: splitInspector) {
+        temporarilyExpanded = false
+        hideInspector = false
+      }
       .onChange(of: editor.project != nil) { columns = .all }
       .sheet(
         isPresented: Binding(
           get: { editor.library == nil && editor.showProposals },
           set: { if editor.library == nil { editor.showProposals = $0 } })
       ) {
-        ProposalsPanel(editor: editor).overlay { Snowfall() }
+        ProposalsPanel(editor: editor)
       }
       .onChange(of: editor.editingDiagram) {
         if editor.editingDiagram == .choose { columns = .all }
@@ -240,9 +272,7 @@ struct Workspace: View {
         if let project = editor.project,
           let i = project.diagrams.firstIndex(where: { $0.id == editor.current })
         {
-          Properties(editor: editor, project: project, index: i, target: target).overlay {
-            Snowfall()
-          }
+          Properties(editor: editor, project: project, index: i, target: target)
         }
       }
       .onChange(of: editor.current) {
@@ -250,7 +280,7 @@ struct Workspace: View {
       }
       .onChange(of: editor.readOnly) { if editor.readOnly { editor.connectionTool = nil } }
       .sheet(isPresented: $editor.palette) {
-        Palette(editor: editor, canvas: canvas).overlay { Snowfall() }
+        Palette(editor: editor, canvas: canvas)
       }
       .sheet(
         isPresented: Binding(
@@ -262,7 +292,7 @@ struct Workspace: View {
           editor.linkTarget = nil
         }
       ) {
-        EditForm(editor: editor).overlay { Snowfall() }
+        EditForm(editor: editor)
       }
       .alert(
         "OverThink",
@@ -285,12 +315,21 @@ struct EditForm: View {
   @State private var destination: EventDestination = .end
   @FocusState private var focused: Bool
   let kinds: [String]
+  private var targets: [(id: UUID, name: String)] {
+    guard let source = editor.selection,
+      editor.diagram?.type == .activity || editor.diagram?.type == .useCase
+    else {
+      return editor.elements
+    }
+    return editor.elements.filter { editor.targetKind(from: source, to: $0.id) != nil }
+  }
+
   init(editor: Editor) {
     self.editor = editor
     let list: [String]
     switch editor.action {
     case "Element": list = editor.elementKinds
-    case "Connect": list = editor.connectionKinds
+    case "Connect": list = editor.diagram?.type == .sequence ? editor.connectionKinds : []
     default: list = []
     }
     kinds = list
@@ -317,7 +356,7 @@ struct EditForm: View {
         Text(localized("From") + " · " + editor.selectedName)
         if kind != "self" {
           Picker(localized("To"), selection: $target) {
-            ForEach(editor.elements, id: \.id) { Text($0.name).tag(Optional($0.id)) }
+            ForEach(targets, id: \.id) { Text($0.name).tag(Optional($0.id)) }
           }
         }
         if let sequence = editor.diagram?.sequence, let project = editor.project,
@@ -359,6 +398,7 @@ struct EditForm: View {
         Spacer()
         Button(localized("Cancel")) { editor.action = nil }.keyboardShortcut(.cancelAction)
         Button(localized("Apply")) { submit() }.keyboardShortcut(.defaultAction)
+          .disabled(editor.action == "Connect" && target == nil)
       }
     }.padding(24).frame(width: 420).onAppear {
       if editor.action == "Rename" { text = editor.selectedName }
@@ -366,6 +406,9 @@ struct EditForm: View {
         editor.linkTarget ?? editor.elements.first(where: { $0.id != editor.selection })?.id
         ?? editor.selection
       if editor.action == "Note" { target = editor.noteAnchor }
+      if editor.action == "Connect", !targets.contains(where: { $0.id == target }) {
+        target = targets.first?.id
+      }
       focused = true
     }.onChange(of: kind) { operation = nil }
   }
@@ -399,7 +442,9 @@ struct EditForm: View {
           case "Connect":
             if let target {
               try editor.connect(
-                project, from: id, to: target, kind: kind, diagram: diagram, label: text,
+                project, from: id, to: target,
+                kind: editor.targetKind(from: id, to: target) ?? kind,
+                diagram: diagram, label: text,
                 destination: destination, operation: operation)
             }
           default: break

@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 @main
 struct OverThinkApp: App {
   @FocusedValue(\.inSettings) private var inSettings
+  @AppStorage("showCanvasGrid") private var showCanvasGrid = true
   @AppStorage("theme") var theme = Theme.system
   @AppStorage("autosave") var autosave = true
   @State private var editor: Editor
@@ -22,7 +23,6 @@ struct OverThinkApp: App {
   var body: some Scene {
     Window("OverThink", id: "project") {
       Workspace(editor: editor, reviewCanvas: reviewCanvas)
-        .overlay { Snowfall() }
         .dismissalConfirmationDialog(
           localized("Save changes before closing the project?"), shouldPresent: editor.dirty
         ) {
@@ -40,10 +40,11 @@ struct OverThinkApp: App {
         .preferredColorScheme(theme.scheme)
         // Native pop-up buttons also resolve their labels against the app appearance.
         .onChange(of: theme, initial: true) {
+          Brand.current.theme = theme
           switch theme {
           case .system: NSApp.appearance = nil
-          case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
-          case .light: NSApp.appearance = NSAppearance(named: .aqua)
+          case .dark, .starStruck, .blood: NSApp.appearance = NSAppearance(named: .darkAqua)
+          case .light, .icedOut: NSApp.appearance = NSAppearance(named: .aqua)
           }
         }
         .tint(Brand.violet)
@@ -63,8 +64,12 @@ struct OverThinkApp: App {
           }
         }
     }
-    .defaultSize(width: 1120, height: 720)
+    .windowStyle(.hiddenTitleBar)
+    .defaultSize(width: 1024, height: 680)
     .commands {
+      CommandGroup(after: .toolbar) {
+        Toggle("Точечная сетка", isOn: $showCanvasGrid)
+      }
       CommandMenu(localized("Diagram")) {
         Button(localized("Next Diagram")) { canvas.cycleDiagram(1) }.keyboardShortcut(
           "]", modifiers: [.command, .shift])
@@ -140,7 +145,6 @@ struct OverThinkApp: App {
 final class Editor {
   var library: LibrarySession?
   var sessions = [LibrarySession]()
-  var browsing = false
   var discussion = Discussion()
   var restoredViewport = false
   var showProposals = false {
@@ -191,6 +195,7 @@ final class Editor {
       editingStyle = nil
       selectedConnection = nil
       selectedNote = nil
+      noteEdit = nil
     }
   }
   var selectedConnection: UUID? {
@@ -199,6 +204,7 @@ final class Editor {
   var captionEdit: CaptionEdit?
   var editingDiagram: DiagramEdit?
   var canvasPalette: OverThinkCore.Preview.Palette = .editor
+  var noteEdit: NoteEdit?
   var sectionEdit: SectionEdit?
   var creation: Creation?
   var selectedNote: UUID?
@@ -264,9 +270,11 @@ final class Editor {
     connectionTool = nil
     action = "Element"
   }
+  var quickLink: QuickLink?
   var markerAnchor: OverThinkCore.Anchor?
   var connectionTool: String? {
     didSet {
+      quickLink = nil
       markerAnchor = nil
       connectionSource = nil
       placement = nil
@@ -319,6 +327,8 @@ final class Editor {
     }?.name ?? ""
   }
   var viewOnly = false
+  var movingCards = false
+  var keepPackage = false
   var reviewing: Bool { library != nil && showProposals }
   var writeProtected: Bool {
     viewOnly || locked || project?.unknownField != nil || library?.archived != nil
@@ -336,6 +346,8 @@ final class Editor {
     }
   }
   func reset(_ value: Project?, file: ProjectFile?) {
+    movingCards = false
+    keepPackage = false
     pendingSave?.cancel()
     pendingSave = nil
     revision = UUID()
@@ -348,7 +360,6 @@ final class Editor {
       rememberViewport()
       library = LibrarySession.at(file?.url)
       discussion = Discussion()
-      browsing = false
       proposals.removeAll()
       showProposals = false
       restoredViewport = false
@@ -390,15 +401,22 @@ final class Editor {
     offset.height = max(16 - frame.minY * zoom, min(offset.height, 16 + height - frame.maxY * zoom))
   }
   func fit() {
-    guard let b = preview?.bounds, !b.isNull else {
+    guard let b = preview?.contentBounds, !b.isNull else {
       zoom = 1
       offset = CGSize(width: 60, height: 72)
       return
     }
-    zoom = min(
-      1, max(100, viewport.width - 32) / max(1, b.width),
-      max(100, viewport.height - 76) / max(1, b.height))
-    offset = CGSize(width: 16 - b.minX * zoom, height: 16 - b.minY * zoom)
+    let tool =
+      ToolPosition(rawValue: UserDefaults.standard.string(forKey: "toolPosition") ?? "") ?? .top
+    let inset: CGFloat = viewOnly || readOnly ? 0 : 48
+    let left: CGFloat = tool == .left ? inset : 0
+    let top: CGFloat = tool == .top ? inset : 0
+    let width = max(100, viewport.width - 32 - (tool.vertical ? inset : 0))
+    let height = max(100, viewport.height - 32 - (tool.vertical ? 0 : inset))
+    zoom = min(1, width / max(1, b.width), height / max(1, b.height))
+    offset = CGSize(
+      width: 16 + left + (width - b.width * zoom) / 2 - b.minX * zoom,
+      height: 16 + top + max(0, (height - b.height * zoom) / 2 - top * 2 / 3) - b.minY * zoom)
   }
   func canReplace() -> Bool {
     guard dirty else { return true }
@@ -474,7 +492,8 @@ final class Editor {
     }
   }
   func refresh() {
-    guard let file, !dirty, sectionEdit == nil, action == nil, properties == nil, renaming == nil,
+    guard let file, !dirty, noteEdit == nil, sectionEdit == nil, action == nil, properties == nil,
+      renaming == nil,
       editingDiagram == nil
     else { return }
     locked = file.isLocked
@@ -497,7 +516,10 @@ final class Editor {
               preview?.frames[$0] != nil || preview?.noteFrames[$0] != nil
                 || preview?.containerFrames[$0] != nil
             })
-          if let connection, preview?.connectionPoints(connection) != nil {
+          if let connection,
+            preview?.connectionPoints(connection) != nil
+              || preview?.messageFrames[connection] != nil
+          {
             selectedConnection = connection
           }
         }
@@ -508,7 +530,8 @@ final class Editor {
     guard let diagram, preview?.connectionPoints(id) != nil else { return }
     edit { project in
       if diagram.type == .sequence {
-        return try project.changingEvent(id, in: diagram.id, .remove)
+        return try project.removingMessage(
+          id, in: diagram.id, activations: self.preview?.activations ?? [])
       }
       return try project.removingRelation(id, in: diagram.id, everywhere: false)
     }
@@ -557,6 +580,7 @@ final class Editor {
         }
       }
     }
+    if quickLink != nil { connectionTool = nil }
     revision = restoring ?? UUID()
     if alreadySaved || library != nil { savedRevision = revision }
     project = value
@@ -584,7 +608,9 @@ final class Editor {
     if !group.isEmpty {
       selectObjects(group.filter { preview?.frames[$0] != nil || preview?.noteFrames[$0] != nil })
     }
-    if let selectedConnection, preview?.connectionPoints(selectedConnection) == nil {
+    if let selectedConnection, preview?.connectionPoints(selectedConnection) == nil,
+      preview?.messageFrames[selectedConnection] == nil
+    {
       self.selectedConnection = nil
     }
   }

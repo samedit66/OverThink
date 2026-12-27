@@ -16,6 +16,11 @@ extension Editor {
     guard draft.diagram == current, draft.text != draft.original,
       !draft.original.isEmpty || !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     else { return }
+    if var event = diagram?.sequence?.orderedEvents.first(where: { $0.id == id }) {
+      event.text = draft.text.isEmpty ? nil : draft.text
+      edit { try $0.updatingEvent(event, in: draft.diagram) }
+      return
+    }
     edit { try $0.captioning(id, in: draft.diagram, title: draft.text, position: draft.position) }
   }
 }
@@ -73,7 +78,7 @@ extension Board {
   ) {
     guard let preview = state.preview, let diagram = state.editor.diagram else { return }
     if diagram.type == .sequence && double {
-      state.editor.properties = .event(id)
+      if !state.editor.startNote(id) { state.editor.properties = .event(id) }
       return
     }
     let target = handle ?? preview.arrowHandle(id, at: p, tolerance: 7 / state.zoom)

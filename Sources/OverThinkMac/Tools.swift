@@ -29,6 +29,14 @@ extension Editor {
     default: return ["class", "interface", "enumeration", "package"]
     }
   }
+  func targetKind(from source: UUID, to target: UUID) -> String? {
+    switch diagram?.type {
+    case .class: return Relation.Kind.directedAssociation.rawValue
+    case .activity, .useCase: return project?.linkKinds(from: source, to: target).first?.rawValue
+    default: return nil
+    }
+  }
+
   var connectionKinds: [String] {
     switch diagram?.type {
     case .sequence:
@@ -104,6 +112,7 @@ struct ToolGrid: View {
   let canvas: CGRect
   let dragging: GestureState<Creation?>
   @State private var hovered: String?
+
   private static let icons = [
     "initial": "circle.fill", "final": "smallcircle.filled.circle", "action": "rectangle",
     "decision": "diamond", "merge": "arrow.triangle.merge", "timeEvent": "hourglass",
@@ -116,47 +125,54 @@ struct ToolGrid: View {
     "boundary": "rectangle.leftthird.inset.filled",
   ]
   var body: some View {
+    let axis: Axis.Set = vertical ? .vertical : .horizontal
+    ViewThatFits(in: axis) {
+      buttons.fixedSize()
+      ScrollView(axis) { buttons.fixedSize() }
+        .frame(width: vertical ? 32 : nil, height: vertical ? nil : 32)
+        .onScrollPhaseChange { _, _ in hovered = nil }
+    }
+    .padding(4).background(Brand.paper, in: RoundedRectangle(cornerRadius: 11))
+    .overlay { RoundedRectangle(cornerRadius: 11).stroke(Brand.line) }
+    .shadow(color: .black.opacity(0.08), radius: 8, y: 4)
+    .onChange(of: editor.current) { hovered = nil }
+    .onChange(of: vertical) { hovered = nil }
+  }
+
+  private var buttons: some View {
     let layout =
       vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
-    ScrollView(vertical ? .vertical : .horizontal) {
-      layout {
-        ForEach(editor.elementKinds + ["Note"], id: \.self) { kind in
-          tool(kind, active: activeElement == kind) {
-            editor.begin(kind)
-          } label: {
-            if kind == "class" {
-              VStack(spacing: 4) {
-                Rectangle().frame(height: 1)
-                Rectangle().frame(height: 1)
-              }.frame(width: 19, height: 17).overlay(
-                RoundedRectangle(cornerRadius: 2).stroke(lineWidth: 1.4))
-            } else {
-              Image(systemName: Self.icons[kind] ?? "rectangle")
-            }
-          }.simultaneousGesture(
-            DragGesture(minimumDistance: 5, coordinateSpace: .global)
-              .updating(dragging) { value, draft, _ in
-                draft = dropPoint(value.location).map { Creation(kind: kind, point: $0, size: nil) }
-              }
-              .onEnded { value in
-                if let point = dropPoint(value.location) { editor.begin(kind, at: point) }
-              })
-        }
-        Rectangle().fill(.separator).frame(width: vertical ? 24 : 1, height: vertical ? 1 : 24)
-          .padding(4)
-        ForEach(editor.connectionKinds, id: \.self) { kind in
-          tool(kind, active: editor.connectionTool == kind) {
-            editor.connectionTool = kind
-          } label: {
-            LinkIcon(kind: kind)
+    return layout {
+      ForEach(editor.elementKinds + ["Note"], id: \.self) { kind in
+        tool(kind, active: activeElement == kind) {
+          if activeElement == kind { editor.placement = nil } else { editor.begin(kind) }
+        } label: {
+          if editor.diagram?.type == .class, let type = Classifier.Kind(rawValue: kind) {
+            Text(String(kind.prefix(1)).uppercased())
+              .font(.system(size: 11, weight: .semibold)).foregroundStyle(
+                editor.canvasPalette.colors != nil && editor.canvasPalette.isDark
+                  ? Color.black : Color.white
+              )
+              .frame(width: 17, height: 17)
+              .background(
+                Color(
+                  nsColor: NSColor(
+                    rgb: editor.canvasPalette.colors?.badge(.standard(type))
+                      ?? ClassHeader.standard(type).rawValue)),
+                in: RoundedRectangle(cornerRadius: 5))
+          } else {
+            Image(systemName: Self.icons[kind] ?? "rectangle")
           }
-        }
-      }.padding(6)
-    }.scrollBounceBehavior(.basedOnSize)
-      .frame(width: vertical ? 44 : nil, height: vertical ? nil : 44)
-      .background(.bar)
-      .onChange(of: editor.current) { hovered = nil }
-      .onChange(of: vertical) { hovered = nil }
+        }.simultaneousGesture(
+          DragGesture(minimumDistance: 5, coordinateSpace: .global)
+            .updating(dragging) { value, draft, _ in
+              draft = dropPoint(value.location).map { Creation(kind: kind, point: $0, size: nil) }
+            }
+            .onEnded { value in
+              if let point = dropPoint(value.location) { editor.begin(kind, at: point) }
+            })
+      }
+    }
   }
 
   private func dropPoint(_ location: CGPoint) -> CGPoint? {
@@ -178,13 +194,13 @@ struct ToolGrid: View {
       hovered = nil
       action()
     } label: {
-      label().font(.system(size: 17)).frame(width: 32, height: 32)
+      label().font(.system(size: 15)).frame(width: 32, height: 32)
         .background(
           Brand.violet.opacity(active || hovered == kind ? 0.2 : 0),
           in: RoundedRectangle(cornerRadius: 6)
         )
         .contentShape(Rectangle())
-    }.buttonStyle(.plain).foregroundStyle(active ? Brand.violet : Color.primary)
+    }.buttonStyle(.plain).foregroundStyle(active ? Brand.violet : Brand.ink)
       .onHover { inside in
         if inside { hovered = kind } else if hovered == kind { hovered = nil }
       }
@@ -196,16 +212,16 @@ struct ToolGrid: View {
   }
 }
 
-private struct LinkIcon: View {
+struct LinkIcon: View {
   let kind: String
   var body: some View {
     switch kind {
-    case "self": Image(systemName: "arrow.uturn.backward")
+    case "self": Image(systemName: "arrow.turn.down.left")
     case "activate": Image(systemName: "rectangle.portrait")
     case "deactivate": Image(systemName: "rectangle.portrait.slash")
     case "create": Image(systemName: "plus.rectangle")
     case "destroy": Image(systemName: "xmark")
-    case "note": Image(systemName: "text.bubble")
+    case "note": Image(systemName: "text.bubble.fill")
     default:
       Canvas { context, _ in
         let diamond = ["aggregation", "composition"].contains(kind)

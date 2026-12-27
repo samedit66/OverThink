@@ -3,12 +3,31 @@ import SwiftUI
 
 struct Inspector: View {
   @Bindable var editor: Editor
+  @Binding var expanded: Bool
+  @State private var appearance = false
+  @State private var detailed = false
+
+  private var expandButton: some View {
+    let title = expanded ? "Вернуть навигацию" : "Развернуть свойства"
+    return Button(
+      title,
+      systemImage: expanded
+        ? "arrow.left" : "arrow.up.left.and.arrow.down.right"
+    ) {
+      expanded.toggle()
+    }.labelStyle(.iconOnly).buttonStyle(.plain).help(title)
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       if let project = editor.project, let diagram = editor.diagram,
         let index = project.diagrams.firstIndex(where: { $0.id == diagram.id })
       {
         if let name = editor.editingStyle, let style = project.document.styles?[name] {
+          HStack {
+            expandButton
+            Text(name).fontWeight(.semibold).lineLimit(1)
+          }
           ScrollView {
             VStack(alignment: .leading, spacing: 12) {
               StyleDetail(editor: editor, name: name, style: style).id(name)
@@ -17,20 +36,20 @@ struct Inspector: View {
         } else if let target,
           let id = editor.selection ?? editor.selectedNote ?? editor.selectedConnection
         {
-          HStack {
-            Button {
-              editor.selection = nil
-              editor.connectionTool = nil
-            } label: {
-              Label(localized("Deselect"), systemImage: "chevron.left")
-            }.buttonStyle(.plain)
-            Spacer()
+          let summary = ObjectInspector(editor: editor, project: project, diagram: diagram, id: id)
+          HStack(spacing: 12) {
+            expandButton
             Menu {
+              Button("Все свойства и метаданные") {
+                detailed = true
+                editor.metadata = false
+              }
               Button(localized("Copy UUID")) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(id.uuidString, forType: .string)
               }
               if editor.selection != nil {
+                Divider()
                 SelectionMenu(editor: editor, project: project, diagram: diagram, element: id)
                   .disabled(editor.readOnly)
               } else if editor.selectedConnection != nil {
@@ -39,45 +58,69 @@ struct Inspector: View {
                 }.disabled(editor.readOnly)
               }
             } label: {
-              Image(systemName: "ellipsis")
-            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-          }
-          Picker("", selection: $editor.metadata) {
-            Text(localized("Properties")).tag(false)
-            Text(localized("Metadata")).tag(true)
-          }.labelsHidden().pickerStyle(.segmented)
-          ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-              if !editor.metadata || editor.selection != nil {
-                Properties(
-                  editor: editor, project: project, index: index, target: target, embedded: true,
-                  metadata: editor.metadata
-                )
-                .id(editor.revision).disabled(editor.readOnly)
-              }
-              if editor.metadata {
-                MetadataLinks(editor: editor, project: project, diagram: diagram, id: id)
-              } else {
-                if let value = diagram.appearance(id) {
-                  ObjectAppearance(editor: editor, diagram: diagram, id: id, value: value).disabled(
-                    editor.readOnly)
+              Text(summary.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(Brand.ink).help(
+              "Все свойства и действия")
+            Spacer(minLength: 0)
+            Button(localized("Deselect"), systemImage: "xmark") {
+              editor.selection = nil
+              editor.connectionTool = nil
+            }
+            .labelStyle(.iconOnly).buttonStyle(.plain)
+          }.font(.system(size: 13)).padding(.horizontal, 7).frame(height: 30)
+          if !detailed {
+            summary.id(target.id)
+          } else {
+            Button("Краткие свойства", systemImage: "chevron.left") {
+              detailed = false
+              editor.metadata = false
+            }.buttonStyle(.plain)
+            Picker("", selection: $editor.metadata) {
+              Text(localized("Properties")).tag(false)
+              Text(localized("Metadata")).tag(true)
+            }.labelsHidden().pickerStyle(.segmented)
+            ScrollView {
+              VStack(alignment: .leading, spacing: 10) {
+                if !editor.metadata || editor.selection != nil {
+                  Properties(
+                    editor: editor, project: project, index: index, target: target, embedded: true,
+                    metadata: editor.metadata
+                  )
+                  .id(editor.revision).disabled(editor.readOnly)
                 }
-                if editor.selectedConnection == id {
-                  ArrowPlacement(editor: editor, diagram: diagram, id: id).disabled(editor.readOnly)
+                if editor.metadata {
+                  MetadataLinks(editor: editor, project: project, diagram: diagram, id: id)
+                } else {
+                  if let value = diagram.appearance(id) {
+                    DisclosureGroup("Оформление", isExpanded: $appearance) {
+                      ObjectAppearance(editor: editor, diagram: diagram, id: id, value: value)
+                        .disabled(editor.readOnly)
+                    }
+                  }
+                  if editor.selectedConnection == id && diagram.noteText(id) == nil {
+                    ArrowPlacement(editor: editor, diagram: diagram, id: id).disabled(
+                      editor.readOnly)
+                  }
+                  if let item = project.document.model.classes.first(where: { $0.id == id }) {
+                    MemberEditor(editor: editor, project: project, item: item, operations: false)
+                      .disabled(editor.readOnly)
+                    MemberEditor(editor: editor, project: project, item: item, operations: true)
+                      .disabled(editor.readOnly)
+                  }
                 }
-                if let item = project.document.model.classes.first(where: { $0.id == id }) {
-                  MemberEditor(editor: editor, project: project, item: item, operations: false)
-                    .disabled(editor.readOnly)
-                  MemberEditor(editor: editor, project: project, item: item, operations: true)
-                    .disabled(editor.readOnly)
-                }
-              }
-            }.id(target.id + String(editor.metadata)).frame(
-              maxWidth: .infinity, alignment: .leading)
+              }.id(target.id + String(editor.metadata)).frame(
+                maxWidth: .infinity, alignment: .leading)
+            }
           }
         }
       }
-    }.padding(.horizontal, 12).controlSize(.small)
+    }.padding(.horizontal, 14).padding(.top, 10).controlSize(.small).foregroundStyle(Brand.ink)
+      .onChange(of: target?.id) {
+        detailed = false
+        appearance = false
+      }
+
   }
   var target: PropertyTarget? {
     if editor.connectionTool != nil { return nil }

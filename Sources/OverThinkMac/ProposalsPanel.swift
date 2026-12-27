@@ -7,7 +7,7 @@ struct ProposalsPanel: View {
   @State private var selected: UUID?
   @State private var before: Project?
   @State private var after: Project?
-  @State private var names = [String: String]()
+  @State private var summary = ChangeSummary()
   @State private var changes = [Change]()
   @State private var diagram: UUID?
   @State private var image: NSImage?
@@ -35,42 +35,6 @@ struct ProposalsPanel: View {
   private func run(_ body: () throws -> Void) {
     do { try body() } catch { problem = errorMessage(error) }
   }
-  private func displayName(_ object: JSONObject) -> String? {
-    if let name = (object["name"] ?? object["text"]) as? String { return name }
-    return (object["kind"] as? String).map(localized)
-  }
-  private func indexNames(_ item: Any) {
-    if let object = item as? JSONObject {
-      if let id = object["id"] as? String,
-        let name = displayName(object)
-      {
-        names[id] = name
-      }
-      object.values.forEach(indexNames)
-    } else if let list = item as? [Any] {
-      list.forEach(indexNames)
-    }
-  }
-  private func title(_ change: Change) -> String {
-    let parts = change.path.split(separator: "/").map(String.init)
-    let labels = parts.compactMap { names[$0] }
-    let field = parts.last ?? ""
-    let prefix = change.kind == "create" ? "+ " : change.kind == "delete" ? "− " : "• "
-    let subject = labels.isEmpty ? localized(change.category) : labels.joined(separator: " › ")
-    return prefix + subject + (UUID(uuidString: field) == nil ? " · " + localized(field) : "")
-  }
-  private func describe(_ raw: String?) -> String {
-    guard let raw else { return "∅" }
-    if let obj = try? jsonObject(Data(raw.utf8)),
-      let label = displayName(obj) ?? (obj["elementId"] as? String)
-    {
-      return names[label] ?? label
-    }
-    if let text = try? JSONDecoder().decode(String.self, from: Data(raw.utf8)) {
-      return names[text] ?? text
-    }
-    return raw
-  }
   private func load() {
     image = nil
     changes = []
@@ -79,9 +43,9 @@ struct ProposalsPanel: View {
     after = proposal?.candidate
     run {
       if let before, let after {
-        names = [:]
-        try indexNames(after.object)
-        try indexNames(before.object)
+        summary = ChangeSummary()
+        try summary.indexNames(after.object)
+        try summary.indexNames(before.object)
         changes = try before.changes(to: after)
       }
       diagram = diagrams.first(where: { $0.id == editor.current })?.id ?? diagrams.first?.id
@@ -212,10 +176,14 @@ struct ProposalsPanel: View {
       Section(localized(label)) {
         ForEach(items, id: \.path) { change in
           VStack(alignment: .leading) {
-            Text(title(change)).font(.caption.bold()).help(change.path).textSelection(.enabled)
+            Text(
+              (change.kind == "create" ? "+ " : change.kind == "delete" ? "− " : "• ")
+                + summary.title(change)
+            ).font(.caption.bold()).help(change.path).textSelection(.enabled)
             let key = String(change.path.split(separator: "/").last ?? "")
-            if change.kind == "update" || names[key] == nil {
-              Text(describe(change.before) + " → " + describe(change.after)).lineLimit(3)
+            if change.kind == "update" || summary.names[key] == nil {
+              Text(summary.describe(change.before) + " → " + summary.describe(change.after))
+                .lineLimit(3)
                 .textSelection(.enabled)
             }
           }

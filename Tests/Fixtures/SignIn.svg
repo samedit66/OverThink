@@ -1,32 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, sans-serif" viewBox="-72.0 -70.0 632.0 604.0">
+<svg xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, sans-serif" viewBox="-72.0 -70.0 661.0 604.0">
 <rect x="-72.0" y="-70.0" width="100%" height="100%" fill="white"/>
-<polyline points="406.0,64.0 406.0,482.0" stroke="#827C8B" stroke-width="1.0" stroke-dasharray="6 4" fill="none"/>
-<polyline points="82.0,64.0 82.0,482.0" stroke="#827C8B" stroke-width="1.0" stroke-dasharray="6 4" fill="none"/>
-<text x="216.5" y="100.0" font-weight="400" font-size="14.0" fill="#19171E">1. login()</text>
-<polyline points="82.0,110.0 406.0,110.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
-<polygon points="394.0,104.0 406.0,110.0 394.0,116.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="#19171E"/>
+<polyline points="426.5,68.0 426.5,482.0" stroke="#827C8B" stroke-width="1.0" stroke-dasharray="6 4" fill="none"/>
+<polyline points="88.0,68.0 88.0,482.0" stroke="#827C8B" stroke-width="1.0" stroke-dasharray="6 4" fill="none"/>
+<text x="229.75" y="100.0" font-weight="400" font-size="14.0" fill="#19171E">1. login()</text>
+<polyline points="88.0,110.0 426.5,110.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polygon points="414.5,104.0 426.5,110.0 414.5,116.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="#19171E"/>
 <text x="-4.0" y="185.0" font-weight="400" font-size="13.0" fill="#6E24CC">[valid]</text>
-<text x="210.5" y="202.0" font-weight="400" font-size="14.0" fill="#19171E">2. success</text>
-<polyline points="406.0,212.0 82.0,212.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="6 4" fill="none"/>
-<polyline points="94.0,218.0 82.0,212.0 94.0,206.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
-<polyline points="-20.0,256.0 508.0,256.0" stroke="#6E24CC" stroke-width="1.0" stroke-dasharray="6 4" fill="none"/>
+<text x="223.75" y="202.0" font-weight="400" font-size="14.0" fill="#19171E">2. success</text>
+<polyline points="426.5,212.0 88.0,212.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="6 4" fill="none"/>
+<polyline points="100.0,218.0 88.0,212.0 100.0,206.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<polyline points="-20.0,256.0 537.0,256.0" stroke="#6E24CC" stroke-width="1.0" stroke-dasharray="6 4" fill="none"/>
 <text x="-4.0" y="276.0" font-weight="400" font-size="13.0" fill="#6E24CC">[invalid]</text>
 <text x="8.0" y="337.0" font-weight="400" font-size="13.0" fill="#6E24CC">[retry]</text>
-<text x="215.0" y="354.0" font-weight="400" font-size="14.0" fill="#19171E">3. denied</text>
-<polyline points="406.0,364.0 82.0,364.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="6 4" fill="none"/>
-<polyline points="94.0,370.0 82.0,364.0 94.0,358.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
-<rect x="-8.0" y="300.0" width="504.0" height="102.0" rx="0.0" fill="none" stroke="#6E24CC" stroke-width="1.0"/>
+<text x="228.25" y="354.0" font-weight="400" font-size="14.0" fill="#19171E">3. denied</text>
+<polyline points="426.5,364.0 88.0,364.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="6 4" fill="none"/>
+<polyline points="100.0,370.0 88.0,364.0 100.0,358.0" stroke="#19171E" stroke-width="1.5" stroke-dasharray="none" fill="none"/>
+<rect x="-8.0" y="300.0" width="533.0" height="102.0" rx="0.0" fill="none" stroke="#6E24CC" stroke-width="1.0"/>
 <polyline points="52.0,300.0 52.0,312.0 44.0,320.0 -8.0,320.0" stroke="#6E24CC" stroke-width="1.0" stroke-dasharray="none" fill="none"/>
 <text x="0.0" y="315.0" font-weight="700" font-size="14.0" fill="#6E24CC">loop</text>
-<rect x="-20.0" y="148.0" width="528.0" height="284.0" rx="0.0" fill="none" stroke="#6E24CC" stroke-width="1.0"/>
+<rect x="-20.0" y="148.0" width="557.0" height="284.0" rx="0.0" fill="none" stroke="#6E24CC" stroke-width="1.0"/>
 <polyline points="27.0,148.0 27.0,160.0 19.0,168.0 -20.0,168.0" stroke="#6E24CC" stroke-width="1.0" stroke-dasharray="none" fill="none"/>
 <text x="-12.0" y="163.0" font-weight="700" font-size="14.0" fill="#6E24CC">alt</text>
-<rect x="0.0" y="0.0" width="164.0" height="64.0" rx="0.0" fill="#F1EAFE" stroke="#6E24CC" stroke-width="1.5"/>
-<text x="61.5" y="24.0" font-weight="400" font-size="12.0" fill="#6E24CC">«actor»</text>
-<text x="57.0" y="46.0" font-weight="700" font-size="16.0" fill="#19171E">Visitor</text>
-<rect x="324.0" y="0.0" width="164.0" height="64.0" rx="0.0" fill="#F1EAFE" stroke="#6E24CC" stroke-width="2.0"/>
-<text x="353.0" y="38.0" font-weight="700" font-size="16.0" fill="#49217E">:LoginService</text>
-<rect x="-40.0" y="-38.0" width="568.0" height="540.0" rx="0.0" fill="none" stroke="#19171E" stroke-width="1.0"/>
+<rect x="0.0" y="0.0" width="176.0" height="68.0" rx="10.0" fill="#FFFFFF" stroke="#DFDFE7" stroke-width="1.0"/>
+<rect x="0.0" y="0.0" width="176.0" height="68.0" rx="10.0" fill="#E8F0F9" stroke="#E8F0F9" stroke-width="0.0"/>
+<rect x="0.0" y="0.0" width="176.0" height="68.0" rx="10.0" fill="none" stroke="#DFDFE7" stroke-width="1.25"/>
+<rect x="14.0" y="32.0" width="22.0" height="22.0" rx="5.0" fill="#438DCD" stroke="#438DCD" stroke-width="0.0"/>
+<text x="20.5" y="47.0" font-weight="700" font-size="12.0" fill="#FFFFFF">A</text>
+<text x="66.0" y="26.0" font-weight="400" font-size="13.0" fill="#6E24CC">«actor»</text>
+<text x="47.0" y="49.0" font-weight="700" font-size="18.0" fill="#19171E">Visitor</text>
+<rect x="336.0" y="0.0" width="181.0" height="68.0" rx="10.0" fill="#FFFFFF" stroke="#6E24CC" stroke-width="1.0"/>
+<rect x="336.0" y="0.0" width="181.0" height="68.0" rx="10.0" fill="#F1EAFE" stroke="#F1EAFE" stroke-width="0.0"/>
+<rect x="336.0" y="0.0" width="181.0" height="68.0" rx="10.0" fill="none" stroke="#6E24CC" stroke-width="2.0"/>
+<rect x="350.0" y="23.0" width="22.0" height="22.0" rx="5.0" fill="#8C69E6" stroke="#8C69E6" stroke-width="0.0"/>
+<text x="356.5" y="38.0" font-weight="700" font-size="12.0" fill="#FFFFFF">P</text>
+<text x="383.0" y="40.0" font-weight="700" font-size="18.0" fill="#49217E">:LoginService</text>
+<rect x="-40.0" y="-38.0" width="597.0" height="540.0" rx="0.0" fill="none" stroke="#19171E" stroke-width="1.0"/>
 <polyline points="57.0,-38.0 57.0,-26.0 49.0,-18.0 -40.0,-18.0" stroke="#19171E" stroke-width="1.0" stroke-dasharray="none" fill="none"/>
 <text x="-32.0" y="-23.0" font-weight="700" font-size="14.0" fill="#19171E">sd Sign in</text>
 </svg>

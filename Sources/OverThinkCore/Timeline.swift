@@ -162,3 +162,42 @@ extension Project {
     }
   }
 }
+
+extension Diagram {
+  package func noteText(_ id: UUID) -> String? {
+    if let note = notes?.first(where: { $0.id == id }) { return note.text }
+    guard let event = sequence?.orderedEvents.first(where: { $0.id == id && $0.kind == .note })
+    else { return nil }
+    return event.text ?? ""
+  }
+}
+
+extension Project {
+  package func editingNote(_ id: UUID, in diagram: UUID, text: String) throws -> Project {
+    guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      throw ProjectError("Empty note")
+    }
+    return try modifying(diagram) { view, _ in
+      if let index = view.notes?.firstIndex(where: { $0.id == id }) {
+        view.notes?[index].text = text
+      } else if view.sequence?.orderedEvents.contains(where: { $0.id == id && $0.kind == .note })
+        == true
+      {
+        _ = view.sequence?.events.editEvent(id) { events, index in events[index].text = text }
+      } else {
+        throw ProjectError("Unknown note")
+      }
+    }
+  }
+
+  package func anchoringNote(_ id: UUID, in diagram: UUID, to target: UUID?, preview: Preview)
+    throws -> Project
+  {
+    try modifying(diagram) { view, _ in
+      guard let i = view.notes?.firstIndex(where: { $0.id == id }), let note = view.notes?[i] else {
+        throw ProjectError("Unknown note")
+      }
+      view.notes?[i] = preview.reanchoring(note, to: target)
+    }
+  }
+}

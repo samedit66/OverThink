@@ -261,22 +261,30 @@ struct ArrowPlacement: View {
   }
 }
 
-private struct CaptionField: View {
+struct CaptionField: View {
   let editor: Editor
   let id: UUID
   let diagram: UUID
   let title: String
+  var condition = false
   @State var input: String?
   var body: some View {
-    TextField(localized("Label"), text: Binding(get: { input ?? title }, set: { input = $0 }))
-      .onSubmit { save() }.background(CommitOnOutsideClick { save() })
+    TextField(
+      localized(condition ? "Condition" : "Label"),
+      text: Binding(get: { input ?? title }, set: { input = $0 })
+    )
+    .onSubmit { save() }.background(CommitOnOutsideClick { save() })
   }
   func save() {
     guard let input else { return }
     self.input = nil
     if input != title {
-      editor.edit {
-        try $0.captioning(id, in: diagram, title: input)
+      editor.edit { project in
+        if condition, var link = project.links[id] {
+          link.condition = input.isEmpty ? nil : input
+          return try project.updating(link)
+        }
+        return try project.captioning(id, in: diagram, title: input)
       }
     }
   }
@@ -293,34 +301,19 @@ struct ArrowBar: View {
     let style = value.local.over(base)
     let color = style.stroke ?? "#19171E"
     HStack(spacing: 8) {
-      if diagram.type != .sequence {
-        RoutePicker(editor: editor, id: id, diagram: diagram)
+      Button {
+        editor.editMessage(id)
+      } label: {
+        Image(systemName: "pencil")
+      }.help(localized("Message"))
+      if let bar = editor.preview?.activations.first(where: { $0.id == id || $0.reply == id }) {
+        Button(localized("Nested call")) { editor.startMessage(bar, force: true) }
+        if bar.caller != nil && bar.adjustable {
+          Button(localized("reply")) { editor.reply(to: bar) }
+        }
+        Divider().frame(height: 18)
       }
-      if diagram.type == .class,
-        let edge = editor.project?.document.model.relations.first(where: { $0.id == id })
-      {
-        Menu {
-          Picker(
-            localized("Type"),
-            selection: Binding(
-              get: { edge.kind },
-              set: { kind in
-                editor.edit { project in
-                  var copy = project.document
-                  guard let index = copy.model.relations.firstIndex(where: { $0.id == id }) else {
-                    return project
-                  }
-                  copy.model.relations[index].kind = kind
-                  return try Project(document: copy)
-                }
-              })
-          ) {
-            ForEach(Relation.Kind.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
-          }.pickerStyle(.inline)
-        } label: {
-          Image(systemName: "arrow.up.right")
-        }.fixedSize().help(localized(edge.kind.rawValue))
-      }
+      typeMenu
       Button {
         popup = true
       } label: {
@@ -333,43 +326,45 @@ struct ArrowBar: View {
           editor.changeAppearance(commit: commit) { try $0.applying(next, to: id, in: diagram.id) }
         }
       }
-      Menu {
-        ForEach([0.5, 1, 1.5, 2, 3, 4, 6], id: \.self) { width in
-          Button(width.formatted()) { change { $0.lineWidth = width } }
-        }
+      Button {
+        editor.removeConnection(id)
       } label: {
-        Text((style.lineWidth ?? 1.5).formatted())
-      }.fixedSize()
+        Image(systemName: "trash")
+      }.help(localized("Delete"))
       Menu {
-        Button("UML") {
-          change { style in
-            var spec = style.arrow ?? ArrowStyle()
-            spec.free = false
-            style.arrow = spec
+        Menu(localized("Line width")) {
+          ForEach([0.5, 1, 1.5, 2, 3, 4, 6], id: \.self) { width in
+            Button(width.formatted()) { change { $0.lineWidth = width } }
           }
         }
-        ForEach(LinePattern.allCases, id: \.self) { pattern in
-          Button(localized(pattern.rawValue)) {
+        Menu(localized("Line pattern")) {
+          Button("UML") {
             change { style in
               var spec = style.arrow ?? ArrowStyle()
-              spec.free = true
-              spec.pattern = pattern
+              spec.free = false
               style.arrow = spec
             }
           }
+          ForEach(LinePattern.allCases, id: \.self) { pattern in
+            Button(localized(pattern.rawValue)) {
+              change { style in
+                var spec = style.arrow ?? ArrowStyle()
+                spec.free = true
+                spec.pattern = pattern
+                style.arrow = spec
+              }
+            }
+          }
         }
-      } label: {
-        Image(systemName: "line.diagonal")
-      }.fixedSize()
-      Button {
-        editor.reverse(id)
-      } label: {
-        Image(systemName: "arrow.left.arrow.right")
-      }.help(localized("Reverse"))
-      Menu {
-        if diagram.type != .sequence { Button(localized("Reset route")) { editor.resetRoute(id) } }
+        Button(localized("Reverse")) { editor.reverse(id) }
+
+        if let bars = editor.preview?.activations, bars.contains(where: { $0.id == id }) {
+          Button(localized("Delete call tree"), role: .destructive) {
+            editor.edit { try $0.removingCallTree(id, in: diagram.id, activations: bars) }
+          }
+        }
         Button(localized("Properties…")) {
-          editor.properties = diagram.type == .sequence ? .event(id) : .relation(id)
+          editor.properties = .event(id)
         }
         Button(localized("Hide toolbar")) {
           UserDefaults.standard.set(false, forKey: "showArrowBar")
@@ -377,10 +372,40 @@ struct ArrowBar: View {
       } label: {
         Image(systemName: "ellipsis")
       }.fixedSize()
-    }.controlSize(.small).padding(7).background(
-      .regularMaterial, in: RoundedRectangle(cornerRadius: 10)
+    }.buttonStyle(.plain).controlSize(.small).font(.system(size: 12)).padding(10).background(
+      Brand.paper, in: RoundedRectangle(cornerRadius: 10)
     ).shadow(color: .black.opacity(0.1), radius: 4, y: 2)
   }
+  @ViewBuilder private var typeMenu: some View {
+    if editor.project != nil {
+      if let event = diagram.sequence?.orderedEvents.first(where: { $0.id == id }) {
+        let choices: [SequenceDiagram.Event.Kind] = [.synchronous, .asynchronous, .reply]
+        if choices.contains(event.kind) {
+          kindPicker(event.kind, choices: choices) { kind in
+            var changed = event
+            changed.kind = kind
+            editor.edit { try $0.updatingEvent(changed, in: diagram.id) }
+          }
+        }
+      }
+    }
+  }
+
+  private func kindPicker<Kind: Hashable & RawRepresentable>(
+    _ current: Kind, choices: [Kind], set: @escaping (Kind) -> Void
+  ) -> some View where Kind.RawValue == String {
+    Menu {
+      Picker(
+        localized("Type"),
+        selection: Binding(get: { current }, set: { if current != $0 { set($0) } })
+      ) {
+        ForEach(choices, id: \.self) { Text(localized($0.rawValue)).tag($0) }
+      }.pickerStyle(.inline)
+    } label: {
+      Image(systemName: "arrow.up.right")
+    }.fixedSize().help(localized(current.rawValue))
+  }
+
   func change(_ body: (inout Style) -> Void) {
     var next = value
     body(&next.local)
