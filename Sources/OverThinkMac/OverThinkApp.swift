@@ -269,9 +269,11 @@ final class Editor {
     connectionTool = nil
     action = "Element"
   }
+  var quickLink: QuickLink?
   var markerAnchor: OverThinkCore.Anchor?
   var connectionTool: String? {
     didSet {
+      quickLink = nil
       markerAnchor = nil
       connectionSource = nil
       placement = nil
@@ -572,6 +574,7 @@ final class Editor {
         }
       }
     }
+    if quickLink != nil { connectionTool = nil }
     revision = restoring ?? UUID()
     if alreadySaved || library != nil { savedRevision = revision }
     project = value

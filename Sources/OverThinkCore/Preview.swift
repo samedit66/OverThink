@@ -57,6 +57,10 @@ public struct Preview {
   package func handles(_ id: UUID) -> [CGPoint]? { scene.vertices[id] }
   package func labelFrame(_ id: UUID) -> CGRect? { scene.labelFrames[id] }
 
+  package func messageDestination(at y: CGFloat) -> EventDestination {
+    scene.messageSlots.first { $0.until > y }?.destination ?? .end
+  }
+  package var lifelineEnds: [UUID: CGFloat] { scene.lifelineEnds }
   public var messageFrames: [UUID: CGRect] { scene.messageFrames }
   var boxes: [Box] = []
   public var intersections: Int { scene.intersections }

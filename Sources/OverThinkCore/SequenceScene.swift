@@ -76,6 +76,8 @@ extension Scene {
         let edgeStyle =
           event.kind == .note ? colors.readable(event.resolved(project)) : event.resolved(project)
         y += event.gap ?? 0
+        // Preserve the enclosing branch when inserting a message from a lifeline.
+        scene.messageSlots.append((event.branches == nil ? y : y - 20, .before(event.id)))
         if let branches = event.branches {
           let start = y - 20
           let inset = min(Double(depth) * 12, (right - left) / 4)
@@ -101,6 +103,7 @@ extension Scene {
               }
               y += 44
               renderEvents(branch.events, depth + 1, &scene)
+              scene.messageSlots.append((y - 14, .branch(event.id, index)))
             }
           } else {
             y += 40
@@ -202,6 +205,7 @@ extension Scene {
       guard let rect = frames[p.id] else { continue }
       let x = rect.midX
       while starts[p.id]?.isEmpty == false { close(p.id) }
+      lifelineEnds[p.id] = ends[p.id] ?? y
       behind.insert(
         .path(
           [CGPoint(x: x, y: rect.maxY), CGPoint(x: x, y: ends[p.id] ?? y)], dash: true,

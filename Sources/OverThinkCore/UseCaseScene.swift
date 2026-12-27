@@ -157,12 +157,8 @@ extension Scene {
       guard let edge = project.links[id], let a = frames[edge.from], let b = frames[edge.to] else {
         continue
       }
-      func endpoint(_ r: CGRect, _ id: UUID) -> CGRect {
-        guard let item = project.subjects[id], item.actor, item.rectangle != true else { return r }
-        return CGRect(x: r.midX - 22, y: r.minY, width: 44, height: 70)
-      }
-      let source = endpoint(a, edge.from)
-      let target = endpoint(b, edge.to)
+      let source = project.connectionFrame(a, for: edge.from)
+      let target = project.connectionFrame(b, for: edge.to)
       var route = diagram.routes?.first { $0.relationId == id }
       if edge.kind == .controlFlow {
         func barAnchor(_ id: UUID, _ rect: CGRect, _ other: CGRect) -> Anchor? {
@@ -253,5 +249,12 @@ extension Scene {
         dash: true, stroke: palette.noteStroke, width: 1))
     shapes += lines.shapes(in: rect, fill: palette.noteFill, stroke: palette.noteStroke, width: 1)
     lines.draw(in: &self, x: rect.midX, baseline: rect.minY + 22, color: nil)
+  }
+}
+
+extension Project {
+  package func connectionFrame(_ frame: CGRect, for id: UUID) -> CGRect {
+    guard let item = subjects[id], item.actor, item.rectangle != true else { return frame }
+    return CGRect(x: frame.midX - 22, y: frame.minY, width: 44, height: 70)
   }
 }

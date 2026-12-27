@@ -439,6 +439,7 @@
 "Settings…" = "Настройки…";
 "Restore Opening State" = "Вернуть к состоянию при открытии";
 "Autosave projects" = "Автосохранение проектов";
+"Connect on hover" = "Соединять при наведении (0,55 с)";
 "New connections" = "Новые связи";
 "Decor" = "Декор";
 "Show quotes" = "Показывать цитаты";

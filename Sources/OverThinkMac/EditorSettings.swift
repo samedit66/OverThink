@@ -32,6 +32,7 @@ struct EditorSettings: View {
   @AppStorage("toolPosition") var position = ToolPosition.top
   @AppStorage("doubleClickCreation") var create = true
   @AppStorage("autosave") var autosave = true
+  @AppStorage("connectOnHover") var connectOnHover = false
   @AppStorage("newRouting") var routing = Routing.straight
   @AppStorage("newRadius") var radius = 7.0
   @AppStorage("showArrowBar") var arrows = true
@@ -57,6 +58,7 @@ struct EditorSettings: View {
       Toggle(localized("Autosave projects"), isOn: $autosave)
       Toggle(localized("Quick arrow bar"), isOn: $arrows)
       Section(localized("New connections")) {
+        Toggle(localized("Connect on hover"), isOn: $connectOnHover)
         Picker(localized("Routing"), selection: $routing) {
           ForEach(Routing.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
         }

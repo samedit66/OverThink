@@ -119,19 +119,32 @@ extension Style {
 extension Preview {
   package func drawConnection(
     in context: CGContext, from source: UUID, to target: UUID?,
-    cursor: CGPoint, route: Route, kind: Relation.Kind, zoom: Double
+    cursor: CGPoint, route: Route, kind: Relation.Kind, zoom: Double, project: Project,
+    messageY: CGFloat? = nil
   ) {
-    guard let a = frames[source] else { return }
+    guard let frame = frames[source] else { return }
+    let a = project.connectionFrame(frame, for: source)
     let b =
-      target.flatMap { frames[$0] }
+      target.flatMap { id in frames[id].map { project.connectionFrame($0, for: id) } }
       ?? CGRect(x: cursor.x - 0.01, y: cursor.y - 0.01, width: 0.02, height: 0.02)
     var style = route.overrides ?? Style()
-    style.stroke = "#1677EC"
+    style.stroke = "#8055EB"
     style.lineWidth = 2 / zoom
-    let geometry = ArrowGeometry(
-      a, b, route: route, style: style, fallback: [], obstacles: Array(frames.values))
     var scene = Scene()
-    scene.arrow(geometry.path, kind, id: route.relationId, style: style)
+    if let y = messageY {
+      guard abs(a.midX - b.midX) > 1 else { return }
+      scene.arrow(
+        [CGPoint(x: a.midX, y: y), CGPoint(x: b.midX, y: y)], kind,
+        id: route.relationId, style: style, solid: true)
+    } else {
+      let from = project.subjects[source]
+      let to = target.flatMap { project.subjects[$0] }
+      let geometry = ArrowGeometry(
+        a, b, route: route, style: style, fallback: [], useCase: from != nil,
+        ellipses: (from?.ellipse == true, to?.ellipse == true),
+        diamonds: (from?.diamond == true, to?.diamond == true), obstacles: Array(frames.values))
+      scene.arrow(geometry.path, kind, id: route.relationId, style: style)
+    }
     for shape in scene.shapes { shape.draw(context, line: nil) }
   }
 }

@@ -1,0 +1,167 @@
+import AppKit
+import OverThinkCore
+import Testing
+
+@testable import OverThinkMac
+
+@MainActor private final class LinkCanvas {
+  let editor = Editor()
+  let board = Board(frame: CGRect(x: 0, y: 0, width: 1100, height: 600))
+  let start, end: CGPoint
+  let suite = UUID().uuidString
+
+  init(_ type: Diagram.Kind, _ first: String, _ second: String) throws {
+    let empty = try Project.empty().addingDiagram("Demo", kind: type)
+    let id = empty.diagrams[0].id
+    let project = try empty.adding("Client", kind: first, in: id, at: CGPoint(x: 40, y: 60))
+      .adding("Service", kind: second, in: id, at: CGPoint(x: 420, y: 140))
+    editor.reset(project, file: nil)
+    board.connectionDefaults = try #require(UserDefaults(suiteName: suite))
+    let source = editor.elements[0].id
+    let target = editor.elements[1].id
+    editor.selection = source
+    let a = project.connectionFrame(try #require(editor.preview?.frames[source]), for: source)
+    let b = try #require(editor.preview?.frames[target])
+    if type == .sequence {
+      start = CGPoint(x: a.midX, y: a.maxY + 22)
+      end = CGPoint(x: b.midX, y: start.y)
+    } else {
+      start = CGPoint(x: a.maxX, y: a.midY)
+      end = CGPoint(x: b.midX, y: b.midY)
+    }
+  }
+
+  func close() {
+    board.cancelHover()
+    board.connectionDefaults.removePersistentDomain(forName: suite)
+    editor.discardProject()
+  }
+
+  func send(_ type: NSEvent.EventType, _ p: CGPoint) throws {
+    board.state = CanvasView(
+      editor: editor, preview: editor.preview, selection: editor.selectedObjects,
+      selectedConnection: editor.selectedConnection, zoom: 1.5, offset: .zero)
+    let point = board.convert(CGPoint(x: p.x * 1.5, y: p.y * 1.5), to: nil)
+    let event = try #require(
+      NSEvent.mouseEvent(
+        with: type, location: point, modifierFlags: [], timestamp: 0,
+        windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+    switch type {
+    case .mouseMoved: board.mouseMoved(with: event)
+    case .leftMouseDown: board.mouseDown(with: event)
+    case .leftMouseDragged: board.mouseDragged(with: event)
+    case .leftMouseUp: board.mouseUp(with: event)
+    default: break
+    }
+  }
+}
+
+@MainActor @Test func markerGesturesAcrossDiagrams() throws {
+  for (type, first, second, expected) in [
+    (Diagram.Kind.class, "class", "interface", "directedAssociation"),
+    (.activity, "initial", "action", "controlFlow"),
+    (.useCase, "actor", "useCase", "association"),
+    (.useCase, "useCase", "useCase", "include"),
+    (.useCase, "actor", "actor", "generalization"),
+    (.sequence, "actor", "participant", "synchronous"),
+  ] {
+    for drag in [false, true] {
+      let canvas = try LinkCanvas(type, first, second)
+      defer { canvas.close() }
+      let editor = canvas.editor
+      try canvas.send(.leftMouseDown, canvas.start)
+      #expect(editor.quickLink != nil)
+      if !drag { try canvas.send(.leftMouseUp, canvas.start) }
+      try canvas.send(drag ? .leftMouseDragged : .mouseMoved, canvas.end)
+      #expect(!editor.dirty)
+      #expect(canvas.board.hoverTask == nil)
+      if !drag { try canvas.send(.leftMouseDown, canvas.end) }
+      try canvas.send(.leftMouseUp, canvas.end)
+      let id = try #require(editor.selectedConnection)
+      #expect(editor.quickLink == nil)
+      #expect(editor.error == nil)
+      if type == .sequence {
+        #expect(editor.diagram?.sequence?.events.first?.kind.rawValue == expected)
+        #expect(editor.captionEdit?.id == id)
+        editor.captionEdit?.text = "login()"
+        editor.finishCaption(id)
+        #expect(editor.diagram?.sequence?.events.first?.text == "login()")
+      } else {
+        let project = try #require(editor.project)
+        let actual =
+          project.links[id]?.kind.rawValue ?? project.document.model.relations.first?.kind.rawValue
+        #expect(actual == expected)
+        #expect(editor.diagram?.route(id).source?.side == .right)
+        #expect(editor.diagram?.route(id).target != nil)
+      }
+    }
+  }
+}
+
+@MainActor @Test func markerHoverNeedsStableTarget() async throws {
+  let canvas = try LinkCanvas(.activity, "action", "final")
+  defer { canvas.close() }
+  canvas.board.connectionDefaults.set(true, forKey: "connectOnHover")
+  try canvas.send(.leftMouseDown, canvas.start)
+  try canvas.send(.leftMouseUp, canvas.start)
+  try canvas.send(.mouseMoved, canvas.end)
+  #expect(canvas.board.hoverTarget != nil)
+  try canvas.send(.mouseMoved, .zero)
+  #expect(canvas.board.hoverTarget == nil)
+  #expect(!canvas.editor.dirty)
+  try canvas.send(.mouseMoved, canvas.end)
+  await canvas.board.hoverTask?.value
+  #expect(canvas.editor.diagram?.relations.count == 1)
+  #expect(canvas.editor.quickLink == nil)
+}
+
+@MainActor @Test func invalidMarkerDropsCancel() throws {
+  let canvas = try LinkCanvas(.activity, "action", "initial")
+  defer { canvas.close() }
+  for destination in [canvas.end, CGPoint.zero] {
+    try canvas.send(.leftMouseDown, canvas.start)
+    try canvas.send(.leftMouseDragged, destination)
+    try canvas.send(.leftMouseUp, destination)
+    #expect(canvas.editor.quickLink == nil)
+    #expect(!canvas.editor.dirty)
+  }
+}
+
+@MainActor @Test func hoverNeverCommitsAnActiveDragOrCancelledTool() async throws {
+  let canvas = try LinkCanvas(.sequence, "participant", "participant")
+  defer { canvas.close() }
+  canvas.board.connectionDefaults.set(true, forKey: "connectOnHover")
+  try canvas.send(.leftMouseDown, canvas.start)
+  try canvas.send(.leftMouseDragged, canvas.end)
+  #expect(canvas.board.hoverTask == nil)
+  try canvas.send(.leftMouseUp, .zero)
+  #expect(!canvas.editor.dirty)
+  try canvas.send(.leftMouseDown, canvas.start)
+  try canvas.send(.leftMouseUp, canvas.start)
+  try canvas.send(.mouseMoved, canvas.end)
+  let task = try #require(canvas.board.hoverTask)
+  canvas.editor.connectionTool = nil
+  await task.value
+  #expect(!canvas.editor.dirty)
+}
+
+@MainActor @Test func sharedClassMarkerCanStartAnotherEdge() throws {
+  let canvas = try LinkCanvas(.class, "class", "class")
+  defer { canvas.close() }
+  let editor = canvas.editor
+  let id = try #require(editor.current)
+  let source = editor.elements[0].id
+  let receiver = editor.elements[1].id
+  let project = try #require(editor.project)
+  let withEdge = try project.connecting(source, receiver, kind: "dependency", label: "", in: id)
+  let first = try #require(withEdge.diagrams[0].relations.first)
+  editor.reset(
+    try withEdge.changingRoute(first, in: id) { $0.source = OverThinkCore.Anchor(.right) },
+    file: nil)
+  editor.selection = source
+  try canvas.send(.leftMouseDown, canvas.start)
+  try canvas.send(.leftMouseDragged, canvas.end)
+  try canvas.send(.leftMouseUp, canvas.end)
+  #expect(editor.diagram?.relations.count == 2)
+  #expect(editor.diagram?.route(first).source?.side == .right)
+}

@@ -147,7 +147,9 @@ struct Workspace: View {
             if editor.placement != nil || editor.connectionTool != nil, !editor.readOnly {
               HStack {
                 if let kind = editor.connectionTool {
-                  Text(localized(kind))
+                  if editor.quickLink == nil || editor.diagram?.type != .useCase {
+                    Text(localized(kind))
+                  }
                   Text(editor.connectionPrompt)
                 } else {
                   Text(localized("Click the canvas to place the element"))

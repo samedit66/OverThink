@@ -211,6 +211,8 @@ struct Scene {
   var labelFrames: [UUID: CGRect] = [:]
   var lanes: [Set<UUID>: Int] = [:]
   var relationShapes: [(id: UUID, shapes: [Shape])] = []
+  var messageSlots: [(until: CGFloat, destination: EventDestination)] = []
+  var lifelineEnds: [UUID: CGFloat] = [:]
   var messageFrames: [UUID: CGRect] = [:]
   var frames: [UUID: CGRect] = [:]
   var intersections = 0

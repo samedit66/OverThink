@@ -10,6 +10,9 @@ struct CanvasView: NSViewRepresentable {
   let offset: CGSize
   func makeNSView(context: Context) -> Board { Board() }
   func updateNSView(_ board: Board, context: Context) {
+    if board.state?.offset != offset || board.state?.zoom != zoom || editor.quickLink == nil {
+      board.cancelHover()
+    }
     board.state = self
     if let kind = editor.placement {
       board.toolSample = Creation(kind: kind, point: nil, size: nil).sample(editor)
@@ -28,6 +31,12 @@ final class Board: NSView {
   var drawingKind: String?
   var toolSample: OverThinkCore.Preview.Placement?
   var hoverPoint: CGPoint?
+  var markerPress: CGPoint?
+  var markerDragged = false
+  var hoverTask: Task<Void, Never>?
+  var hoverTarget: UUID?
+  var hoverProgress: CGFloat = 0
+  var connectionDefaults = UserDefaults.standard
   override func updateTrackingAreas() {
     super.updateTrackingAreas()
     for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
@@ -38,6 +47,7 @@ final class Board: NSView {
         owner: self))
   }
   override func mouseExited(with event: NSEvent) {
+    cancelHover()
     hoverPoint = nil
     needsDisplay = true
   }
@@ -45,8 +55,9 @@ final class Board: NSView {
     let previous = hoverPoint
     hoverPoint = point(event)
     guard let state else { return }
-    if state.editor.placement != nil
-      || (state.editor.connectionTool != nil && state.editor.diagram?.type == .class)
+    scheduleHover(state)
+    if state.editor.placement != nil || state.editor.connectionTool != nil
+      || state.editor.diagram?.type == .sequence
     {
       needsDisplay = true
     } else if let frame = markerFrame(state) {
@@ -128,7 +139,7 @@ final class Board: NSView {
       c.setFillColor(NSColor(Brand.violet).cgColor)
       c.fill(CGRect(x: bounds.maxX - 5, y: bounds.maxY - 5, width: 10, height: 10))
     }
-    if let kind = state.editor.connectionTool,
+    if state.editor.quickLink == nil, let kind = state.editor.connectionTool,
       state.editor.diagram?.type == .useCase || state.editor.diagram?.type == .activity, let preview
     {
       for (id, rect) in preview.frames
@@ -157,10 +168,8 @@ final class Board: NSView {
     for id in marqueeIDs ?? state.selection where id != state.editor.noteEdit?.id {
       guard let frame = preview?.frames[id] ?? preview?.noteFrames[id] else { continue }
       c.setStrokeColor(NSColor(Brand.violet).cgColor)
-      if state.editor.diagram?.type == .class && preview?.frames[id] != nil {
-        c.setLineWidth(2.6 / state.zoom)
-        c.addPath(CGPath(roundedRect: frame, cornerWidth: 10, cornerHeight: 10, transform: nil))
-        c.strokePath()
+      if preview?.frames[id] != nil {
+        highlightNode(id, frame: frame, in: c, state: state)
       } else {
         c.stroke(frame.insetBy(dx: -4, dy: -4), width: 2 / state.zoom)
       }
@@ -227,6 +236,7 @@ final class Board: NSView {
       panning = true
       return
     }
+    cancelHover()
     if markerClick(p, state: state) { return }
     if !editor.readOnly, let kind = editor.placement, editor.current != nil {
       editor.placement = nil
@@ -394,6 +404,10 @@ final class Board: NSView {
       state.editor.offset.height += e.deltaY
       return
     }
+    if markerPress != nil {
+      updateMarkerDrag(point(e), state: state)
+      return
+    }
     if let movingEndpoint {
       moveEndpoint(movingEndpoint, to: point(e), state: state, commit: false)
       return
@@ -468,6 +482,9 @@ final class Board: NSView {
     }
   }
   func resetGesture() {
+    cancelHover()
+    markerPress = nil
+    markerDragged = false
     panning = false
     marqueeBase = nil
     marqueeIDs = nil
@@ -491,6 +508,11 @@ final class Board: NSView {
   override func mouseUp(with e: NSEvent) {
     defer { resetGesture() }
     guard let state, let diagram = state.editor.current else { return }
+    if markerPress != nil {
+      updateMarkerDrag(point(e), state: state)
+      if markerDragged { finishQuickLink(at: point(e), state: state) }
+      return
+    }
     if let marqueeIDs {
       state.editor.selectObjects(marqueeIDs)
       return
@@ -549,6 +571,7 @@ final class Board: NSView {
     }
   }
   override func magnify(with e: NSEvent) {
+    cancelHover()
     guard let state else { return }
     let p = point(e)
     let zoom = min(5, max(0.1, state.zoom * (1 + e.magnification)))
@@ -557,6 +580,7 @@ final class Board: NSView {
     state.editor.zoom = zoom
   }
   override func scrollWheel(with e: NSEvent) {
+    cancelHover()
     state?.editor.offset.width += e.scrollingDeltaX
     state?.editor.offset.height += e.scrollingDeltaY
   }
