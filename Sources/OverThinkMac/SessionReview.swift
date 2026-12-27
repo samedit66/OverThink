@@ -75,7 +75,7 @@ struct SessionReview: View {
             $0.size
           } action: {
             canvas.viewport = $0
-            if !measuredCanvas, $0.width > 0, $0.height > 0 {
+            if !measuredCanvas, $0.width >= 220, $0.height >= 240 {
               measuredCanvas = true
               canvas.fit()
             }
@@ -119,7 +119,10 @@ struct SessionReview: View {
         tab = .thread
       }
     }
-    .onChange(of: canvas.current) { canvas.fit() }
+    .onChange(of: canvas.current) {
+      canvas.fit()
+
+    }
     .onChange(of: editor.current) { display(editor.current, fit: true) }
     .onChange(of: comparison) { display() }
     .onChange(of: canvas.selection) { if canvas.selection != nil { tab = .thread } }
@@ -213,7 +216,7 @@ struct SessionReview: View {
           ?? "Локально · доступно агенту через MCP"
       )
       .font(.caption).foregroundStyle(.secondary)
-    }.padding(14).frame(minWidth: 316, idealWidth: 348, maxWidth: 440)
+    }.padding(14).frame(minWidth: 316, idealWidth: 340, maxWidth: 360)
       .background(.bar)
   }
 
@@ -380,7 +383,9 @@ struct SessionReview: View {
   }
   private var history: some View {
     Group {
-      if discussion.history.messages.isEmpty { Text("История пуста").foregroundStyle(.secondary) }
+      if discussion.history.messages.isEmpty && tab == .history {
+        Text("История пуста").foregroundStyle(.secondary)
+      }
       ForEach(
         discussion.history.messages.reversed().filter { message in
           tab == .history || message.target == target
@@ -388,8 +393,7 @@ struct SessionReview: View {
       ) { message in
         Divider()
         Text(discussion.deliveryStatus(message)).font(.caption).foregroundStyle(.secondary)
-        Text(message.text.split(separator: "\n").dropFirst().joined(separator: "\n")).textSelection(
-          .enabled)
+        Text(message.displayText).textSelection(.enabled)
         if !message.sent && item.chat != nil && item.archived == nil {
           Button(message.uncertain ? "Проверить чат перед повтором…" : "Повторить отправку") {
             if message.uncertain {

@@ -150,32 +150,41 @@ struct SessionLibrary: View {
   private func row(_ item: LibrarySession) -> some View {
     let selected = editor.library?.id == item.id
     return HStack(spacing: 6) {
-      Image(systemName: selected && !collapsed ? "chevron.down" : "chevron.right")
-        .font(.caption2).foregroundStyle(.secondary).frame(width: 10)
+      Button {
+        activate(item)
+      } label: {
+        Image(systemName: selected && !collapsed ? "chevron.down" : "chevron.right")
+          .font(.caption2).foregroundStyle(.secondary).frame(width: 10)
+      }.buttonStyle(.plain).accessibilityLabel(
+        (selected && !collapsed ? "Свернуть " : "Открыть ") + item.name)
       Image(systemName: "bubble.left.and.bubble.right").foregroundStyle(Brand.violet)
+        .accessibilityHidden(true).onTapGesture { activate(item) }
       if editing == item.id {
         TextField("Название", text: $name).onSubmit {
           editor.updateSession(item) { $0.name = name }
           editing = nil
         }.onExitCommand { editing = nil }
       } else {
-        Text(item.name).fontWeight(.medium).lineLimit(2)
+        Text(item.name).fontWeight(.medium).lineLimit(2).frame(
+          maxWidth: .infinity, alignment: .leading
+        )
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { rename(item) }
+        .onTapGesture { activate(item) }
       }
       Spacer(minLength: 0)
-      if selected { PendingCount(count: editor.pendingCount) }
+      if selected && editor.pendingCount > 0 {
+        Button {
+          editor.showProposals = true
+        } label: {
+          PendingCount(count: editor.pendingCount)
+        }
+        .buttonStyle(.plain).help("Обсуждения")
+      }
       Menu("Действия сессии", systemImage: "ellipsis") { actions(item) }
         .menuIndicator(.hidden).menuStyle(.borderlessButton).labelStyle(.iconOnly).fixedSize()
     }.padding(.horizontal, 5).frame(minHeight: 32).contentShape(Rectangle())
       .help([item.name, item.archived, item.worktree].compactMap { $0 }.joined(separator: " · "))
-      .onTapGesture(count: 2) { rename(item) }
-      .onTapGesture {
-        guard editing == nil else { return }
-        if selected {
-          collapsed.toggle()
-        } else if editor.canReplace() {
-          editor.attempt { try editor.enter(item) }
-        }
-      }
       .contextMenu { actions(item) }
   }
 
@@ -223,6 +232,15 @@ struct SessionLibrary: View {
       }
     }
   }
+  private func activate(_ item: LibrarySession) {
+    guard editing == nil else { return }
+    if editor.library?.id == item.id {
+      collapsed.toggle()
+    } else if editor.canReplace() {
+      editor.attempt { try editor.enter(item) }
+    }
+  }
+
   private func rename(_ item: LibrarySession) {
     guard !archived else { return }
     editing = item.id

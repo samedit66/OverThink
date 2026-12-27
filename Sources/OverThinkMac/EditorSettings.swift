@@ -70,7 +70,6 @@ struct EditorSettings: View {
         Toggle(localized("Falling snow"), isOn: $snow)
       }
     }.formStyle(.grouped).frame(width: 460, height: 590)
-      .overlay { Snowfall() }
       .preferredColorScheme(theme.scheme)
       .focusedSceneValue(\.inSettings, true)
   }

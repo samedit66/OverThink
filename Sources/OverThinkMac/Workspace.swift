@@ -26,7 +26,7 @@ struct Workspace: View {
     NavigationSplitView(columnVisibility: $columns) {
       VStack(spacing: 0) {
         if editor.reviewing {
-          ScrollView { DiagramBrowser(editor: reviewCanvas) }
+          ScrollView { DiagramBrowser(editor: reviewCanvas) }.padding(9)
         } else if editor.project == nil {
           SessionLibrary(editor: editor)
         } else {
@@ -132,7 +132,8 @@ struct Workspace: View {
           editor.viewport = size
           // Only the first measurement replaces the provisional size used on open.
           // Resizing the window or sidebar must preserve the user's pan and zoom.
-          if !measuredCanvas, size.width > 0, size.height > 0 {
+          // AppKit proposes a tiny nonzero size before the split view lays out its columns.
+          if !measuredCanvas, size.width >= 300, size.height >= 240 {
             measuredCanvas = true
             if !editor.restoredViewport { editor.fit() }
           }
@@ -198,7 +199,7 @@ struct Workspace: View {
         width = $0
       }
       .onChange(of: editor.reviewing) {
-        if editor.reviewing && width - sidebarWidth < 850 {
+        if editor.reviewing && width - sidebarWidth < 900 {
           previousColumns = columns
           columns = .detailOnly
         } else if !editor.reviewing, let previousColumns {

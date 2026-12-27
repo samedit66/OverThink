@@ -233,3 +233,17 @@ extension Discussion {
     return message.chat == nil ? "Сохранено локально" : "Не доставлено в Orca"
   }
 }
+
+extension Feedback.Message {
+  var displayText: String {
+    guard text.hasPrefix("OverThink · "), let header = text.firstIndex(of: "\n") else {
+      return text
+    }
+    let body = String(text[text.index(after: header)...])
+    if let decision, body.hasPrefix(decision + " · ") {
+      let label = decision == "Approve" ? "Принято" : "Отклонено"
+      return label + body.dropFirst(decision.count)
+    }
+    return body
+  }
+}
