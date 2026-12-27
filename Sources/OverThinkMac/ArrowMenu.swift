@@ -1,20 +1,70 @@
 import OverThinkCore
 import SwiftUI
 
-struct ClassArrowMenu: View {
-  let editor: Editor
-  let diagram: Diagram
-  let edge: Relation
-  let anchor: CGPoint
-  @AppStorage("toolPosition") private var position = ToolPosition.top
-  @State private var hovered: Relation.Kind?
-  @State private var expanded = false
-  @State private var size = CGSize(width: 310, height: 118)
+struct MenuEdge {
+  let id, from, to: UUID
+  let kind: String
+  let choices: [String]
+  let canReverse: Bool
+  let relation: Relation?
+  let link: UseLink?
 
-  static let kinds: [Relation.Kind] = [
+  init?(_ id: UUID, project: Project, diagram: Diagram) {
+    guard diagram.relations.contains(id) else { return nil }
+    self.id = id
+    if diagram.type == .class,
+      let edge = project.document.model.relations.first(where: { $0.id == id })
+    {
+      relation = edge
+      link = nil
+      from = edge.from
+      to = edge.to
+      kind = edge.kind.rawValue
+      choices = Self.classKinds.map(\.rawValue)
+      canReverse = true
+    } else if let edge = project.links[id] {
+      link = edge
+      relation = nil
+      from = edge.from
+      to = edge.to
+      kind = edge.kind.rawValue
+      choices = project.linkKinds(from: from, to: to, excluding: id).map(\.rawValue)
+      canReverse = project.linkKinds(from: to, to: from, excluding: id).contains(edge.kind)
+    } else {
+      return nil
+    }
+  }
+
+  func changingKind(_ raw: String, in diagram: UUID, project: Project) throws -> Project {
+    guard choices.contains(raw), raw != kind else { return project }
+    if relation != nil, let next = Relation.Kind(rawValue: raw) {
+      return try project.changingClassArrow(id, in: diagram) { $0.kind = next }
+    }
+    guard var edge = project.links[id], let next = UseLink.Kind(rawValue: raw) else {
+      return project
+    }
+    edge.kind = next
+    edge.point = nil
+    edge.condition = nil
+    edge.showCondition = nil
+    return try project.updating(edge)
+  }
+
+  static let classKinds: [Relation.Kind] = [
     .directedAssociation, .association, .dependency, .generalization, .realization,
     .aggregation, .composition,
   ]
+}
+
+struct ArrowMenu: View {
+  let editor: Editor
+  let diagram: Diagram
+  let edge: MenuEdge
+  let anchor: CGPoint
+  @AppStorage("toolPosition") private var position = ToolPosition.top
+  @State private var hovered: String?
+  @State private var expanded = false
+  @State private var size = CGSize(width: 310, height: 118)
 
   var body: some View {
     let area = availableArea
@@ -28,39 +78,59 @@ struct ClassArrowMenu: View {
         Spacer(minLength: 0)
         action("xmark", "Close") { editor.selectedConnection = nil }
       }.foregroundStyle(Brand.sub).padding(.leading, 5)
-      HStack(spacing: 2) {
-        ForEach(Self.kinds, id: \.self) { kind in
-          let selected = kind == edge.kind
-          Button {
-            if !selected {
-              editor.edit { try $0.changingClassArrow(edge.id, in: diagram.id) { $0.kind = kind } }
-            }
-          } label: {
-            LinkIcon(kind: kind.rawValue).frame(maxWidth: .infinity).frame(height: 34)
-              .foregroundStyle(selected || hovered == kind ? Brand.violet : Brand.ink)
-              .background(
-                selected ? Brand.wash : hovered == kind ? Brand.side : .clear,
-                in: RoundedRectangle(cornerRadius: 7)
-              )
-              .overlay {
-                RoundedRectangle(cornerRadius: 7).stroke(
-                  selected ? Brand.violet.opacity(0.35) : .clear)
+      if edge.choices.count > 1 {
+        HStack(spacing: 2) {
+          ForEach(edge.choices, id: \.self) { kind in
+            let selected = kind == edge.kind
+            Button {
+              if !selected {
+                editor.edit { try edge.changingKind(kind, in: diagram.id, project: $0) }
               }
-              .contentShape(Rectangle())
-          }
-          .accessibilityLabel(localized(kind.rawValue))
-          .accessibilityAddTraits(selected ? .isSelected : [])
-          .onHover { inside in
-            if inside { hovered = kind } else if hovered == kind { hovered = nil }
+            } label: {
+              HStack(spacing: 3) {
+                LinkIcon(kind: ["include", "extend"].contains(kind) ? "dependency" : kind)
+                if edge.relation == nil {
+                  Text(kind == "generalization" ? localized(kind) : kind).font(.system(size: 11))
+                    .minimumScaleFactor(0.75)
+                }
+              }.frame(maxWidth: .infinity).frame(height: 34)
+                .foregroundStyle(selected || hovered == kind ? Brand.violet : Brand.ink)
+                .background(
+                  selected ? Brand.wash : hovered == kind ? Brand.side : .clear,
+                  in: RoundedRectangle(cornerRadius: 7)
+                )
+                .overlay {
+                  RoundedRectangle(cornerRadius: 7).stroke(
+                    selected ? Brand.violet.opacity(0.35) : .clear)
+                }
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel(localized(kind))
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .onHover { inside in
+              if inside { hovered = kind } else if hovered == kind { hovered = nil }
+            }
           }
         }
       }
+      if let link = edge.link, link.kind == .controlFlow || link.kind == .extend {
+        HStack {
+          Text(localized("Condition"))
+          CaptionField(
+            editor: editor, id: edge.id, diagram: diagram.id, title: link.condition ?? "",
+            condition: true
+          )
+          .textFieldStyle(.roundedBorder)
+        }.padding(.horizontal, 4)
+      }
       Divider()
       HStack(spacing: 3) {
-        Text(localized((hovered ?? edge.kind).rawValue)).fontWeight(.medium)
+        Text(localized(hovered ?? edge.kind)).fontWeight(.medium)
           .minimumScaleFactor(0.8).padding(.leading, 5)
         Spacer(minLength: 0)
-        action("arrow.left.arrow.right", "Reverse") { editor.reverse(edge.id) }
+        if edge.canReverse {
+          action("arrow.left.arrow.right", "Reverse") { editor.reverse(edge.id) }
+        }
         action("slider.horizontal.3", "Appearance", selected: expanded) { expanded.toggle() }
         action("trash", "Remove from Diagram") { editor.removeConnection(edge.id) }
       }
@@ -116,9 +186,11 @@ struct ClassArrowMenu: View {
         )
         .textFieldStyle(.roundedBorder)
       }
-      HStack {
-        multiplicity(source: true)
-        multiplicity(source: false)
+      if let relation = edge.relation {
+        HStack {
+          multiplicity(relation, source: true)
+          multiplicity(relation, source: false)
+        }
       }
       HStack(spacing: 9) {
         let stroke =
@@ -151,8 +223,8 @@ struct ClassArrowMenu: View {
     }.controlSize(.small).padding(.horizontal, 4).padding(.vertical, 3)
   }
 
-  private func multiplicity(source: Bool) -> some View {
-    let value = (source ? edge.fromEnd : edge.toEnd)?.multiplicity ?? ""
+  private func multiplicity(_ relation: Relation, source: Bool) -> some View {
+    let value = (source ? relation.fromEnd : relation.toEnd)?.multiplicity ?? ""
     let choices = ["", "1", "0..1", "0..*", "1..*", "*"]
     return Picker(
       localized(source ? "Source" : "Target"),

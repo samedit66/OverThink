@@ -80,11 +80,11 @@ struct Workspace: View {
               let a = points[(points.count - 1) / 2]
               let b = points[points.count / 2]
               let p = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
-              if view.type == .class,
-                let edge = editor.project?.document.model.relations.first(where: { $0.id == id })
+              if let project = editor.project,
+                let edge = MenuEdge(id, project: project, diagram: view)
               {
-                ClassArrowMenu(editor: editor, diagram: view, edge: edge, anchor: p).id(id)
-              } else if showArrowBar {
+                ArrowMenu(editor: editor, diagram: view, edge: edge, anchor: p).id(id)
+              } else if view.type == .sequence && showArrowBar {
                 ArrowBar(editor: editor, id: id, diagram: view, value: appearance)
                   .offset(
                     x: max(
@@ -312,6 +312,15 @@ struct EditForm: View {
   @State private var destination: EventDestination = .end
   @FocusState private var focused: Bool
   let kinds: [String]
+  private var targets: [(id: UUID, name: String)] {
+    guard let source = editor.selection,
+      editor.diagram?.type == .activity || editor.diagram?.type == .useCase
+    else {
+      return editor.elements
+    }
+    return editor.elements.filter { editor.targetKind(from: source, to: $0.id) != nil }
+  }
+
   init(editor: Editor) {
     self.editor = editor
     let list: [String]
@@ -344,7 +353,7 @@ struct EditForm: View {
         Text(localized("From") + " · " + editor.selectedName)
         if kind != "self" {
           Picker(localized("To"), selection: $target) {
-            ForEach(editor.elements, id: \.id) { Text($0.name).tag(Optional($0.id)) }
+            ForEach(targets, id: \.id) { Text($0.name).tag(Optional($0.id)) }
           }
         }
         if let sequence = editor.diagram?.sequence, let project = editor.project,
@@ -386,6 +395,7 @@ struct EditForm: View {
         Spacer()
         Button(localized("Cancel")) { editor.action = nil }.keyboardShortcut(.cancelAction)
         Button(localized("Apply")) { submit() }.keyboardShortcut(.defaultAction)
+          .disabled(editor.action == "Connect" && target == nil)
       }
     }.padding(24).frame(width: 420).onAppear {
       if editor.action == "Rename" { text = editor.selectedName }
@@ -393,6 +403,9 @@ struct EditForm: View {
         editor.linkTarget ?? editor.elements.first(where: { $0.id != editor.selection })?.id
         ?? editor.selection
       if editor.action == "Note" { target = editor.noteAnchor }
+      if editor.action == "Connect", !targets.contains(where: { $0.id == target }) {
+        target = targets.first?.id
+      }
       focused = true
     }.onChange(of: kind) { operation = nil }
   }
@@ -427,7 +440,7 @@ struct EditForm: View {
             if let target {
               try editor.connect(
                 project, from: id, to: target,
-                kind: editor.diagram?.type == .class ? "directedAssociation" : kind,
+                kind: editor.targetKind(from: id, to: target) ?? kind,
                 diagram: diagram, label: text,
                 destination: destination, operation: operation)
             }

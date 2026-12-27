@@ -179,3 +179,37 @@ import Testing
   #expect(canvas.editor.project?.document.model.relations.first?.kind == .directedAssociation)
   #expect(canvas.editor.diagram?.route(id).source?.side == .right)
 }
+
+@MainActor @Test func subjectArrowMenuAfterCreation() throws {
+  for (type, first, second, kinds) in [
+    (Diagram.Kind.activity, "initial", "action", ["controlFlow"]),
+    (.activity, "action", "action", ["controlFlow"]),
+    (.useCase, "actor", "useCase", ["association"]),
+    (.useCase, "useCase", "useCase", ["include", "extend", "generalization"]),
+  ] {
+    let canvas = try LinkCanvas(type, first, second)
+    defer { canvas.close() }
+    let editor = canvas.editor
+    #expect(editor.connectionTools.isEmpty)
+    var start = canvas.start
+    if first == "action" || first == "useCase" {
+      editor.selection = nil
+      start = CGPoint(x: start.x - 3, y: start.y + 12)
+    }
+    try canvas.send(.leftMouseDown, start)
+    try canvas.send(.leftMouseDragged, canvas.end)
+    try canvas.send(.leftMouseUp, canvas.end)
+    #expect(editor.action == nil)
+    let id = try #require(editor.selectedConnection)
+    let project = try #require(editor.project)
+    let diagram = try #require(editor.diagram)
+    let edge = try #require(MenuEdge(id, project: project, diagram: diagram))
+    #expect(edge.choices == kinds)
+    #expect(edge.canReverse == (first != "initial"))
+    if first == "useCase" {
+      let changed = try edge.changingKind("extend", in: diagram.id, project: project)
+      #expect(changed.links[id]?.kind == .extend)
+      #expect(changed.diagrams[0].route(id).source?.side == diagram.route(id).source?.side)
+    }
+  }
+}

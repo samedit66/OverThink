@@ -347,7 +347,7 @@
 "Crossings" = "Crossings";
 "Label" = "Label";
 "Hide toolbar" = "Hide toolbar";
-"Quick arrow bar" = "Quick arrow bar outside class diagrams";
+"Quick arrow bar" = "Quick message bar on sequence diagrams";
 "Objects" = "Objects";
 "Important" = "Important";
 "Success" = "Success";

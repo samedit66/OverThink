@@ -30,8 +30,16 @@ extension Editor {
     }
   }
   var connectionTools: [String] {
-    diagram?.type == .class ? [] : connectionKinds
+    diagram?.type == .sequence ? connectionKinds : []
   }
+  func targetKind(from source: UUID, to target: UUID) -> String? {
+    switch diagram?.type {
+    case .class: return Relation.Kind.directedAssociation.rawValue
+    case .activity, .useCase: return project?.linkKinds(from: source, to: target).first?.rawValue
+    default: return nil
+    }
+  }
+
   var connectionKinds: [String] {
     switch diagram?.type {
     case .sequence:
@@ -139,6 +147,10 @@ struct ToolGrid: View {
       4)
   }
 
+  private var namedElements: Bool {
+    !vertical && (editor.diagram?.type == .class || editor.diagram?.type == .useCase)
+  }
+
   private var buttons: some View {
     let layout =
       vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
@@ -147,9 +159,9 @@ struct ToolGrid: View {
         tool(kind, active: activeElement == kind) {
           if activeElement == kind { editor.placement = nil } else { editor.begin(kind) }
         } label: {
-          if editor.diagram?.type == .class {
+          if editor.diagram?.type != .sequence {
             HStack(spacing: 6) {
-              if let type = Classifier.Kind(rawValue: kind) {
+              if editor.diagram?.type == .class, let type = Classifier.Kind(rawValue: kind) {
                 Text(String(kind.prefix(1)).uppercased())
                   .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
                   .frame(width: 17, height: 17)
@@ -159,7 +171,7 @@ struct ToolGrid: View {
               } else {
                 Image(systemName: Self.icons[kind] ?? "rectangle")
               }
-              if !vertical { Text(localized(kind)).font(.system(size: 12)) }
+              if namedElements { Text(localized(kind)).font(.system(size: 12)) }
             }
           } else {
             Image(systemName: Self.icons[kind] ?? "rectangle")
@@ -222,7 +234,7 @@ struct ToolGrid: View {
       hovered = nil
       action()
     } label: {
-      let named = !vertical && editor.diagram?.type == .class
+      let named = namedElements
       label().font(.system(size: 15)).padding(.horizontal, named ? 9 : 0)
         .frame(width: named ? nil : 32, height: 32)
         .background(

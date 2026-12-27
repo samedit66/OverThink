@@ -266,17 +266,25 @@ struct CaptionField: View {
   let id: UUID
   let diagram: UUID
   let title: String
+  var condition = false
   @State var input: String?
   var body: some View {
-    TextField(localized("Label"), text: Binding(get: { input ?? title }, set: { input = $0 }))
-      .onSubmit { save() }.background(CommitOnOutsideClick { save() })
+    TextField(
+      localized(condition ? "Condition" : "Label"),
+      text: Binding(get: { input ?? title }, set: { input = $0 })
+    )
+    .onSubmit { save() }.background(CommitOnOutsideClick { save() })
   }
   func save() {
     guard let input else { return }
     self.input = nil
     if input != title {
-      editor.edit {
-        try $0.captioning(id, in: diagram, title: input)
+      editor.edit { project in
+        if condition, var link = project.links[id] {
+          link.condition = input.isEmpty ? nil : input
+          return try project.updating(link)
+        }
+        return try project.captioning(id, in: diagram, title: input)
       }
     }
   }
@@ -337,13 +345,11 @@ struct ArrowBar: View {
       } label: {
         Image(systemName: "line.diagonal")
       }.fixedSize()
-      if canReverse {
-        Button {
-          editor.reverse(id)
-        } label: {
-          Image(systemName: "arrow.left.arrow.right")
-        }.help(localized("Reverse"))
-      }
+      Button {
+        editor.reverse(id)
+      } label: {
+        Image(systemName: "arrow.left.arrow.right")
+      }.help(localized("Reverse"))
       Button {
         editor.removeConnection(id)
       } label: {
@@ -364,29 +370,9 @@ struct ArrowBar: View {
       .regularMaterial, in: RoundedRectangle(cornerRadius: 10)
     ).shadow(color: .black.opacity(0.1), radius: 4, y: 2)
   }
-  private var canReverse: Bool {
-    guard let project = editor.project, let link = project.links[id],
-      let from = project.subjects[link.from], let to = project.subjects[link.to]
-    else { return true }
-    return UseLink.allows(link.kind, from: to, to: from)
-  }
-
   @ViewBuilder private var typeMenu: some View {
-    if let project = editor.project {
-      if let link = project.links[id], let from = project.subjects[link.from],
-        let to = project.subjects[link.to]
-      {
-        let choices = UseLink.Kind.allCases.filter { UseLink.allows($0, from: from, to: to) }
-        if choices.count > 1 {
-          kindPicker(link.kind, choices: choices) { kind in
-            var changed = link
-            changed.kind = kind
-            changed.point = nil
-            changed.condition = nil
-            editor.edit { try $0.updating(changed) }
-          }
-        }
-      } else if let event = diagram.sequence?.orderedEvents.first(where: { $0.id == id }) {
+    if editor.project != nil {
+      if let event = diagram.sequence?.orderedEvents.first(where: { $0.id == id }) {
         let choices: [SequenceDiagram.Event.Kind] = [.synchronous, .asynchronous, .reply]
         if choices.contains(event.kind) {
           kindPicker(event.kind, choices: choices) { kind in

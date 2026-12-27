@@ -47,13 +47,12 @@ extension Board {
   func quickKind(to id: UUID, state: CanvasView) -> String? {
     let editor = state.editor
     guard let link = editor.quickLink, link.source != id, link.revision == editor.revision,
-      link.diagram == editor.current, !editor.readOnly, let project = editor.project,
+      link.diagram == editor.current, !editor.readOnly, editor.project != nil,
       let diagram = editor.diagram
     else { return nil }
     switch diagram.type {
-    case .class: return "directedAssociation"
-    case .activity, .useCase:
-      return project.linkKinds(from: link.source, to: id).first?.rawValue
+    case .class, .activity, .useCase:
+      return editor.targetKind(from: link.source, to: id)
     case .sequence:
       guard let y = link.messageY, let preview = state.preview, let frame = preview.frames[id],
         y > frame.maxY, y <= (preview.lifelineEnds[id] ?? frame.maxY)

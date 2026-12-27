@@ -386,7 +386,9 @@ final class Board: NSView {
       editor.inlineName = editor.selectedName
       editor.renaming = hit.key
     } else {
-      link = !hit.value.insetBy(dx: 8, dy: 8).contains(p)
+      link =
+        editor.project?.subjects[hit.key]?.activity != .final
+        && !hit.value.insetBy(dx: 8, dy: 8).contains(p)
       beginMove(hit.key, at: p, editor: editor)
     }
   }
@@ -452,12 +454,14 @@ final class Board: NSView {
       let original = frame.origin
       let ids = state.editor.selectedObjects
       guard ids.contains(id) else { return }
-      if link && state.editor.diagram?.type == .class {
+      if link && state.editor.diagram?.type != .sequence {
         let p = point(e)
         guard hypot(p.x - start.x, p.y - start.y) * state.zoom > 5 else { return }
         link = false
         beginQuickLink(
-          id, at: start, side: OverThinkCore.Anchor.nearest(start, in: frame).side, state: state)
+          id, at: start,
+          side: OverThinkCore.Anchor.nearest(start, in: connectionFrame(id, state: state) ?? frame)
+            .side, state: state)
         updateMarkerDrag(p, state: state)
         return
       }
@@ -567,7 +571,7 @@ final class Board: NSView {
     guard let id = draggedID, dragRevision == state.editor.revision, dragDiagram == diagram else {
       return
     }
-    if link, state.editor.diagram?.type != .class,
+    if link, state.editor.diagram?.type == .sequence,
       let target = state.preview?.frames.first(where: { $0.value.contains(point(e)) }),
       target.key != id
     {

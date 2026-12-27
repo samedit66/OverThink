@@ -66,7 +66,7 @@ import Testing
     let editor = Editor()
     defer { editor.discardProject() }
     editor.reset(try Project.empty().addingDiagram("Test", kind: kind), file: nil)
-    #expect(editor.connectionTools == (kind == .class ? [] : editor.connectionKinds))
+    #expect(editor.connectionTools == (kind == .sequence ? editor.connectionKinds : []))
     for vertical in [false, true] {
       let grid = ToolGrid(
         editor: editor, vertical: vertical, canvas: .zero, dragging: GestureState(initialValue: nil)
@@ -80,7 +80,8 @@ import Testing
         if length == 1050 {
           #expect(
             (vertical ? size.height : size.width) >= CGFloat(
-              editor.elementKinds.count + editor.connectionTools.count + (kind == .class ? 1 : 2))
+              editor.elementKinds.count + editor.connectionTools.count + (kind == .sequence ? 2 : 1)
+            )
               * 32)
         }
       }
@@ -124,12 +125,12 @@ import Testing
 }
 
 @MainActor @Test func classMenuFitsCanvasAndKeepsArrowAccessible() throws {
-  #expect(Set(ClassArrowMenu.kinds) == Set(Relation.Kind.allCases))
+  #expect(Set(MenuEdge.classKinds) == Set(Relation.Kind.allCases))
   let area = CGRect(x: 8, y: 64, width: 850, height: 480)
   let anchor = CGPoint(x: 440, y: 260)
   let obstacle = CGRect(x: 310, y: 102, width: 210, height: 140)
   let size = CGSize(width: 310, height: 118)
-  let origin = ClassArrowMenu.origin(near: anchor, size: size, within: area, avoiding: [obstacle])
+  let origin = ArrowMenu.origin(near: anchor, size: size, within: area, avoiding: [obstacle])
   let rect = CGRect(origin: origin, size: size)
   #expect(area.contains(rect))
   #expect(!rect.intersects(obstacle))
@@ -139,11 +140,11 @@ import Testing
   let nodes = [
     CGRect(x: 25, y: 178, width: 176, height: 102), CGRect(x: 530, y: 178, width: 176, height: 102),
   ]
-  let placed = ClassArrowMenu.origin(
+  let placed = ArrowMenu.origin(
     near: CGPoint(x: 365, y: 229), size: expanded, within: narrow, avoiding: nodes)
   #expect(!nodes.contains { $0.intersects(CGRect(origin: placed, size: expanded)) })
   for p in [CGPoint.zero, CGPoint(x: 910, y: 700)] {
-    let clamped = ClassArrowMenu.origin(near: p, size: size, within: area, avoiding: [])
+    let clamped = ArrowMenu.origin(near: p, size: size, within: area, avoiding: [])
     #expect(area.contains(CGRect(origin: clamped, size: size)))
   }
   let editor = Editor()
@@ -158,7 +159,10 @@ import Testing
     diagram: sheet)
   let edge = try #require(editor.project?.document.model.relations.first)
   let diagram = try #require(editor.diagram)
-  let menu = ClassArrowMenu(editor: editor, diagram: diagram, edge: edge, anchor: anchor)
+  let current = try #require(editor.project)
+  let selected = try #require(
+    MenuEdge(edge.id, project: current, diagram: diagram))
+  let menu = ArrowMenu(editor: editor, diagram: diagram, edge: selected, anchor: anchor)
   let host = NSHostingController(rootView: menu)
   let fit = host.sizeThatFits(in: editor.viewport)
   #expect(fit.width == 310)

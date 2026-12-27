@@ -167,7 +167,7 @@ struct WorkspaceHeader: View {
       }
       Spacer(minLength: 4)
       if editor.project != nil {
-        if active.diagram?.type == .class, !active.readOnly {
+        if let diagram = active.diagram, diagram.type != .sequence, !active.readOnly {
           if active.library != nil {
             Button("Комментарий", systemImage: "text.bubble") {
               if let target = active.selection ?? active.selectedNote ?? active.selectedConnection
