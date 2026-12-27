@@ -24,19 +24,29 @@ extension Scene {
     return r.origin
   }
 
-  mutating func backgrounds(_ diagram: Diagram, _ project: Project) {
+  mutating func backgrounds(_ diagram: Diagram, _ project: Project, frozen: [UUID: CGRect]? = nil) {
     var background: [Shape] = []
     let hidden = diagram.projection(project)
     let visible = diagram.orderedContainers.filter {
       hidden[$0.id] == nil || hidden[$0.id] == $0.id
     }
     for group in visible.reversed() {
+      if let frame = frozen?[group.id] {
+        containerFrames[group.id] = frame
+        continue
+      }
       var r = group.rect
       for child in visible where child.parentId == group.id {
         if let bounds = containerFrames[child.id] { r = r.union(bounds.insetBy(dx: -20, dy: -20)) }
       }
       for node in diagram.nodes where node.container == group.id {
         if let frame = frames[node.elementId] {
+          // A pinned class may deliberately live outside its package on this sheet.
+          if diagram.type == .class, node.pinned == true,
+            !group.rect.contains(CGPoint(x: frame.midX, y: frame.midY))
+          {
+            continue
+          }
           r.size.width = max(r.width, frame.maxX + 24 - r.minX)
           r.size.height = max(r.height, frame.maxY + 24 - r.minY)
         }

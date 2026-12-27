@@ -120,7 +120,8 @@ public struct Preview {
       } else {
         boxes = try scene.classes(diagram, project, expansion: expansion, move: move)
       }
-      scene.backgrounds(diagram, project)
+      scene.backgrounds(
+        diagram, project, frozen: diagram.type == .class ? move?.base.containerFrames : nil)
     }
     let hidden = diagram.projection(project)
     for note in diagram.notes ?? [] {

@@ -4,7 +4,8 @@ import Foundation
 package struct CanvasMove {
   package let ids: Set<UUID>
   package let delta: CGSize
-  let base: Preview
+  package let base: Preview
+  package var keepPackage = false
 
   package init(_ ids: Set<UUID>, by delta: CGSize, from base: Preview) {
     self.ids = ids
@@ -62,16 +63,49 @@ package struct CanvasMove {
       margin: 32, palette: base.canvasPalette, expansion: nil, move: self)
   }
 
-  package func apply(to project: Project, in diagram: UUID) throws -> Project {
+  package func apply(to project: Project, in diagram: UUID, explicitTarget: Container? = nil) throws
+    -> Project
+  {
     try project.modifying(diagram) { view, model in
-      view = translated(view, project: project)
+      if explicitTarget == nil, view.type == .class, ids.count == 1, let id = ids.first,
+        let drop = packageDrop(for: id, in: view), drop.landing != drop.frame
+      {
+        let move = CanvasMove(
+          ids,
+          by: CGSize(
+            width: delta.width + drop.landing.minX - drop.frame.minX,
+            height: delta.height + drop.landing.minY - drop.frame.minY), from: base)
+        view = move.translated(view, project: project)
+      } else {
+        view = translated(view, project: project)
+      }
+      if view.type == .class, var boxes = view.containers {
+        // Preserve the visible size if a departing member defined the old extent.
+        let sources = Set(view.nodes.filter { ids.contains($0.elementId) }.compactMap(\.container))
+        for i in boxes.indices where sources.contains(boxes[i].id) {
+          if let r = base.containerFrames[boxes[i].id], boxes[i].collapsed != true {
+            boxes[i].width = max(boxes[i].width, r.maxX - boxes[i].x)
+            boxes[i].height = max(boxes[i].height, r.maxY - boxes[i].y)
+          }
+        }
+        view.containers = boxes
+      }
       let containers = view.orderedContainers
       for i in view.nodes.indices where ids.contains(view.nodes[i].elementId) {
         let id = view.nodes[i].elementId
         guard project.subjects[id]?.actor != true, let frame = base.frames[id] else { continue }
-        let origin = frame.offsetBy(dx: delta.width, dy: delta.height).origin
-        let owner = containers.last {
-          $0.collapsed != true && base.containerFrames[$0.id]?.contains(origin) == true
+        let owner: Container?
+        if view.type == .class {
+          guard !keepPackage else { continue }
+          owner =
+            explicitTarget
+            ?? base.packageAtCenter(
+              of: frame.offsetBy(dx: delta.width, dy: delta.height), in: view)
+        } else {
+          let origin = frame.offsetBy(dx: delta.width, dy: delta.height).origin
+          owner = containers.last {
+            $0.collapsed != true && base.containerFrames[$0.id]?.contains(origin) == true
+          }
         }
         if view.nodes[i].container != owner?.id {
           view.nodes[i].container = owner?.id

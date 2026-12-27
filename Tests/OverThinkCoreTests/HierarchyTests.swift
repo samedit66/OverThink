@@ -28,6 +28,7 @@ private func example() throws -> Project {
   let base = try #require(v.frames[ids[0]])
   let child = try #require(v.frames[ids[1]])
   #expect(inner.rect.contains(base))
+  #expect(v.packageAtCenter(of: base, in: d)?.id == inner.id)
   #expect(base.maxY < child.minY)
   #expect(try p.encoded() == p.groupedByPackage(nil).laidOut(nil, mode: .automatic).encoded())
   let moved = try p.positioned(outer.id, in: d.id, at: CGPoint(x: outer.x + 50, y: outer.y + 40))
@@ -115,4 +116,41 @@ private func example() throws -> Project {
     #expect(svg.contains(ClassHeader.blue.tint(dark: palette == .dark)))
     #expect(!svg.contains(palette.container))
   }
+}
+
+@Test func packageDropUsesCardCenterAndFrozenFrames() throws {
+  var p = try Project.empty().addingDiagram("Demo", kind: .class)
+  let d = p.diagrams[0].id
+  let left = Container(id: UUID(), name: "Orders", x: 0, y: 0, width: 400, height: 310)
+  let right = Container(id: UUID(), name: "Billing", x: 510, y: 0, width: 400, height: 310)
+  p = try p.framing(left, in: d).framing(right, in: d)
+    .adding("Order", kind: "class", in: d, at: CGPoint(x: 40, y: 70))
+    .adding("Invoice", kind: "class", in: d, at: CGPoint(x: 535, y: 70))
+  let diagram = p.diagrams[0]
+  let id = diagram.nodes[0].elementId
+  let base = try Preview(project: p, diagram: diagram)
+  var move = CanvasMove([id], by: CGSize(width: 400, height: 0), from: base)
+  let drop = try #require(move.packageDrop(for: id, in: diagram))
+  #expect(drop.frame.minX < right.x)
+  #expect(drop.target?.id == right.id)
+  #expect(right.rect.contains(drop.landing))
+  let invoice = try #require(base.frames[diagram.nodes[1].elementId])
+  #expect(!invoice.intersects(drop.landing))
+  #expect(try move.preview(in: diagram, project: p).containerFrames == base.containerFrames)
+  let changed = try move.apply(to: p, in: d)
+  #expect(changed.classes[id]?.package == "Billing")
+  #expect(try Preview(project: changed, diagram: changed.diagrams[0]).frames[id] == drop.landing)
+  move.keepPackage = true
+  let locked = try Project(data: move.apply(to: p, in: d).encoded())
+  #expect(locked.classes[id]?.package == "Orders")
+  #expect(locked.diagrams[0].nodes[0].container == left.id)
+  #expect(
+    try Preview(project: locked, diagram: locked.diagrams[0]).containerFrames
+      == base.containerFrames)
+  let exit = CanvasMove([id], by: CGSize(width: 300, height: 0), from: base)
+  let outside = try exit.apply(to: p, in: d)
+  #expect(outside.classes[id]?.package == nil)
+  #expect(outside.diagrams[0].nodes[0].container == nil)
+  let restored = try base.movingClass(id, to: right, in: diagram, project: p)
+  #expect(restored.classes[id]?.package == "Billing")
 }
