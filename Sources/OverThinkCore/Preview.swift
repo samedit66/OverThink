@@ -60,6 +60,7 @@ public struct Preview {
   package func messageDestination(at y: CGFloat) -> EventDestination {
     scene.messageSlots.first { $0.until > y }?.destination ?? .end
   }
+  package var activations: [Activation] { scene.activations }
   package var lifelineEnds: [UUID: CGFloat] { scene.lifelineEnds }
   public var messageFrames: [UUID: CGRect] { scene.messageFrames }
   var boxes: [Box] = []

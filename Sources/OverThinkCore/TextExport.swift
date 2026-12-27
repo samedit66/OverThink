@@ -141,6 +141,25 @@ extension Project {
       }
       if sequence.numbered == true { lines.append("autonumber") }
       func appendEvents(_ events: [SequenceDiagram.Event]) {
+        // Emit automatic activations only for paired events in the same branch.
+        var automatic = Set<UUID>()
+        if sequence.autoActivate == true {
+          var stack = [UUID: [SequenceDiagram.Event]]()
+          for e in events {
+            switch e.kind {
+            case .activate, .synchronous:
+              if let id = e.to { stack[id, default: []].append(e) }
+            case .reply, .deactivate:
+              if let id = e.kind == .reply ? e.from : e.to, let start = stack[id]?.popLast(),
+                start.kind == .synchronous
+              {
+                automatic.insert(start.id)
+                automatic.insert(e.id)
+              }
+            default: break
+            }
+          }
+        }
         for event in events {
           if let branches = event.branches {
             for (index, branch) in branches.enumerated() {
@@ -183,6 +202,10 @@ extension Project {
                 }
               }
               lines.append("\(key(from)) \(arrow) \(key(to))\(suffix): \(safe(message(event)))")
+              if automatic.contains(event.id) {
+                lines.append(
+                  event.kind == .reply ? "deactivate " + key(from) : "activate " + key(to))
+              }
             } else if event.kind == .note {
               lines.append("Note right of \(key(to)): \(safe(event.text ?? ""))")
             } else {
