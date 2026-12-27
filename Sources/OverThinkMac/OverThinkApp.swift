@@ -327,6 +327,7 @@ final class Editor {
     }?.name ?? ""
   }
   var viewOnly = false
+  var movingCards = false
   var keepPackage = false
   var reviewing: Bool { library != nil && showProposals }
   var writeProtected: Bool {
@@ -345,6 +346,7 @@ final class Editor {
     }
   }
   func reset(_ value: Project?, file: ProjectFile?) {
+    movingCards = false
     keepPackage = false
     pendingSave?.cancel()
     pendingSave = nil

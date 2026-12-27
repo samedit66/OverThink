@@ -441,7 +441,7 @@
 "Autosave projects" = "Autosave projects";
 "Connect on hover" = "Connect on hover (0.55 s)";
 "New connections" = "New connections";
-"Decor" = "Decor";
+"Decor" = "Decorations";
 "Show quotes" = "Show quotes";
 "Holiday lights" = "Holiday lights";
 "Falling snow" = "Falling snow";
@@ -485,3 +485,18 @@
 "Move out of package" = "Move out of package";
 "Keep package" = "Keep package";
 "No package" = "No package";
+"General" = "General";
+"Crystal shimmer" = "Crystal shimmer";
+"Ruby pulse" = "Ruby pulse";
+"Falling stars" = "Falling stars";
+"New Year" = "New Year";
+"Lights on connections and the welcome screen" = "Lights on connections and the welcome screen";
+"Extras" = "Extras";
+"Animation" = "Animation";
+"Pause effects" = "Pause effects";
+"Intensity" = "Intensity";
+"Subtle" = "Subtle";
+"Medium" = "Medium";
+"Bright" = "Bright";
+"Editor decorations are excluded from export." = "Editor decorations are excluded from export.";
+"Reduced Motion is enabled in macOS." = "Reduced Motion is enabled in macOS.";

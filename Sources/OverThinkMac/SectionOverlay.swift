@@ -71,10 +71,12 @@ struct SectionCanvas: View, Animatable {
   }
 
   var body: some View {
+    let preview = self.preview
     CanvasView(
       editor: editor, preview: preview, selection: editor.selectedObjects,
       selectedConnection: editor.selectedConnection, zoom: editor.zoom, offset: editor.offset
     )
+    .overlay { ConnectionLights(editor: editor, preview: preview) }
     .overlay(alignment: .topLeading) {
       if let draft = editor.sectionEdit {
         SectionOverlay(editor: editor, draft: draft, growth: growth).id(draft.id)

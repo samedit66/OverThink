@@ -441,7 +441,7 @@
 "Autosave projects" = "Автосохранение проектов";
 "Connect on hover" = "Соединять при наведении (0,55 с)";
 "New connections" = "Новые связи";
-"Decor" = "Декор";
+"Decor" = "Декорации";
 "Show quotes" = "Показывать цитаты";
 "Holiday lights" = "Новогодняя гирлянда";
 "Falling snow" = "Падающий снег";
@@ -485,3 +485,18 @@
 "Move out of package" = "Вынести из пакета";
 "Keep package" = "Сохранить пакет";
 "No package" = "Без пакета";
+"General" = "Основные";
+"Crystal shimmer" = "Мерцание кристаллов";
+"Ruby pulse" = "Рубиновый пульс";
+"Falling stars" = "Звёздный дождь";
+"New Year" = "Новый год";
+"Lights on connections and the welcome screen" = "Гирлянды на связях и стартовом экране";
+"Extras" = "Дополнительно";
+"Animation" = "Анимация";
+"Pause effects" = "Приостановить эффекты";
+"Intensity" = "Интенсивность";
+"Subtle" = "Тихо";
+"Medium" = "Умеренно";
+"Bright" = "Ярко";
+"Editor decorations are excluded from export." = "Декорации видны только в редакторе и не попадают в экспорт.";
+"Reduced Motion is enabled in macOS." = "В macOS включено уменьшение движения.";

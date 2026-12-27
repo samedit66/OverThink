@@ -71,7 +71,12 @@ final class Board: NSView {
   var marqueeBase: Set<UUID>?
   var marqueeIDs: Set<UUID>?
   var panning = false
-  var movement: CanvasMove? { didSet { dragPreview = nil } }
+  var movement: CanvasMove? {
+    didSet {
+      dragPreview = nil
+      if (oldValue == nil) != (movement == nil) { state?.editor.movingCards = movement != nil }
+    }
+  }
   var dragRevision: UUID?
   var dragDiagram: UUID?
   var ghost: CGRect?

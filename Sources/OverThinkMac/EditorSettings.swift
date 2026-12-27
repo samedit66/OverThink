@@ -59,46 +59,35 @@ struct EditorSettings: View {
   @AppStorage("newRadius") var radius = 7.0
   @AppStorage("showArrowBar") var arrows = true
 
-  @AppStorage("showQuotes") private var quotes = true
-  @AppStorage("showGarland") private var garland = false
-  @AppStorage("showSnow") private var snow = false
-  @AppStorage("character") private var character = "off"
-
   var body: some View {
-    Form {
-      Picker(localized("Theme"), selection: $theme) {
-        ForEach(Theme.allCases, id: \.self) { Text(localized($0.rawValue)) }
+    TabView {
+      Tab(localized("General"), systemImage: "gearshape") {
+        Form {
+          Picker(localized("Tool palette"), selection: $position) {
+            ForEach(ToolPosition.allCases, id: \.self) { Text(localized($0.rawValue)) }
+          }
+          Picker("Инспектор", selection: $splitInspector) {
+            Text("Вместо списка диаграмм").tag(false)
+            Text("Под списком диаграмм").tag(true)
+          }
+          Toggle(localized("Double-click empty canvas to create an element"), isOn: $create)
+          Toggle(localized("Autosave projects"), isOn: $autosave)
+          Toggle(localized("Quick arrow bar"), isOn: $arrows)
+          Section(localized("New connections")) {
+            Toggle(localized("Connect on hover"), isOn: $connectOnHover)
+            Picker(localized("Routing"), selection: $routing) {
+              ForEach(Routing.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
+            }
+            Stepper(
+              localized("Corner radius") + " · " + radius.formatted() + " pt", value: $radius,
+              in: 0...512)
+          }
+        }.formStyle(.grouped)
       }
-      Picker(localized("Tool palette"), selection: $position) {
-        ForEach(ToolPosition.allCases, id: \.self) { Text(localized($0.rawValue)) }
+      Tab(localized("Decor"), systemImage: "sparkles") {
+        DecorationSettings()
       }
-      Picker("Инспектор", selection: $splitInspector) {
-        Text("Вместо списка диаграмм").tag(false)
-        Text("Под списком диаграмм").tag(true)
-      }
-      Toggle(localized("Double-click empty canvas to create an element"), isOn: $create)
-      Toggle(localized("Autosave projects"), isOn: $autosave)
-      Toggle(localized("Quick arrow bar"), isOn: $arrows)
-      Section(localized("New connections")) {
-        Toggle(localized("Connect on hover"), isOn: $connectOnHover)
-        Picker(localized("Routing"), selection: $routing) {
-          ForEach(Routing.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
-        }
-        Stepper(
-          localized("Corner radius") + " · " + radius.formatted() + " pt", value: $radius,
-          in: 0...512)
-      }
-      Section(localized("Decor")) {
-        Picker(localized("Show character"), selection: $character) {
-          Text(localized("Disabled")).tag("off")
-          Text(localized("Alina")).tag("alina")
-          Text(localized("Litovkin")).tag("litovkin")
-        }.pickerStyle(.menu)
-        Toggle(localized("Show quotes"), isOn: $quotes)
-        Toggle(localized("Holiday lights"), isOn: $garland)
-        Toggle(localized("Falling snow"), isOn: $snow)
-      }
-    }.formStyle(.grouped).frame(width: 460, height: 590)
+    }.frame(width: 496, height: 660).tint(Brand.violet)
       .preferredColorScheme(theme.scheme)
       .focusedSceneValue(\.inSettings, true)
   }

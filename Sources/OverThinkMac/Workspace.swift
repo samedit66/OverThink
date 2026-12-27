@@ -66,12 +66,14 @@ struct Workspace: View {
             editor: editor, discussion: editor.discussion, item: library, canvas: reviewCanvas
           ).id(library.id)
         } else if editor.diagram == nil {
-          Welcome(editor: editor).overlay { Snowfall() }
+          Welcome(editor: editor)
         } else {
           SectionCanvas(
             editor: editor, growth: editor.sectionEdit?.growth ?? 0
           )
-          .background { CanvasGrid(editor: editor) }.background(Brand.canvas)
+          .background { Atmosphere() }.background { CanvasGrid(editor: editor) }.background(
+            Brand.canvas
+          )
           .overlay(alignment: .topLeading) {
             if editor.captionEdit == nil, !editor.readOnly,
               let id = editor.selectedConnection,

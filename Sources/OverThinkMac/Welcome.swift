@@ -42,9 +42,7 @@ struct Welcome: View {
         }.scrollBounceBehavior(.basedOnSize)
       }
     }
-    .background(
-      LinearGradient(
-        colors: [Color(nsColor: .textBackgroundColor), Color(nsColor: .windowBackgroundColor)],
-        startPoint: .center, endPoint: .bottom))
+    .background { Atmosphere() }
+    .background(Brand.canvas)
   }
 }

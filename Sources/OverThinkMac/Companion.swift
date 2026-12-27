@@ -43,6 +43,7 @@ struct CompanionPlacement {
 struct Companion<Pose: CompanionPose>: View {
   let editor: Editor
   @Environment(\.scenePhase) private var phase
+  @AppStorage("pauseDecorations") private var paused = false
   @Environment(\.accessibilityReduceMotion) private var reduced
   @AppStorage("alinaCorner") private var corner = 3
   @AppStorage("alinaPositionX") private var positionX: Double?
@@ -71,7 +72,7 @@ struct Companion<Pose: CompanionPose>: View {
       let saved = CGPoint(
         x: positionX ?? Double(corner & 1), y: positionY ?? Double((corner >> 1) & 1))
       let title = localized(activity.title)
-      CompanionSprite(pose: pose, moving: phase == .active && !reduced)
+      CompanionSprite(pose: pose, moving: phase == .active && !reduced && !paused)
         .frame(width: placement.size, height: placement.size)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(localized(Pose.character) + " · " + title)
@@ -104,8 +105,8 @@ struct Companion<Pose: CompanionPose>: View {
       try? await Task.sleep(for: .seconds(1.6))
       if !Task.isCancelled { reaction = nil }
     }
-    .task(id: phase) {
-      guard phase == .active else { return }
+    .task(id: phase == .active && !paused && !reduced) {
+      guard phase == .active && !paused && !reduced else { return }
       var elapsed = 0
       var lastInput = ContinuousClock.now
       sleeping = false
