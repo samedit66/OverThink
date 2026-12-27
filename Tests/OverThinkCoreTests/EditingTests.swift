@@ -195,26 +195,44 @@ import Testing
 }
 
 @Test func classifierBadgeSharesTitleRowBelowStereotype() throws {
-  for (kind, letter) in [("enumeration", "E"), ("interface", "I")] {
+  for (kind, letter) in [
+    ("class", "C"), ("abstract", "A"), ("enumeration", "E"), ("interface", "I"),
+  ] {
     let base = try Project.empty().addingDiagram("Demo", kind: .class)
-    let project = try base.adding("Direction", kind: kind, in: base.diagrams[0].id, at: .zero)
+    let project = try base.adding(
+      "CardinalDirection", kind: kind, in: base.diagrams[0].id, at: .zero)
     var scene = Scene()
     _ = try scene.classes(project.diagrams[0], project)
-    func textFrame(_ value: String) throws -> CGRect {
-      let shape = try #require(
-        scene.shapes.first {
-          if case .text(let string, _, _, _, _, _, _) = $0 { return string == value }
-          return false
-        })
-      return shape.frame
+    func textFrame(_ value: String) -> CGRect? {
+      scene.shapes.first {
+        if case .text(let string, _, _, _, _, _, _) = $0 { return string == value }
+        return false
+      }?.frame
     }
-    let title = try textFrame("Direction")
-    let badge = try textFrame(letter)
-    let caption = try textFrame("«\(kind)»")
+    let title = try #require(textFrame("CardinalDirection"))
+    let badge = try #require(textFrame(letter))
     let frame = try #require(scene.frames.values.first)
     #expect(abs(badge.midY - title.midY) < 1)
     #expect(badge.maxX < title.minX)
-    #expect(caption.maxY < title.minY)
-    #expect(abs(caption.midX - frame.midX) < 1)
+    let icon = try #require(
+      scene.shapes.compactMap { shape -> CGRect? in
+        guard case .box(let rect, _, _, _, _) = shape, rect.contains(badge), rect.maxX < title.minX
+        else { return nil }
+        return rect
+      }.first)
+    #expect(icon.size == CGSize(width: 22, height: 22))
+    #expect(icon.minX - frame.minX == 14)
+    #expect(title.minX - icon.maxX == 11)
+    #expect(
+      scene.shapes.contains {
+        if case .text("CardinalDirection", _, 18, true, _, _, _) = $0 { return true }
+        return false
+      })
+    #expect(frame.maxX - title.maxX >= 14)
+    if kind == "interface" || kind == "enumeration" {
+      let caption = try #require(textFrame("«\(kind)»"))
+      #expect(caption.maxY < title.minY)
+      #expect(abs(caption.midX - frame.midX) < 1)
+    }
   }
 }

@@ -117,9 +117,12 @@ extension Scene {
             measure(child.name, 14, true, italic: child.kind == .abstract),
             rows.map { measure(project.diagramLabel($0), italic: $0.abstractOperation) }.max() ?? 0)
         }.max() ?? 0
+      let titleSize = style == nil ? 18.0 : 16.0
+      let titleInset = style == nil ? 47.0 : 20.0
+      let titleWidth = measure(title, titleSize, true, italic: item.kind == .abstract)
       let width = max(
         node.width ?? 176, innerWidth + 64,
-        measure(title, 16, true, italic: item.kind == .abstract) + 40, measure(caption, 13) + 40,
+        titleInset + titleWidth + (style == nil ? 14 : 20), measure(caption, 13) + 40,
         (sections.flatMap { $0.rows }.map {
           measure(project.diagramLabel($0), italic: $0.abstractOperation)
         }.max() ?? 0) + 32)
@@ -167,12 +170,9 @@ extension Scene {
       }
       boxes.append(Box(item: item, rect: rect))
       frames[item.id] = rect
-      let roomy =
-        caption.isEmpty
-        && measure(title, 18, true, italic: item.kind == .abstract) + 60 <= rect.width
       let compact = sections.isEmpty && inner.isEmpty
       let center = compact ? rect.midY : rect.minY + header / 2
-      let titleCenter = center + (caption.isEmpty ? 0 : 8)
+      let titleCenter = center + (caption.isEmpty ? 0 : (style == nil ? 9 : 8))
       let border = palette == .dark ? "#484751" : "#DFDFE7"
       if let style {
         shapes.append(
@@ -182,8 +182,7 @@ extension Scene {
       } else {
         classCard(
           item, color: preset ?? .standard(item.kind), rect: rect,
-          header: compact ? rect.height : header, border: border, titleCenter: titleCenter,
-          roomy: roomy)
+          header: compact ? rect.height : header, border: border, titleCenter: titleCenter)
       }
       if !caption.isEmpty {
         centered(
@@ -194,11 +193,11 @@ extension Scene {
       if style == nil {
         shapes.append(
           .text(
-            title, CGPoint(x: rect.minX + (roomy ? 47 : 32), y: baselineY), size: roomy ? 18 : 16,
+            title, CGPoint(x: rect.minX + titleInset, y: baselineY), size: titleSize,
             bold: true, ink: palette.foreground, italic: item.kind == .abstract))
       } else {
         centered(
-          title, rect.midX, baselineY, 16, true, style?.text ?? palette.foreground,
+          title, rect.midX, baselineY, titleSize, true, style?.text ?? palette.foreground,
           italic: item.kind == .abstract)
       }
       classTitles[item.id] = shapes.last?.frame
@@ -299,7 +298,7 @@ extension Scene {
   // Keep the existing frame and compartment boundaries for hit testing and routing.
   private mutating func classCard(
     _ item: Classifier, color: ClassHeader, rect: CGRect, header: CGFloat, border: String,
-    titleCenter: CGFloat, roomy: Bool
+    titleCenter: CGFloat
   ) {
     let dark = palette == .dark
     let tint = color.tint(dark: dark)
@@ -321,9 +320,9 @@ extension Scene {
           fill: tint, stroke: tint, width: 0, radius: 0))
     }
     shapes.append(.box(rect, fill: nil, stroke: border, width: 1.25, radius: 10))
-    let side: CGFloat = roomy ? 22 : 18
+    let side: CGFloat = 22
     let icon = CGRect(
-      x: rect.minX + (roomy ? 14 : 8), y: titleCenter - side / 2, width: side, height: side)
+      x: rect.minX + 14, y: titleCenter - side / 2, width: side, height: side)
     shapes.append(.box(icon, fill: badge, stroke: badge, width: 0, radius: 5))
     centered(
       letter, icon.midX, icon.midY + 4, 12, true, "#FFFFFF")
