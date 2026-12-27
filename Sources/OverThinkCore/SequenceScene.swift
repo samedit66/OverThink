@@ -1,5 +1,17 @@
 import Foundation
 
+extension SequenceDiagram.Participant.Kind {
+  fileprivate var headerColor: ClassHeader {
+    switch self {
+    case .participant: .violet
+    case .actor, .boundary: .blue
+    case .entity, .database: .green
+    case .control: .orange
+    case .queue: .pink
+    }
+  }
+}
+
 extension Scene {
   mutating func sequence(_ seq: SequenceDiagram, _ project: Project) {
     let colors = palette
@@ -17,17 +29,20 @@ extension Scene {
       requiredSpacing[target] = max(requiredSpacing[target] ?? 0, width / Double(abs(i - j)))
     }
     var previousX: Double?
-    let fixed = seq.participants.compactMap { p -> CGRect? in
-      guard let x = p.x else { return nil }
-      return CGRect(
-        x: x, y: 0, width: max(164, measure(project.lifelineLabel(p), 16, true) + 40), height: 64)
+    let cards = seq.participants.map { p in
+      let card = CardHeader(
+        title: project.lifelineLabel(p),
+        caption: p.kind == .participant ? "" : "«\(p.kind.rawValue)»")
+      let rect = CGRect(x: p.x ?? 0, y: 0, width: max(176, card.minimumWidth), height: 68)
+      return (p, card, rect)
     }
-    for p in seq.participants {
-      let name = project.lifelineLabel(p)
-      let width = max(164, measure(name, 16, true) + 40)
+    let fixed = cards.compactMap { p, _, rect in p.x == nil ? nil : rect }
+    for (p, _, frame) in cards {
+      let width = frame.width
       if let previousX { next = max(next, previousX + (requiredSpacing[p.id] ?? 0) - width / 2) }
-      var rect = CGRect(x: p.x ?? next, y: 0, width: width, height: 64)
+      var rect = frame
       if p.x == nil {
+        rect.origin.x = next
         while let other = fixed.first(where: { $0.insetBy(dx: -90, dy: 0).intersects(rect) }) {
           rect.origin.x = other.maxX + 160
         }
@@ -183,7 +198,7 @@ extension Scene {
       }
     }
     renderEvents(seq.events, 0, &self)
-    for p in seq.participants {
+    for (p, card, _) in cards {
       guard let rect = frames[p.id] else { continue }
       let x = rect.midX
       while starts[p.id]?.isEmpty == false { close(p.id) }
@@ -191,17 +206,9 @@ extension Scene {
         .path(
           [CGPoint(x: x, y: rect.maxY), CGPoint(x: x, y: ends[p.id] ?? y)], dash: true,
           stroke: colors.lifeline, width: 1), at: 0)
-      let style = palette.readable(p.resolved(project))
-      shapes.append(
-        .box(
-          rect, fill: style?.fill ?? colors.fill, stroke: style?.stroke ?? accent,
-          width: style?.lineWidth ?? 1.5, radius: 0))
-      if p.kind != .participant {
-        centered("«\(p.kind.rawValue)»", x, rect.minY + 24, 12, false, style?.text ?? accent)
-      }
-      centered(
-        project.lifelineLabel(p), x, rect.minY + (p.kind == .participant ? 38 : 46),
-        16, true, style?.text ?? ink)
+      drawCard(
+        card, letter: String(p.kind.rawValue.prefix(1)).uppercased(), color: p.kind.headerColor,
+        rect: rect, header: rect.height, style: palette.readable(p.resolved(project)))
     }
     shapes.insert(contentsOf: behind, at: 0)
   }

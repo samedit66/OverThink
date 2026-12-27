@@ -236,3 +236,29 @@ import Testing
     }
   }
 }
+
+@Test func sequenceCardsFitAllParticipantKinds() throws {
+  var project = try Project.empty().addingDiagram("Flow", kind: .sequence)
+  let id = project.diagrams[0].id
+  for kind in SequenceDiagram.Participant.Kind.allCases {
+    project = try project.adding("LongServiceName_" + kind.rawValue, kind: kind.rawValue, in: id)
+  }
+  let sequence = try #require(project.diagrams[0].sequence)
+  var scene = Scene()
+  scene.sequence(sequence, project)
+  #expect(scene.warnings.isEmpty)
+  for participant in sequence.participants {
+    let frame = try #require(scene.frames[participant.id])
+    let label = project.lifelineLabel(participant)
+    let letter = String(participant.kind.rawValue.prefix(1)).uppercased()
+    let texts = scene.shapes.compactMap { shape -> String? in
+      guard case .text(let value, _, _, _, _, _, _) = shape, frame.contains(shape.frame)
+      else { return nil }
+      return value
+    }
+    #expect(texts.contains(label))
+    #expect(texts.contains(letter))
+    #expect(texts.contains("«\(participant.kind.rawValue)»") == (participant.kind != .participant))
+    #expect(frame.width >= measure(label, 18, true) + 61)
+  }
+}
