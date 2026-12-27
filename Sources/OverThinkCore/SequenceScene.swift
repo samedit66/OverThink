@@ -243,7 +243,8 @@ extension Scene {
         let color = seq.participants[index].kind.headerColor
         behind.append(
           .box(
-            bar.frame, fill: color.tint(dark: colors == .dark), stroke: color.rawValue, width: 1.4,
+            bar.frame, fill: colors.headerTint(color),
+            stroke: colors.colors?.badge(color) ?? color.rawValue, width: 1.4,
             radius: 3))
       }
     }

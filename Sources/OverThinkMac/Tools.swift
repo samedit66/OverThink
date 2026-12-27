@@ -149,7 +149,10 @@ struct ToolGrid: View {
         } label: {
           if editor.diagram?.type == .class, let type = Classifier.Kind(rawValue: kind) {
             Text(String(kind.prefix(1)).uppercased())
-              .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+              .font(.system(size: 11, weight: .semibold)).foregroundStyle(
+                editor.canvasPalette.colors != nil && editor.canvasPalette.isDark
+                  ? Color.black : Color.white
+              )
               .frame(width: 17, height: 17)
               .background(
                 Color(

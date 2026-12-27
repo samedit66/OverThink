@@ -235,7 +235,7 @@ extension Scene {
               size: large ? 15 : 14,
               ink: style?.text
                 ?? (style == nil && member.kind == .operation
-                  ? (palette.secondary) : palette.foreground),
+                  ? palette.secondary : palette.foreground),
               italic: member.abstractOperation,
               underlined: member.kind != .literal && member.isStatic == true))
           baseline += Compartment.rowHeight

@@ -4,7 +4,7 @@ extension Preview.Palette {
   package struct Colors: Sendable {
     package let background, paper, surface, foreground, secondary, border, grid, wire: String
     let badges: [ClassHeader: String]
-    package var accent: String { badges[.violet]! }
+    package var accent: String { badge(.violet) }
     package func badge(_ kind: ClassHeader) -> String { badges[kind] ?? kind.rawValue }
     static let ice = Colors(
       background: "#EEF7FB", paper: "#F8FCFF", surface: "#FCFEFF", foreground: "#172F43",
@@ -37,7 +37,7 @@ extension Preview.Palette {
     default: nil
     }
   }
-  var isDark: Bool { self == .dark || self == .starStruck || self == .blood }
+  package var isDark: Bool { self == .dark || self == .starStruck || self == .blood }
   var secondary: String { colors?.secondary ?? (isDark ? "#B2B1BE" : "#656576") }
   func headerTint(_ kind: ClassHeader) -> String {
     guard let colors, let a = Int(colors.badge(kind).dropFirst(), radix: 16),

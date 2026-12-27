@@ -105,7 +105,9 @@ struct ClassInspector: View {
               .overlay {
                 if color == selected {
                   Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(
+                      editor.canvasPalette.colors != nil && editor.canvasPalette.isDark
+                        ? Color.black : Color.white)
                 }
               }
               .padding(3).overlay { Circle().strokeBorder(Brand.line) }
