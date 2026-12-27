@@ -178,7 +178,7 @@ extension Board {
         let raw = target.flatMap { quickKind(to: $0, state: state) } ?? tool
         let kind =
           Relation.Kind(rawValue: raw)
-          ?? (["include", "extend"].contains(raw) ? .dependency : .directedAssociation)
+          ?? (["include", "extend", "reply"].contains(raw) ? .dependency : .directedAssociation)
         if let target, let bounds = preview.frames[target] {
           highlightNode(target, frame: bounds, in: context, state: state)
           context.setLineWidth(2 / state.zoom)
@@ -186,10 +186,13 @@ extension Board {
         var route = Route.empty(source)
         NewRoute().configure(&route, anchor: editor.markerAnchor)
         route.target = target.flatMap { targetPin($0, at: p, state: state) }
-        let y = editor.quickLink?.messageY
+        let y =
+          raw == "reply" ? editor.quickLink?.activation?.frame.maxY : editor.quickLink?.messageY
         preview.drawConnection(
           in: context, from: source, to: target, cursor: p, route: route,
-          kind: kind, zoom: state.zoom, project: project, messageY: y)
+          kind: kind, zoom: state.zoom, project: project, messageY: y,
+          activation: editor.quickLink?.activation,
+          autoActivate: editor.diagram?.sequence?.autoActivate == true)
         if hoverProgress > 0, let frame, hoverTarget == target,
           let center = y.map({ CGPoint(x: frame.midX, y: $0) }) ?? route.target?.point(in: frame)
         {
@@ -201,6 +204,7 @@ extension Board {
         }
         context.setStrokeColor(NSColor(Brand.paper).cgColor)
         if let y {
+          if editor.quickLink?.activation != nil { return }
           if let start = preview.frames[source] { dot(CGPoint(x: start.midX, y: y), 5, accent) }
           if let frame { dot(CGPoint(x: frame.midX, y: y), 6, accent) }
           return
@@ -215,7 +219,9 @@ extension Board {
       let rect = preview.frames[id]
     {
       context.setStrokeColor(NSColor(Brand.paper).cgColor)
-      dot(CGPoint(x: rect.midX, y: point.y), 6, accent)
+      if preview.activation(at: point, tolerance: 3 / state.zoom) == nil {
+        dot(CGPoint(x: rect.midX, y: point.y), 6, accent)
+      }
       return
     }
     guard let frame else { return }
@@ -248,8 +254,17 @@ extension Board {
       return true
     }
     if diagram.type == .sequence, editor.connectionTool == nil, editor.placement == nil,
-      editor.creation == nil, editor.renaming == nil, let id = lifeline(at: p, state: state)
+      editor.creation == nil, editor.renaming == nil, note(at: p) == nil
     {
+      if let bar = state.preview?.activations.last(where: {
+        $0.adjustable && abs(p.x - $0.frame.midX) <= 9 / state.zoom
+          && abs(p.y - $0.frame.maxY) <= 5 / state.zoom
+      }) {
+        activationResize = ActivationResize(
+          bar: bar, point: p, diagram: diagram.id, revision: editor.revision)
+        return true
+      }
+      guard let id = lifeline(at: p, state: state) else { return false }
       beginQuickLink(id, at: p, side: nil, state: state)
       return true
     }

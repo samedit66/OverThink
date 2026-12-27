@@ -301,8 +301,17 @@ struct ArrowBar: View {
     let style = value.local.over(base)
     let color = style.stroke ?? "#19171E"
     HStack(spacing: 8) {
-      if diagram.type != .sequence {
-        RoutePicker(editor: editor, id: id, diagram: diagram)
+      Button {
+        editor.editMessage(id)
+      } label: {
+        Image(systemName: "pencil")
+      }.help(localized("Message"))
+      if let bar = editor.preview?.activations.first(where: { $0.id == id || $0.reply == id }) {
+        Button(localized("Nested call")) { editor.startMessage(bar, force: true) }
+        if bar.caller != nil && bar.adjustable {
+          Button(localized("reply")) { editor.reply(to: bar) }
+        }
+        Divider().frame(height: 18)
       }
       typeMenu
       Button {
@@ -317,48 +326,45 @@ struct ArrowBar: View {
           editor.changeAppearance(commit: commit) { try $0.applying(next, to: id, in: diagram.id) }
         }
       }
-      Menu {
-        ForEach([0.5, 1, 1.5, 2, 3, 4, 6], id: \.self) { width in
-          Button(width.formatted()) { change { $0.lineWidth = width } }
-        }
-      } label: {
-        Text((style.lineWidth ?? 1.5).formatted())
-      }.fixedSize()
-      Menu {
-        Button("UML") {
-          change { style in
-            var spec = style.arrow ?? ArrowStyle()
-            spec.free = false
-            style.arrow = spec
-          }
-        }
-        ForEach(LinePattern.allCases, id: \.self) { pattern in
-          Button(localized(pattern.rawValue)) {
-            change { style in
-              var spec = style.arrow ?? ArrowStyle()
-              spec.free = true
-              spec.pattern = pattern
-              style.arrow = spec
-            }
-          }
-        }
-      } label: {
-        Image(systemName: "line.diagonal")
-      }.fixedSize()
-      Button {
-        editor.reverse(id)
-      } label: {
-        Image(systemName: "arrow.left.arrow.right")
-      }.help(localized("Reverse"))
       Button {
         editor.removeConnection(id)
       } label: {
         Image(systemName: "trash")
-      }.help(localized(diagram.type == .sequence ? "Delete" : "Remove from Diagram"))
+      }.help(localized("Delete"))
       Menu {
-        if diagram.type != .sequence { Button(localized("Reset route")) { editor.resetRoute(id) } }
+        Menu(localized("Line width")) {
+          ForEach([0.5, 1, 1.5, 2, 3, 4, 6], id: \.self) { width in
+            Button(width.formatted()) { change { $0.lineWidth = width } }
+          }
+        }
+        Menu(localized("Line pattern")) {
+          Button("UML") {
+            change { style in
+              var spec = style.arrow ?? ArrowStyle()
+              spec.free = false
+              style.arrow = spec
+            }
+          }
+          ForEach(LinePattern.allCases, id: \.self) { pattern in
+            Button(localized(pattern.rawValue)) {
+              change { style in
+                var spec = style.arrow ?? ArrowStyle()
+                spec.free = true
+                spec.pattern = pattern
+                style.arrow = spec
+              }
+            }
+          }
+        }
+        Button(localized("Reverse")) { editor.reverse(id) }
+
+        if let bars = editor.preview?.activations, bars.contains(where: { $0.id == id }) {
+          Button(localized("Delete call tree"), role: .destructive) {
+            editor.edit { try $0.removingCallTree(id, in: diagram.id, activations: bars) }
+          }
+        }
         Button(localized("Properties…")) {
-          editor.properties = diagram.type == .sequence ? .event(id) : .relation(id)
+          editor.properties = .event(id)
         }
         Button(localized("Hide toolbar")) {
           UserDefaults.standard.set(false, forKey: "showArrowBar")
@@ -366,8 +372,8 @@ struct ArrowBar: View {
       } label: {
         Image(systemName: "ellipsis")
       }.fixedSize()
-    }.controlSize(.small).padding(7).background(
-      .regularMaterial, in: RoundedRectangle(cornerRadius: 10)
+    }.buttonStyle(.plain).controlSize(.small).font(.system(size: 12)).padding(10).background(
+      Brand.paper, in: RoundedRectangle(cornerRadius: 10)
     ).shadow(color: .black.opacity(0.1), radius: 4, y: 2)
   }
   @ViewBuilder private var typeMenu: some View {

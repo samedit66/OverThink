@@ -477,3 +477,7 @@
 "swimlane" = "Дорожка";
 "controlFlow" = "Поток управления";
 "Close" = "Закрыть";
+"Auto reply" = "Автоответ";
+"Nested call" = "Вложенный вызов";
+"Delete call tree" = "Удалить вызов с вложенными вызовами";
+"Line pattern" = "Тип линии";

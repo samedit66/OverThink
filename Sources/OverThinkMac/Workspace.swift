@@ -74,7 +74,7 @@ struct Workspace: View {
           .overlay(alignment: .topLeading) {
             if editor.captionEdit == nil, !editor.readOnly,
               let id = editor.selectedConnection,
-              let view = editor.diagram, let appearance = view.appearance(id),
+              let view = editor.diagram, view.type != .sequence,
               let points = editor.preview?.connectionPoints(id), !points.isEmpty
             {
               let a = points[(points.count - 1) / 2]
@@ -84,19 +84,6 @@ struct Workspace: View {
                 let edge = MenuEdge(id, project: project, diagram: view)
               {
                 ArrowMenu(editor: editor, diagram: view, edge: edge, anchor: p).id(id)
-              } else if view.type == .sequence && showArrowBar {
-                ArrowBar(editor: editor, id: id, diagram: view, value: appearance)
-                  .offset(
-                    x: max(
-                      8,
-                      min(
-                        editor.viewport.width - 310, p.x * editor.zoom + editor.offset.width - 151)
-                    ),
-                    y: max(
-                      8,
-                      min(
-                        editor.viewport.height - 100, p.y * editor.zoom + editor.offset.height - 65)
-                    ))
               }
             }
           }
@@ -151,8 +138,21 @@ struct Workspace: View {
           .onChange(of: editor.selection) {
             if editor.selection != editor.renaming { editor.renaming = nil }
           }
+          .overlay(alignment: .bottom) {
+            if let link = editor.quickLink, let bar = link.activation, !editor.readOnly {
+              ActivationActions(editor: editor, bar: bar, link: link).padding(.bottom, 62)
+            } else if showArrowBar, !editor.readOnly, editor.captionEdit == nil,
+              let view = editor.diagram, view.type == .sequence, let id = editor.selectedConnection,
+              let appearance = view.appearance(id), editor.preview?.connectionPoints(id) != nil
+            {
+              ArrowBar(editor: editor, id: id, diagram: view, value: appearance).id(id).padding(
+                .bottom, 62)
+            }
+          }
           .overlay(alignment: .top) {
-            if editor.placement != nil || editor.connectionTool != nil, !editor.readOnly {
+            if editor.quickLink?.activation == nil,
+              editor.placement != nil || editor.connectionTool != nil, !editor.readOnly
+            {
               HStack {
                 if let kind = editor.connectionTool {
                   if editor.quickLink == nil || editor.diagram?.type != .useCase {
@@ -326,7 +326,7 @@ struct EditForm: View {
     let list: [String]
     switch editor.action {
     case "Element": list = editor.elementKinds
-    case "Connect": list = editor.connectionTools
+    case "Connect": list = editor.diagram?.type == .sequence ? editor.connectionKinds : []
     default: list = []
     }
     kinds = list

@@ -31,6 +31,7 @@ final class Board: NSView {
   var drawingKind: String?
   var toolSample: OverThinkCore.Preview.Placement?
   var hoverPoint: CGPoint?
+  var activationResize: ActivationResize?
   var markerPress: CGPoint?
   var markerDragged = false
   var hoverTask: Task<Void, Never>?
@@ -110,7 +111,10 @@ final class Board: NSView {
       c.restoreGState()
     }
     preview?.drawScene(c)
-    if let preview { drawHandles(c, preview: preview, state: state) }
+    if let preview {
+      drawActivations(c, preview: preview, state: state)
+      drawHandles(c, preview: preview, state: state)
+    }
     c.setStrokeColor(NSColor(Brand.violet).cgColor)
     c.setLineWidth(1 / state.zoom)
     if let toolSample, let hoverPoint, drawingKind == nil {
@@ -406,6 +410,10 @@ final class Board: NSView {
       state.editor.offset.height += e.deltaY
       return
     }
+    if let activationResize {
+      resizeActivation(activationResize, to: point(e), state: state, commit: false)
+      return
+    }
     if markerPress != nil {
       updateMarkerDrag(point(e), state: state)
       return
@@ -496,6 +504,7 @@ final class Board: NSView {
   }
   func resetGesture() {
     cancelHover()
+    activationResize = nil
     markerPress = nil
     markerDragged = false
     panning = false
@@ -521,6 +530,10 @@ final class Board: NSView {
   override func mouseUp(with e: NSEvent) {
     defer { resetGesture() }
     guard let state, let diagram = state.editor.current else { return }
+    if let activationResize {
+      resizeActivation(activationResize, to: point(e), state: state, commit: true)
+      return
+    }
     if markerPress != nil {
       updateMarkerDrag(point(e), state: state)
       if markerDragged { finishQuickLink(at: point(e), state: state) }

@@ -167,7 +167,18 @@ struct WorkspaceHeader: View {
       }
       Spacer(minLength: 4)
       if editor.project != nil {
-        if let diagram = active.diagram, diagram.type != .sequence, !active.readOnly {
+        if let diagram = active.diagram, !active.readOnly {
+          if let seq = diagram.sequence {
+            Toggle(
+              localized("Auto reply"),
+              isOn: Binding(
+                get: { seq.autoReply == true },
+                set: { value in
+                  active.edit { try $0.settingAutoReply(value, in: diagram.id) }
+                })
+            ).toggleStyle(.switch).controlSize(.small).fixedSize()
+              .help(localized("Add a reply to new synchronous messages"))
+          }
           if active.library != nil {
             Button("Комментарий", systemImage: "text.bubble") {
               if let target = active.selection ?? active.selectedNote ?? active.selectedConnection

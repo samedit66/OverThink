@@ -525,7 +525,8 @@ final class Editor {
     guard let diagram, preview?.connectionPoints(id) != nil else { return }
     edit { project in
       if diagram.type == .sequence {
-        return try project.changingEvent(id, in: diagram.id, .remove)
+        return try project.removingMessage(
+          id, in: diagram.id, activations: self.preview?.activations ?? [])
       }
       return try project.removingRelation(id, in: diagram.id, everywhere: false)
     }

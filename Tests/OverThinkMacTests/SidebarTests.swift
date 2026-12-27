@@ -66,7 +66,6 @@ import Testing
     let editor = Editor()
     defer { editor.discardProject() }
     editor.reset(try Project.empty().addingDiagram("Test", kind: kind), file: nil)
-    #expect(editor.connectionTools == (kind == .sequence ? editor.connectionKinds : []))
     for vertical in [false, true] {
       let grid = ToolGrid(
         editor: editor, vertical: vertical, canvas: .zero, dragging: GestureState(initialValue: nil)
@@ -80,7 +79,7 @@ import Testing
         if length == 1050 {
           #expect(
             (vertical ? size.height : size.width) >= CGFloat(
-              editor.elementKinds.count + editor.connectionTools.count + (kind == .sequence ? 2 : 1)
+              editor.elementKinds.count + 1
             )
               * 32)
         }

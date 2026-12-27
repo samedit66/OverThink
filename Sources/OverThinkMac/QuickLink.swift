@@ -6,11 +6,17 @@ struct QuickLink {
   let revision: UUID
   let diagram: UUID
   let messageY: CGFloat?
+  var activation: Activation?
+  var forceCall = false
+  func answers(_ target: UUID) -> Bool {
+    !forceCall && activation?.caller == target && activation?.adjustable == true
+  }
 }
 
 extension Board {
   func lifeline(at point: CGPoint, state: CanvasView) -> UUID? {
     guard let preview = state.preview, note(at: point) == nil else { return nil }
+    if let bar = preview.activation(at: point, tolerance: 3 / state.zoom) { return bar.participant }
     return preview.frames.first { id, frame in
       point.y > frame.maxY && point.y <= (preview.lifelineEnds[id] ?? frame.maxY)
         && abs(point.x - frame.midX) <= 10 / state.zoom
@@ -20,7 +26,8 @@ extension Board {
   func beginQuickLink(_ source: UUID, at p: CGPoint, side: Side?, state: CanvasView) {
     let editor = state.editor
     guard let diagram = editor.diagram else { return }
-    editor.selection = source
+    let bar = state.preview?.activation(at: p, tolerance: 3 / state.zoom)
+    editor.selection = bar == nil ? source : nil
     switch diagram.type {
     case .class: editor.connectionTool = "directedAssociation"
     case .activity: editor.connectionTool = "controlFlow"
@@ -31,7 +38,7 @@ extension Board {
     editor.markerAnchor = side.map { OverThinkCore.Anchor($0) }
     editor.quickLink = QuickLink(
       source: source, revision: editor.revision, diagram: diagram.id,
-      messageY: diagram.type == .sequence ? p.y : nil)
+      messageY: diagram.type == .sequence ? p.y : nil, activation: bar)
     markerPress = p
     hoverPoint = p
     needsDisplay = true
@@ -57,7 +64,7 @@ extension Board {
       guard let y = link.messageY, let preview = state.preview, let frame = preview.frames[id],
         y > frame.maxY, y <= (preview.lifelineEnds[id] ?? frame.maxY)
       else { return nil }
-      return "synchronous"
+      return link.answers(id) ? "reply" : "synchronous"
     }
   }
 
@@ -90,7 +97,7 @@ extension Board {
     editor.connectionTool = nil
     editor.attempt {
       if let y = link.messageY {
-        try editor.quickMessage(project, from: link.source, to: target, at: y)
+        try editor.quickMessage(project, link: link, to: target, at: y)
       } else {
         try editor.connect(
           project, from: link.source, to: target, kind: kind, diagram: link.diagram,
@@ -140,23 +147,50 @@ extension Board {
 }
 
 extension Editor {
-  func quickMessage(_ project: Project, from: UUID, to: UUID, at y: CGFloat) throws {
-    guard let diagram, let sequence = diagram.sequence, let preview else { return }
-    let next = try project.connecting(
-      from, to, kind: "synchronous", label: "", in: diagram.id,
-      destination: preview.messageDestination(at: y))
-    let existing = Set(sequence.orderedEvents.map(\.id))
-    guard
-      let event = next.diagrams.first(where: { $0.id == diagram.id })?.sequence?.orderedEvents
-        .first(where: { !existing.contains($0.id) })
-    else { return }
-    try apply(next)
-    selection = nil
-    selectedConnection = event.id
-    if let frame = self.preview?.messageFrames[event.id] {
-      captionEdit = CaptionEdit(
-        id: event.id, diagram: diagram.id,
-        center: CGPoint(x: frame.midX, y: frame.minY + 12), position: nil, original: "", text: "")
+  func quickMessage(_ project: Project, link: QuickLink, to target: UUID, at y: CGFloat) throws {
+    guard !readOnly, let preview, link.revision == revision, link.diagram == current else { return }
+    let id: UUID
+    if let bar = link.activation, link.answers(target) {
+      let (updated, reply) = try project.answering(bar, in: link.diagram)
+      if bar.reply == nil { try apply(updated) }
+      id = reply
+    } else {
+      let destination = link.activation?.insertion ?? preview.messageDestination(at: y)
+      let (updated, call) = try project.sequenceCall(
+        from: link.source, to: target, in: link.diagram, at: destination)
+      try apply(updated)
+      id = call
     }
+    editMessage(id)
+  }
+
+  func editMessage(_ id: UUID) {
+    guard let diagram, let frame = preview?.messageFrames[id],
+      let event = diagram.sequence?.orderedEvents.first(where: { $0.id == id })
+    else { return }
+    let text = event.text ?? ""
+    selection = nil
+    selectedConnection = id
+    captionEdit = CaptionEdit(
+      id: id, diagram: diagram.id, center: CGPoint(x: frame.midX, y: frame.minY + 12),
+      position: nil, original: text, text: text)
+  }
+
+  func startMessage(_ bar: Activation, force: Bool = false) {
+    guard !readOnly, let current else { return }
+    selection = nil
+    connectionTool = "synchronous"
+    connectionSource = bar.participant
+    quickLink = QuickLink(
+      source: bar.participant, revision: revision, diagram: current, messageY: bar.frame.midY,
+      activation: bar, forceCall: force)
+  }
+
+  func reply(to bar: Activation) {
+    guard let caller = bar.caller, let project else { return }
+    startMessage(bar)
+    guard let link = quickLink else { return }
+    connectionTool = nil
+    attempt { try quickMessage(project, link: link, to: caller, at: bar.frame.maxY) }
   }
 }

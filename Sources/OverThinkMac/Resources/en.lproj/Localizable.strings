@@ -477,3 +477,7 @@
 "swimlane" = "Swimlane";
 "controlFlow" = "Control flow";
 "Close" = "Close";
+"Auto reply" = "Auto reply";
+"Nested call" = "Nested call";
+"Delete call tree" = "Delete call and nested calls";
+"Line pattern" = "Line pattern";

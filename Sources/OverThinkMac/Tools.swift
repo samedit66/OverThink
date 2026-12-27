@@ -29,9 +29,6 @@ extension Editor {
     default: return ["class", "interface", "enumeration", "package"]
     }
   }
-  var connectionTools: [String] {
-    diagram?.type == .sequence ? connectionKinds : []
-  }
   func targetKind(from source: UUID, to target: UUID) -> String? {
     switch diagram?.type {
     case .class: return Relation.Kind.directedAssociation.rawValue
@@ -142,11 +139,6 @@ struct ToolGrid: View {
     .onChange(of: vertical) { hovered = nil }
   }
 
-  private var separator: some View {
-    Rectangle().fill(Brand.line).frame(width: vertical ? 20 : 1, height: vertical ? 1 : 20).padding(
-      4)
-  }
-
   private var namedElements: Bool {
     !vertical && (editor.diagram?.type == .class || editor.diagram?.type == .useCase)
   }
@@ -159,22 +151,18 @@ struct ToolGrid: View {
         tool(kind, active: activeElement == kind) {
           if activeElement == kind { editor.placement = nil } else { editor.begin(kind) }
         } label: {
-          if editor.diagram?.type != .sequence {
-            HStack(spacing: 6) {
-              if editor.diagram?.type == .class, let type = Classifier.Kind(rawValue: kind) {
-                Text(String(kind.prefix(1)).uppercased())
-                  .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
-                  .frame(width: 17, height: 17)
-                  .background(
-                    Color(nsColor: NSColor(rgb: ClassHeader.standard(type).rawValue)),
-                    in: RoundedRectangle(cornerRadius: 5))
-              } else {
-                Image(systemName: Self.icons[kind] ?? "rectangle")
-              }
-              if namedElements { Text(localized(kind)).font(.system(size: 12)) }
+          HStack(spacing: 6) {
+            if editor.diagram?.type == .class, let type = Classifier.Kind(rawValue: kind) {
+              Text(String(kind.prefix(1)).uppercased())
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 17, height: 17)
+                .background(
+                  Color(nsColor: NSColor(rgb: ClassHeader.standard(type).rawValue)),
+                  in: RoundedRectangle(cornerRadius: 5))
+            } else {
+              Image(systemName: Self.icons[kind] ?? "rectangle")
             }
-          } else {
-            Image(systemName: Self.icons[kind] ?? "rectangle")
+            if namedElements { Text(localized(kind)).font(.system(size: 12)) }
           }
         }.simultaneousGesture(
           DragGesture(minimumDistance: 5, coordinateSpace: .global)
@@ -184,33 +172,6 @@ struct ToolGrid: View {
             .onEnded { value in
               if let point = dropPoint(value.location) { editor.begin(kind, at: point) }
             })
-      }
-      if !editor.connectionTools.isEmpty {
-        separator
-        ForEach(editor.connectionTools, id: \.self) { kind in
-          tool(kind, active: editor.connectionTool == kind) {
-            editor.connectionTool = editor.connectionTool == kind ? nil : kind
-          } label: {
-            LinkIcon(kind: kind)
-          }
-        }
-        separator
-        if editor.library != nil {
-          tool("Комментарий", active: false) {
-            if let target = editor.selection ?? editor.selectedNote ?? editor.selectedConnection
-              ?? editor.current
-            {
-              editor.openComment(target)
-            }
-          } label: {
-            Image(systemName: "text.bubble")
-          }
-        }
-        tool("Отменить правку", active: false) {
-          editor.undoManager?.undo()
-        } label: {
-          Image(systemName: "arrow.uturn.backward")
-        }
       }
     }
   }

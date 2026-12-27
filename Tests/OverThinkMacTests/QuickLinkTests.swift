@@ -190,7 +190,6 @@ import Testing
     let canvas = try LinkCanvas(type, first, second)
     defer { canvas.close() }
     let editor = canvas.editor
-    #expect(editor.connectionTools.isEmpty)
     var start = canvas.start
     if first == "action" || first == "useCase" {
       editor.selection = nil
@@ -212,4 +211,59 @@ import Testing
       #expect(changed.diagrams[0].route(id).source?.side == diagram.route(id).source?.side)
     }
   }
+}
+
+@MainActor @Test func nestedMessageGestures() throws {
+  let canvas = try LinkCanvas(.sequence, "actor", "participant")
+  defer { canvas.close() }
+  let editor = canvas.editor
+  let base = try #require(editor.project)
+  let sheet = try #require(editor.current)
+  let full = try base.adding("DB", kind: "database", in: sheet, at: CGPoint(x: 760, y: 0))
+  editor.reset(full, file: nil)
+  let ids = editor.elements.map(\.id)
+  func send(_ a: CGPoint, _ b: CGPoint, _ name: String, drag: Bool = false) throws {
+    try canvas.send(.leftMouseDown, a)
+    #expect(editor.quickLink != nil)
+    if !drag { try canvas.send(.leftMouseUp, a) }
+    try canvas.send(drag ? .leftMouseDragged : .mouseMoved, b)
+    if !drag { try canvas.send(.leftMouseDown, b) }
+    try canvas.send(.leftMouseUp, b)
+    let id = try #require(editor.captionEdit?.id)
+    editor.captionEdit?.text = name
+    editor.finishCaption(id)
+  }
+  func center(_ i: Int) throws -> CGPoint {
+    let rect = try #require(editor.preview?.activations[i].frame)
+    return CGPoint(x: rect.midX, y: rect.midY)
+  }
+  try send(canvas.start, canvas.end, "refresh()")
+  let database = try #require(editor.preview?.frames[ids[2]])
+  try send(try center(0), CGPoint(x: database.midX, y: database.midY), "findUser()", drag: true)
+  try send(try center(1), try center(0), "user")
+  try send(try center(1), try center(0), "user", drag: true)
+  #expect(editor.preview?.activations.count == 2)
+  #expect(
+    editor.diagram?.sequence?.events.map(\.kind) == [
+      .synchronous, .synchronous, .reply, .deactivate,
+    ])
+  try send(try center(0), canvas.start, "token", drag: true)
+  #expect(
+    editor.diagram?.sequence?.events.compactMap(\.text) == [
+      "refresh()", "findUser()", "user", "token",
+    ])
+  let db = try #require(editor.preview?.activations[1])
+  let handle = CGPoint(x: db.frame.midX, y: db.frame.maxY)
+  let moved = CGPoint(x: handle.x, y: handle.y + 30)
+  try canvas.send(.leftMouseDown, handle)
+  try canvas.send(.leftMouseDragged, moved)
+  #expect(canvas.board.dragPreview?.activations[1].frame.maxY == moved.y)
+  try canvas.send(.leftMouseUp, moved)
+  #expect(editor.preview?.activations[1].frame.maxY == moved.y)
+  let updated = try #require(editor.preview?.activations[1])
+  editor.startMessage(updated, force: true)
+  try canvas.send(.leftMouseDown, try center(0))
+  try canvas.send(.leftMouseUp, canvas.start)
+  #expect(editor.preview?.activations.count == 3)
+  #expect(editor.preview?.activations.last?.parent == db.id)
 }
