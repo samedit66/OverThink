@@ -195,6 +195,7 @@ import Testing
   let name = UUID().uuidString
   let defaults = try #require(UserDefaults(suiteName: name))
   defer { defaults.removePersistentDomain(forName: name) }
+  #expect(NewRoute(defaults: defaults).routing == .straight)
   defaults.set("auto", forKey: "newRouting")
   defaults.set(7.0, forKey: "newRadius")
   var original = Route.empty(UUID())

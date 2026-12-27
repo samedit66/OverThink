@@ -5,7 +5,7 @@ struct NewRoute {
   let routing: Routing
   let radius: Double
   init(defaults: UserDefaults = .standard) {
-    routing = Routing(rawValue: defaults.string(forKey: "newRouting") ?? "") ?? .auto
+    routing = Routing(rawValue: defaults.string(forKey: "newRouting") ?? "") ?? .straight
     radius = defaults.object(forKey: "newRadius") as? Double ?? 7
   }
   func configure(_ route: inout Route, anchor: OverThinkCore.Anchor?) {
