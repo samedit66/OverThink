@@ -29,6 +29,9 @@ extension Editor {
     default: return ["class", "interface", "enumeration", "package"]
     }
   }
+  var connectionTools: [String] {
+    diagram?.type == .class ? [] : connectionKinds
+  }
   var connectionKinds: [String] {
     switch diagram?.type {
     case .sequence:
@@ -144,12 +147,20 @@ struct ToolGrid: View {
         tool(kind, active: activeElement == kind) {
           if activeElement == kind { editor.placement = nil } else { editor.begin(kind) }
         } label: {
-          if kind == "class" {
-            VStack(spacing: 4) {
-              Rectangle().frame(height: 1)
-              Rectangle().frame(height: 1)
-            }.frame(width: 19, height: 17).overlay(
-              RoundedRectangle(cornerRadius: 2).stroke(lineWidth: 1.4))
+          if editor.diagram?.type == .class {
+            HStack(spacing: 6) {
+              if let type = Classifier.Kind(rawValue: kind) {
+                Text(String(kind.prefix(1)).uppercased())
+                  .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                  .frame(width: 17, height: 17)
+                  .background(
+                    Color(nsColor: NSColor(rgb: ClassHeader.standard(type).rawValue)),
+                    in: RoundedRectangle(cornerRadius: 5))
+              } else {
+                Image(systemName: Self.icons[kind] ?? "rectangle")
+              }
+              if !vertical { Text(localized(kind)).font(.system(size: 12)) }
+            }
           } else {
             Image(systemName: Self.icons[kind] ?? "rectangle")
           }
@@ -162,30 +173,32 @@ struct ToolGrid: View {
               if let point = dropPoint(value.location) { editor.begin(kind, at: point) }
             })
       }
-      separator
-      ForEach(editor.connectionKinds, id: \.self) { kind in
-        tool(kind, active: editor.connectionTool == kind) {
-          editor.connectionTool = editor.connectionTool == kind ? nil : kind
-        } label: {
-          LinkIcon(kind: kind)
-        }
-      }
-      separator
-      if editor.library != nil {
-        tool("Комментарий", active: false) {
-          if let target = editor.selection ?? editor.selectedNote ?? editor.selectedConnection
-            ?? editor.current
-          {
-            editor.openComment(target)
+      if !editor.connectionTools.isEmpty {
+        separator
+        ForEach(editor.connectionTools, id: \.self) { kind in
+          tool(kind, active: editor.connectionTool == kind) {
+            editor.connectionTool = editor.connectionTool == kind ? nil : kind
+          } label: {
+            LinkIcon(kind: kind)
           }
-        } label: {
-          Image(systemName: "text.bubble")
         }
-      }
-      tool("Отменить правку", active: false) {
-        editor.undoManager?.undo()
-      } label: {
-        Image(systemName: "arrow.uturn.backward")
+        separator
+        if editor.library != nil {
+          tool("Комментарий", active: false) {
+            if let target = editor.selection ?? editor.selectedNote ?? editor.selectedConnection
+              ?? editor.current
+            {
+              editor.openComment(target)
+            }
+          } label: {
+            Image(systemName: "text.bubble")
+          }
+        }
+        tool("Отменить правку", active: false) {
+          editor.undoManager?.undo()
+        } label: {
+          Image(systemName: "arrow.uturn.backward")
+        }
       }
     }
   }
@@ -209,7 +222,9 @@ struct ToolGrid: View {
       hovered = nil
       action()
     } label: {
-      label().font(.system(size: 15)).frame(width: 32, height: 32)
+      let named = !vertical && editor.diagram?.type == .class
+      label().font(.system(size: 15)).padding(.horizontal, named ? 9 : 0)
+        .frame(width: named ? nil : 32, height: 32)
         .background(
           Brand.violet.opacity(active || hovered == kind ? 0.2 : 0),
           in: RoundedRectangle(cornerRadius: 6)
@@ -227,7 +242,7 @@ struct ToolGrid: View {
   }
 }
 
-private struct LinkIcon: View {
+struct LinkIcon: View {
   let kind: String
   var body: some View {
     switch kind {

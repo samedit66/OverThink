@@ -452,6 +452,15 @@ final class Board: NSView {
       let original = frame.origin
       let ids = state.editor.selectedObjects
       guard ids.contains(id) else { return }
+      if link && state.editor.diagram?.type == .class {
+        let p = point(e)
+        guard hypot(p.x - start.x, p.y - start.y) * state.zoom > 5 else { return }
+        link = false
+        beginQuickLink(
+          id, at: start, side: OverThinkCore.Anchor.nearest(start, in: frame).side, state: state)
+        updateMarkerDrag(p, state: state)
+        return
+      }
       if link {
         linkEnd = point(e)
         needsDisplay = true
@@ -558,7 +567,8 @@ final class Board: NSView {
     guard let id = draggedID, dragRevision == state.editor.revision, dragDiagram == diagram else {
       return
     }
-    if link, let target = state.preview?.frames.first(where: { $0.value.contains(point(e)) }),
+    if link, state.editor.diagram?.type != .class,
+      let target = state.preview?.frames.first(where: { $0.value.contains(point(e)) }),
       target.key != id
     {
       state.editor.linkTarget = target.key

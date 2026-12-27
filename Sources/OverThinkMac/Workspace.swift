@@ -309,7 +309,7 @@ struct EditForm: View {
     let list: [String]
     switch editor.action {
     case "Element": list = editor.elementKinds
-    case "Connect": list = editor.connectionKinds
+    case "Connect": list = editor.connectionTools
     default: list = []
     }
     kinds = list
@@ -418,7 +418,9 @@ struct EditForm: View {
           case "Connect":
             if let target {
               try editor.connect(
-                project, from: id, to: target, kind: kind, diagram: diagram, label: text,
+                project, from: id, to: target,
+                kind: editor.diagram?.type == .class ? "directedAssociation" : kind,
+                diagram: diagram, label: text,
                 destination: destination, operation: operation)
             }
           default: break

@@ -167,6 +167,24 @@ struct WorkspaceHeader: View {
       }
       Spacer(minLength: 4)
       if editor.project != nil {
+        if active.diagram?.type == .class, !active.readOnly {
+          if active.library != nil {
+            Button("Комментарий", systemImage: "text.bubble") {
+              if let target = active.selection ?? active.selectedNote ?? active.selectedConnection
+                ?? active.current
+              {
+                active.openComment(target)
+              }
+            }.labelStyle(.iconOnly).help("Комментарий")
+          }
+          Button("Отменить правку", systemImage: "arrow.uturn.backward") {
+            active.undoManager?.undo()
+          }.labelStyle(.iconOnly).help("Отменить правку")
+          Button("Повторить правку", systemImage: "arrow.uturn.forward") {
+            active.undoManager?.redo()
+          }.labelStyle(.iconOnly).help("Повторить правку")
+          Rectangle().fill(Brand.line).frame(width: 1, height: 18).padding(.horizontal, 6)
+        }
         ReviewButton(editor: editor).fixedSize()
         Rectangle().fill(Brand.line).frame(width: 1, height: 18).padding(.horizontal, 6)
         let shown = inspecting && columns != .detailOnly && !hideInspector
