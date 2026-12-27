@@ -193,3 +193,28 @@ import Testing
     #expect(ClassHeader.preset(Appearance(name: "Custom", local: color.appearance.local)) == nil)
   }
 }
+
+@Test func classifierBadgeSharesTitleRowBelowStereotype() throws {
+  for (kind, letter) in [("enumeration", "E"), ("interface", "I")] {
+    let base = try Project.empty().addingDiagram("Demo", kind: .class)
+    let project = try base.adding("Direction", kind: kind, in: base.diagrams[0].id, at: .zero)
+    var scene = Scene()
+    _ = try scene.classes(project.diagrams[0], project)
+    func textFrame(_ value: String) throws -> CGRect {
+      let shape = try #require(
+        scene.shapes.first {
+          if case .text(let string, _, _, _, _, _, _) = $0 { return string == value }
+          return false
+        })
+      return shape.frame
+    }
+    let title = try textFrame("Direction")
+    let badge = try textFrame(letter)
+    let caption = try textFrame("«\(kind)»")
+    let frame = try #require(scene.frames.values.first)
+    #expect(abs(badge.midY - title.midY) < 1)
+    #expect(badge.maxX < title.minX)
+    #expect(caption.maxY < title.minY)
+    #expect(abs(caption.midX - frame.midX) < 1)
+  }
+}

@@ -172,6 +172,7 @@ extension Scene {
         && measure(title, 18, true, italic: item.kind == .abstract) + 60 <= rect.width
       let compact = sections.isEmpty && inner.isEmpty
       let center = compact ? rect.midY : rect.minY + header / 2
+      let titleCenter = center + (caption.isEmpty ? 0 : 8)
       let border = palette == .dark ? "#484751" : "#DFDFE7"
       if let style {
         shapes.append(
@@ -181,14 +182,15 @@ extension Scene {
       } else {
         classCard(
           item, color: preset ?? .standard(item.kind), rect: rect,
-          header: compact ? rect.height : header, border: border, roomy: roomy)
+          header: compact ? rect.height : header, border: border, titleCenter: titleCenter,
+          roomy: roomy)
       }
       if !caption.isEmpty {
         centered(
-          caption, rect.midX + (style == nil ? 12 : 0), center - 8, 13, false,
+          caption, rect.midX, center - 8, 13, false,
           style?.text ?? palette.accent)
       }
-      let baselineY = center + (caption.isEmpty ? 6 : 14)
+      let baselineY = titleCenter + 6
       if style == nil {
         shapes.append(
           .text(
@@ -297,7 +299,7 @@ extension Scene {
   // Keep the existing frame and compartment boundaries for hit testing and routing.
   private mutating func classCard(
     _ item: Classifier, color: ClassHeader, rect: CGRect, header: CGFloat, border: String,
-    roomy: Bool
+    titleCenter: CGFloat, roomy: Bool
   ) {
     let dark = palette == .dark
     let tint = color.tint(dark: dark)
@@ -321,7 +323,7 @@ extension Scene {
     shapes.append(.box(rect, fill: nil, stroke: border, width: 1.25, radius: 10))
     let side: CGFloat = roomy ? 22 : 18
     let icon = CGRect(
-      x: rect.minX + (roomy ? 14 : 8), y: top.midY - side / 2, width: side, height: side)
+      x: rect.minX + (roomy ? 14 : 8), y: titleCenter - side / 2, width: side, height: side)
     shapes.append(.box(icon, fill: badge, stroke: badge, width: 0, radius: 5))
     centered(
       letter, icon.midX, icon.midY + 4, 12, true, "#FFFFFF")
