@@ -363,12 +363,8 @@ final class Board: NSView {
       if let section = compartment(hit.key, at: p) {
         if section.kind == .literal {
           if let row = section.member(at: p) { editor.properties = .member(row) }
-        } else if let project = editor.project,
-          let item = project.document.model.classes.first(where: { $0.id == hit.key })
-        {
-          editor.sectionEdit = SectionEdit(
-            editor: editor, project: project, item: item,
-            section: section, point: p)
+        } else {
+          editor.startSection(hit.key, kind: section.kind, at: p)
         }
         return
       }

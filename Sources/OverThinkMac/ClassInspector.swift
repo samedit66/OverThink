@@ -47,7 +47,9 @@ struct ClassInspector: View {
     let operations = kind == .operation
     let addTitle = operations ? "Метод" : "Атрибут"
     let title = operations ? (rows.count > 1 ? "Методы" : "Метод") : "Атрибуты"
-    let add = { editor.properties = .newMember(item.id, kind) }
+    let add = {
+      if !editor.startSection(item.id, kind: kind) { editor.properties = .newMember(item.id, kind) }
+    }
     HStack {
       Text(title).font(.system(size: 12, weight: .semibold))
       Spacer()

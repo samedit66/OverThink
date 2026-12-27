@@ -8,10 +8,12 @@ struct SectionEdit: Identifiable {
   let operations: Bool
   let frame: CGRect
   let original: String
+  let initialText: String
   let cursor: String.Index
 
   @MainActor init(
-    editor: Editor, project: Project, item: Classifier, section: Compartment, point: CGPoint
+    editor: Editor, project: Project, item: Classifier, section: Compartment, point: CGPoint,
+    append: Bool = false
   ) {
     owner = item.id
     revision = editor.revision
@@ -22,14 +24,31 @@ struct SectionEdit: Identifiable {
     let lines = members.map(project.signature)
     let text = lines.joined(separator: "\n")
     original = text
-    if methods, let row = section.member(at: point),
+    initialText = append && !text.isEmpty ? text + "\n" : text
+    if !append, methods, let row = section.member(at: point),
       let index = members.firstIndex(where: { $0.id == row })
     {
       cursor = text.index(
         text.startIndex, offsetBy: lines.prefix(index).reduce(0) { $0 + $1.count + 1 })
     } else {
-      cursor = text.endIndex
+      cursor = initialText.endIndex
     }
+  }
+}
+
+extension Editor {
+  @discardableResult func startSection(_ owner: UUID, kind: Member.Kind, at point: CGPoint? = nil)
+    -> Bool
+  {
+    guard !readOnly, kind != .literal, let project,
+      let item = project.document.model.classes.first(where: { $0.id == owner }),
+      let section = preview?.compartments[owner]?.first(where: { $0.kind == kind })
+    else { return false }
+    selection = owner
+    sectionEdit = SectionEdit(
+      editor: self, project: project, item: item, section: section, point: point ?? .zero,
+      append: point == nil)
+    return true
   }
 }
 
@@ -79,7 +98,7 @@ struct SectionOverlay: View {
     self.growth = growth
     self.editor = editor
     self.draft = draft
-    _text = State(initialValue: draft.original)
+    _text = State(initialValue: draft.initialText)
     _selection = State(initialValue: TextSelection(insertionPoint: draft.cursor))
   }
 
@@ -155,7 +174,7 @@ struct SectionOverlay: View {
 
   @discardableResult private func save() -> Bool {
     guard editor.sectionEdit?.id == draft.id else { return true }
-    if text != draft.original {
+    if text != draft.original && text != draft.initialText {
       guard editor.revision == draft.revision, !editor.readOnly, let project = editor.project else {
         failure = localized("The project changed. Copy your edits before closing.")
         return false

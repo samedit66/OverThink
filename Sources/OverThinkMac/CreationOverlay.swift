@@ -34,6 +34,15 @@ struct CreationOverlay: View {
     let width = min(
       max(1, viewport.width - 8),
       max(96, (creation.isContainer ? title.width + 24 : frame.width - 16) * scale))
+    let classifier = ["class", "interface", "enumeration"].contains(creation.kind)
+    let input =
+      classifier
+      ? Self.classField(
+        frame: frame, origin: origin, scale: scale, viewport: viewport, centerY: title.midY)
+      : CGRect(
+        x: max(4, min(viewport.width - width - 4, origin.x + title.midX * scale - width / 2)),
+        y: max(4, min(viewport.height - 30, origin.y + title.midY * scale - 13)), width: width,
+        height: 26)
     ZStack(alignment: .topLeading) {
       Canvas { context, _ in
         context.withCGContext { c in
@@ -48,11 +57,20 @@ struct CreationOverlay: View {
           title: localized(creation.kind), text: $editor.inlineName,
           commit: editor.finishCreation, cancel: { editor.creation = nil }
         )
-        .frame(width: width)
-        .offset(
-          x: max(4, min(viewport.width - width - 4, origin.x + title.midX * scale - width / 2)),
-          y: max(4, min(viewport.height - 34, origin.y + title.midY * scale - 12)))
+        .frame(width: input.width)
+        .offset(x: input.minX, y: input.minY)
       }
     }
+  }
+
+  static func classField(
+    frame: CGRect, origin: CGPoint, scale: CGFloat, viewport: CGSize, centerY: CGFloat
+  ) -> CGRect {
+    let width = min(max(1, viewport.width - 8), max(88, (frame.width - 44) * scale))
+    let x = origin.x + (frame.maxX - 8) * scale - width
+    return CGRect(
+      x: max(4, min(viewport.width - width - 4, x)),
+      y: max(4, min(viewport.height - 30, origin.y + centerY * scale - 13)), width: width,
+      height: 26)
   }
 }

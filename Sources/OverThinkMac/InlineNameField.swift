@@ -9,7 +9,13 @@ struct InlineNameField: View {
 
   var body: some View {
     TextField(title, text: $text)
-      .textFieldStyle(.roundedBorder)
+      .textFieldStyle(.plain)
+      .font(.system(size: 13)).padding(.horizontal, 6).frame(height: 26)
+      .background(Brand.paper, in: RoundedRectangle(cornerRadius: 6))
+      .overlay {
+        RoundedRectangle(cornerRadius: 6).strokeBorder(Brand.violet, lineWidth: 1.5)
+          .allowsHitTesting(false)
+      }
       .background(CommitOnOutsideClick(commit: commit))
       .focused($focused)
       .task {

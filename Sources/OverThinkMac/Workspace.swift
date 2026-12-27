@@ -109,15 +109,25 @@ struct Workspace: View {
               let rect = editor.preview?.frames[id]
                 ?? editor.diagram?.containers?.first(where: { $0.id == id })?.rect
             {
+              let scale = editor.zoom
+              let origin = CGPoint(x: editor.offset.width, y: editor.offset.height)
+              let classifier = editor.diagram?.type == .class && editor.preview?.frames[id] != nil
+              let headerHeight =
+                editor.preview?.compartments[id]?.first.map { $0.frame.minY - rect.minY }
+                ?? rect.height
+              let input =
+                classifier
+                ? CreationOverlay.classField(
+                  frame: rect, origin: origin, scale: scale, viewport: editor.viewport,
+                  centerY: rect.minY + headerHeight / 2 + (headerHeight == 68 ? 8 : 0))
+                : CGRect(
+                  x: rect.minX * scale + origin.x, y: rect.minY * scale + origin.y + 8,
+                  width: max(140, rect.width * scale), height: 26)
               InlineNameField(
-                title: localized("Name"), text: $editor.inlineName,
-                commit: { finishRename(id) }, cancel: { editor.renaming = nil }
+                title: localized("Name"), text: $editor.inlineName, commit: { finishRename(id) },
+                cancel: { editor.renaming = nil }
               )
-              .frame(width: max(140, rect.width * editor.zoom))
-              .offset(
-                x: rect.minX * editor.zoom + editor.offset.width,
-                y: rect.minY * editor.zoom + editor.offset.height + 8
-              )
+              .frame(width: input.width).offset(x: input.minX, y: input.minY)
             }
           }
           .onChange(of: editor.selection) {

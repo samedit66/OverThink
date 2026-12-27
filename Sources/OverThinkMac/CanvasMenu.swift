@@ -70,16 +70,21 @@ extension Board {
             section.kind == .operation
             ? "Add Method…" : section.kind == .literal ? "Add Literal…" : "Add Field…"
           add(title) {
-            editor.properties = .newMember(id, section.kind)
+            if !editor.startSection(id, kind: section.kind) {
+              editor.properties = .newMember(id, section.kind)
+            }
           }
           if let row = section.member(at: p) {
             if section.kind != .literal {
-              add("Edit Signature…") { editor.properties = .signature(row) }
+              add("Edit Signature…") { editor.startSection(id, kind: section.kind, at: p) }
             }
             add("Properties…") { editor.properties = .member(row) }
           }
         } else {
-          add("Rename…") { editor.action = "Rename" }
+          add("Rename…") {
+            editor.inlineName = editor.selectedName
+            editor.renaming = id
+          }
           add("Properties…") { editor.properties = .element(id) }
         }
         if editor.diagram?.type == .class {

@@ -227,3 +227,28 @@ import Testing
     diagram: project.diagrams[0].id)
   #expect(editor.diagram?.relations.count == 1)
 }
+
+@MainActor @Test func classTitleAndAppendStayInsideCard() throws {
+  let editor = Editor()
+  defer { editor.discardProject() }
+  let base = try Project.empty().addingDiagram("One", kind: .class)
+  let project = try base.adding("Invoice", kind: "class", in: base.diagrams[0].id, at: .zero)
+  let id = try #require(project.diagrams[0].nodes.first?.elementId)
+  editor.reset(try project.addingMembers("-id: UUID\n+pay()", to: id), file: nil)
+  let frame = try #require(editor.preview?.frames[id])
+  for scale: CGFloat in [0.8, 1, 2] {
+    let input = CreationOverlay.classField(
+      frame: frame, origin: CGPoint(x: 40, y: 20), scale: scale,
+      viewport: CGSize(width: 900, height: 600), centerY: 25)
+    #expect(input.minX >= 40 + 30 * scale)
+    #expect(input.maxX < 40 + frame.width * scale)
+    #expect(input.midY == 20 + 25 * scale)
+  }
+  for kind in [Member.Kind.attribute, .operation] {
+    #expect(editor.startSection(id, kind: kind))
+    let edit = try #require(editor.sectionEdit)
+    #expect(edit.initialText == edit.original + "\n")
+    #expect(edit.cursor == edit.initialText.endIndex)
+    #expect(editor.properties == nil)
+  }
+}
