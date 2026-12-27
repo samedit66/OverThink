@@ -266,3 +266,50 @@ import Testing
     #expect(frame.width >= measure(label, 18, true) + 61)
   }
 }
+
+@Test func classArrowTypeIsChosenAfterCreation() throws {
+  var project = try Project.empty().addingDiagram("One", kind: .class).addingDiagram(
+    "Two", kind: .class)
+  let a = project.diagrams[0].id
+  let b = project.diagrams[1].id
+  for sheet in [a, b] {
+    project = try project.adding("Customer", kind: "class", in: sheet)
+      .adding("Order", kind: "class", in: sheet)
+  }
+  let nodes = project.diagrams[0].nodes
+  for sheet in [a, b, b] {
+    project = try project.addingClassArrow(
+      from: nodes[0].elementId, to: nodes[1].elementId, in: sheet)
+  }
+  #expect(Set(project.diagrams.flatMap(\.relations)).count == 3)
+  let id = try #require(project.diagrams[1].relations.last)
+  project = try project.changingRoute(id, in: b) {
+    $0.source = Anchor(.right)
+    $0.target = Anchor(.left)
+    $0.routing = .straight
+  }.captioning(id, in: b, title: "orders")
+  for kind in Relation.Kind.allCases {
+    project = try project.changingClassArrow(id, in: b) {
+      $0.kind = kind
+      $0.fromEnd = .empty()
+      $0.fromEnd?.role = "owner"
+      $0.setMultiplicity("1", source: true)
+      $0.setMultiplicity("0..*", source: false)
+    }
+    #expect(project.relations[id]?.kind == kind)
+    #expect(
+      project.document.model.relations.dropLast().allSatisfy { $0.kind == .directedAssociation })
+  }
+  project = try project.reconnecting(
+    id, in: b, from: nodes[1].elementId, to: nodes[0].elementId, reverse: true)
+  #expect(project.relations[id]?.fromEnd?.multiplicity == "0..*")
+  #expect(project.relations[id]?.toEnd?.role == "owner")
+  #expect(project.diagrams[1].route(id).source?.side == .left)
+  #expect(project.diagrams[1].route(id).label?.title == "orders")
+  project = try project.changingClassArrow(id, in: b) {
+    $0.setMultiplicity(nil, source: true)
+    $0.setMultiplicity(nil, source: false)
+  }
+  #expect(project.relations[id]?.fromEnd == nil)
+  #expect(project.relations[id]?.toEnd?.role == "owner")
+}

@@ -28,9 +28,14 @@ extension Editor {
     label: String = "", destination: EventDestination = .end,
     operation: UUID? = nil
   ) throws {
-    let next = try project.connecting(
-      from, to, kind: kind, label: label, in: diagram,
-      destination: destination, operation: operation)
+    let next: Project
+    if kind == Relation.Kind.directedAssociation.rawValue {
+      next = try project.addingClassArrow(from: from, to: to, in: diagram)
+    } else {
+      next = try project.connecting(
+        from, to, kind: kind, label: label, in: diagram,
+        destination: destination, operation: operation)
+    }
     guard let view = next.diagrams.first(where: { $0.id == diagram }), view.type != .sequence,
       let id = view.relations.last
     else { return try apply(next) }
