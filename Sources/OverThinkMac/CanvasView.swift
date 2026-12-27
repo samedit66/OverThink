@@ -157,7 +157,13 @@ final class Board: NSView {
     for id in marqueeIDs ?? state.selection {
       guard let frame = preview?.frames[id] ?? preview?.noteFrames[id] else { continue }
       c.setStrokeColor(NSColor(Brand.violet).cgColor)
-      c.stroke(frame.insetBy(dx: -4, dy: -4), width: 2 / state.zoom)
+      if state.editor.diagram?.type == .class && preview?.frames[id] != nil {
+        c.setLineWidth(2.6 / state.zoom)
+        c.addPath(CGPath(roundedRect: frame, cornerWidth: 10, cornerHeight: 10, transform: nil))
+        c.strokePath()
+      } else {
+        c.stroke(frame.insetBy(dx: -4, dy: -4), width: 2 / state.zoom)
+      }
     }
     drawMarkers(c, state: state)
   }

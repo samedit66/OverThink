@@ -81,40 +81,46 @@ struct ToolInset: ViewModifier {
   let editor: Editor
   @AppStorage("toolPosition") var position = ToolPosition.top
   func body(content: Content) -> some View {
-    let layout =
-      position.vertical ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
-    let tools = ToolGrid(
-      editor: editor, vertical: position.vertical, canvas: canvas, dragging: $dragging
-    ).disabled(editor.readOnly)
-    layout {
-      if position == .top || position == .left { tools }
-      content
-        .onGeometryChange(for: CGRect.self) {
-          $0.frame(in: .global)
-        } action: {
-          canvas = $0
-        }
-        .overlay(alignment: .topLeading) {
-          if let dragging {
-            CreationOverlay(editor: editor, creation: dragging, dragging: true)
-              .allowsHitTesting(false).clipped()
-          }
-        }
-      if position == .bottom || position == .right { tools }
-    }
-    .overlayPreferenceValue(HoveredTool.self) { tool in
-      if let tool, dragging == nil {
-        GeometryReader { area in
-          let button = area[tool.bounds]
-          let size = area.size
-          let edge = position
-          ToolHint(title: tool.title).fixedSize()
-            .visualEffect { content, hint in
-              let offset = edge.hintOffset(for: button, hint: hint.size, in: size)
-              return content.offset(x: offset.x, y: offset.y)
-            }
-        }.allowsHitTesting(false)
+    let edge: Alignment =
+      switch position {
+      case .top: .top
+      case .bottom: .bottom
+      case .left: .leading
+      case .right: .trailing
       }
-    }
+    content
+      .onGeometryChange(for: CGRect.self) {
+        $0.frame(in: .global)
+      } action: {
+        canvas = $0
+      }
+      .overlay(alignment: .topLeading) {
+        if let dragging {
+          CreationOverlay(editor: editor, creation: dragging, dragging: true)
+            .allowsHitTesting(false).clipped()
+        }
+      }
+      .overlay(alignment: edge) {
+        if !editor.readOnly && editor.creation == nil && editor.renaming == nil
+          && editor.sectionEdit == nil && editor.captionEdit == nil
+        {
+          ToolGrid(editor: editor, vertical: position.vertical, canvas: canvas, dragging: $dragging)
+            .padding(15)
+        }
+      }
+      .overlayPreferenceValue(HoveredTool.self) { tool in
+        if let tool, dragging == nil {
+          GeometryReader { area in
+            let button = area[tool.bounds]
+            let size = area.size
+            let edge = position
+            ToolHint(title: tool.title).fixedSize()
+              .visualEffect { content, hint in
+                let offset = edge.hintOffset(for: button, hint: hint.size, in: size)
+                return content.offset(x: offset.x, y: offset.y)
+              }
+          }.allowsHitTesting(false)
+        }
+      }
   }
 }

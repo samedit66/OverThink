@@ -397,10 +397,17 @@ final class Editor {
       offset = CGSize(width: 60, height: 72)
       return
     }
-    zoom = min(
-      1, max(100, viewport.width - 32) / max(1, b.width),
-      max(100, viewport.height - 76) / max(1, b.height))
-    offset = CGSize(width: 16 - b.minX * zoom, height: 16 - b.minY * zoom)
+    let tool =
+      ToolPosition(rawValue: UserDefaults.standard.string(forKey: "toolPosition") ?? "") ?? .top
+    let inset: CGFloat = viewOnly || readOnly ? 0 : 48
+    let left: CGFloat = tool == .left ? inset : 0
+    let top: CGFloat = tool == .top ? inset : 0
+    let width = max(100, viewport.width - 32 - (tool.vertical ? inset : 0))
+    let height = max(100, viewport.height - 32 - (tool.vertical ? 0 : inset))
+    zoom = min(1, width / max(1, b.width), height / max(1, b.height))
+    offset = CGSize(
+      width: 16 + left + (width - b.width * zoom) / 2 - b.minX * zoom,
+      height: 16 + top + (height - b.height * zoom) / 2 - b.minY * zoom)
   }
   func canReplace() -> Bool {
     guard dirty else { return true }

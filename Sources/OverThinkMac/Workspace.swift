@@ -133,7 +133,7 @@ struct Workspace: View {
                 }
                 Button(localized("Cancel")) { editor.connectionTool = nil }.keyboardShortcut(
                   .cancelAction)
-              }.padding(8).background(.regularMaterial, in: Capsule()).padding(8)
+              }.padding(8).background(.regularMaterial, in: Capsule()).padding(.top, 62)
             }
           }
           .onGeometryChange(for: CGSize.self) {

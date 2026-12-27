@@ -137,10 +137,11 @@ extension Board {
       context.drawPath(using: .fillStroke)
     }
     let hover = hoverPoint.flatMap { marker(at: $0, frame: frame, zoom: state.zoom) }
+    context.setStrokeColor(NSColor(Brand.paper).cgColor)
     for side in Side.allCases {
       dot(
-        OverThinkCore.Anchor(side).point(in: frame), side == hover ? 6.5 : 4.5,
-        side == hover ? blue : NSColor.white.cgColor)
+        OverThinkCore.Anchor(side).point(in: frame), side == hover ? 7 : 6,
+        side == hover ? blue : NSColor(Brand.violet).cgColor)
     }
     if editor.connectionTool == nil {
       let accent = NSColor(Brand.violet).cgColor

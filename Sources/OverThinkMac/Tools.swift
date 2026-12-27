@@ -104,62 +104,70 @@ struct ToolGrid: View {
   let canvas: CGRect
   let dragging: GestureState<Creation?>
   @State private var hovered: String?
-  private static let icons = [
-    "initial": "circle.fill", "final": "smallcircle.filled.circle", "action": "rectangle",
-    "decision": "diamond", "merge": "arrow.triangle.merge", "timeEvent": "hourglass",
-    "fork": "arrow.triangle.branch", "join": "arrow.triangle.pull",
-    "swimlane": "rectangle.split.3x1",
-    "interface": "circle",
-    "enumeration": "list.number", "package": "folder", "actor": "figure.stand", "useCase": "oval",
-    "system": "rectangle.dashed", "Note": "note.text", "database": "cylinder",
-    "queue": "square.stack", "control": "gearshape", "entity": "person.text.rectangle",
-    "boundary": "rectangle.leftthird.inset.filled",
-  ]
+
   var body: some View {
     let layout =
       vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
-    ScrollView(vertical ? .vertical : .horizontal) {
-      layout {
-        ForEach(editor.elementKinds + ["Note"], id: \.self) { kind in
-          tool(kind, active: activeElement == kind) {
-            editor.begin(kind)
-          } label: {
-            if kind == "class" {
-              VStack(spacing: 4) {
-                Rectangle().frame(height: 1)
-                Rectangle().frame(height: 1)
-              }.frame(width: 19, height: 17).overlay(
-                RoundedRectangle(cornerRadius: 2).stroke(lineWidth: 1.4))
-            } else {
-              Image(systemName: Self.icons[kind] ?? "rectangle")
-            }
-          }.simultaneousGesture(
-            DragGesture(minimumDistance: 5, coordinateSpace: .global)
-              .updating(dragging) { value, draft, _ in
-                draft = dropPoint(value.location).map { Creation(kind: kind, point: $0, size: nil) }
-              }
-              .onEnded { value in
-                if let point = dropPoint(value.location) { editor.begin(kind, at: point) }
-              })
+    let kind = editor.defaultElement
+    let link = editor.connectionKinds.first ?? "association"
+    layout {
+      tool(kind, active: activeElement != nil) {
+        if activeElement == nil {
+          editor.begin(kind)
+        } else {
+          editor.placement = nil
+          editor.creation = nil
         }
-        Rectangle().fill(.separator).frame(width: vertical ? 24 : 1, height: vertical ? 1 : 24)
-          .padding(4)
-        ForEach(editor.connectionKinds, id: \.self) { kind in
-          tool(kind, active: editor.connectionTool == kind) {
-            editor.connectionTool = kind
-          } label: {
-            LinkIcon(kind: kind)
+      } label: {
+        Image(systemName: "rectangle.split.1x2")
+      }
+      .contextMenu {
+        ForEach(editor.elementKinds + ["Note"], id: \.self) { value in
+          Button(localized(value)) { editor.begin(value) }
+        }
+      }
+      .help("Добавить элемент · другие типы по правому щелчку")
+      .simultaneousGesture(
+        DragGesture(minimumDistance: 5, coordinateSpace: .global)
+          .updating(dragging) { value, draft, _ in
+            draft = dropPoint(value.location).map { Creation(kind: kind, point: $0, size: nil) }
           }
+          .onEnded { value in
+            if let point = dropPoint(value.location) { editor.begin(kind, at: point) }
+          })
+      tool(link, active: editor.connectionTool != nil) {
+        editor.connectionTool = editor.connectionTool == nil ? link : nil
+      } label: {
+        Image(systemName: "arrow.up.right")
+      }
+      .contextMenu {
+        ForEach(editor.connectionKinds, id: \.self) { value in
+          Button(localized(value)) { editor.connectionTool = value }
         }
-      }.padding(5)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 11))
-        .overlay { RoundedRectangle(cornerRadius: 11).stroke(.separator, lineWidth: 0.5) }
-        .padding(3)
-    }.defaultScrollAnchor(.center, for: .alignment).scrollBounceBehavior(.basedOnSize)
-      .frame(width: vertical ? 50 : nil, height: vertical ? nil : 50)
-      .background(Brand.canvas)
+      }.help("Соединить · другие связи по правому щелчку")
+      tool("Комментарий", active: false) {
+        if editor.library != nil {
+          if let target = editor.selection ?? editor.selectedNote ?? editor.selectedConnection
+            ?? editor.current
+          {
+            editor.openComment(target)
+          }
+        } else {
+          editor.begin("Note")
+        }
+      } label: {
+        Image(systemName: "text.bubble")
+      }
+      .accessibilityLabel(editor.library == nil ? "Заметка" : "Комментарий")
+      tool(localized("Undo"), active: false) {
+        editor.undoManager?.undo()
+      } label: {
+        Image(systemName: "arrow.uturn.backward")
+      }
+    }.padding(4).background(Brand.paper, in: RoundedRectangle(cornerRadius: 11))
+      .overlay { RoundedRectangle(cornerRadius: 11).stroke(Brand.line) }
+      .shadow(color: .black.opacity(0.08), radius: 8, y: 4)
       .onChange(of: editor.current) { hovered = nil }
-      .onChange(of: vertical) { hovered = nil }
   }
 
   private func dropPoint(_ location: CGPoint) -> CGPoint? {
@@ -181,65 +189,27 @@ struct ToolGrid: View {
       hovered = nil
       action()
     } label: {
-      label().font(.system(size: 17)).frame(width: 32, height: 32)
+      label().font(.system(size: 15)).frame(width: vertical ? 32 : 40, height: vertical ? 40 : 32)
         .background(
           Brand.violet.opacity(active || hovered == kind ? 0.2 : 0),
           in: RoundedRectangle(cornerRadius: 6)
         )
         .contentShape(Rectangle())
-    }.buttonStyle(.plain).foregroundStyle(active ? Brand.violet : Color.primary)
+    }.buttonStyle(.plain).foregroundStyle(active ? Brand.violet : Brand.ink)
       .onHover { inside in
         if inside { hovered = kind } else if hovered == kind { hovered = nil }
       }
       .anchorPreference(key: HoveredTool.self, value: .bounds) { bounds in
-        hovered == kind ? HoveredTool(title: localized(kind), bounds: bounds) : nil
+        hovered == kind
+          ? HoveredTool(
+            title: kind == editor.defaultElement
+              ? "Добавить · правый щелчок для выбора типа"
+              : kind == editor.connectionKinds.first
+                ? "Соединить · правый щелчок для выбора связи"
+                : kind == "Комментарий" && editor.library == nil ? "Заметка" : localized(kind),
+            bounds: bounds) : nil
       }
       .accessibilityLabel(localized(kind))
       .accessibilityAddTraits(active ? .isSelected : [])
-  }
-}
-
-private struct LinkIcon: View {
-  let kind: String
-  var body: some View {
-    switch kind {
-    case "self": Image(systemName: "arrow.uturn.backward")
-    case "activate": Image(systemName: "rectangle.portrait")
-    case "deactivate": Image(systemName: "rectangle.portrait.slash")
-    case "create": Image(systemName: "plus.rectangle")
-    case "destroy": Image(systemName: "xmark")
-    case "note": Image(systemName: "text.bubble")
-    default:
-      Canvas { context, _ in
-        let diamond = ["aggregation", "composition"].contains(kind)
-        let triangle = ["generalization", "realization", "synchronous"].contains(kind)
-        let dashed = ["realization", "dependency", "include", "extend", "reply"].contains(kind)
-        let line = Path { p in
-          p.move(to: CGPoint(x: diamond ? 11 : 1, y: 8))
-          p.addLine(to: CGPoint(x: triangle ? 17 : 25, y: 8))
-        }
-        context.stroke(
-          line, with: .foreground, style: StrokeStyle(lineWidth: 1.5, dash: dashed ? [4, 2] : []))
-        guard kind != "association" else { return }
-        let head = Path { p in
-          if diamond {
-            p.addLines([
-              CGPoint(x: 1, y: 8), CGPoint(x: 6, y: 4), CGPoint(x: 11, y: 8), CGPoint(x: 6, y: 12),
-            ])
-          } else {
-            p.addLines([CGPoint(x: 17, y: 3), CGPoint(x: 25, y: 8), CGPoint(x: 17, y: 13)])
-          }
-          if triangle || diamond { p.closeSubpath() }
-        }
-        if kind == "composition" || kind == "synchronous" { context.fill(head, with: .foreground) }
-        context.stroke(head, with: .foreground, lineWidth: 1.4)
-      }.frame(width: 27, height: 16)
-        .overlay(alignment: .topLeading) {
-          if kind == "include" || kind == "extend" {
-            Text(kind == "include" ? "inc" : "ext").font(.system(size: 9, weight: .medium)).offset(
-              y: -5)
-          }
-        }
-    }
   }
 }
