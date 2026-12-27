@@ -50,13 +50,16 @@ extension Board {
     if !editor.readOnly {
       if let id = note(at: p) {
         comment(id, in: menu)
-        add("Edit Note…") { editor.properties = .note(id) }
+        add("Edit Note…") { editor.startNote(id) }
       } else if editor.diagram?.type == .sequence,
         let message = state.preview?.relations(at: p, tolerance: 5 / state.zoom).first
           ?? state.preview?.messageFrames.first(where: { $0.value.contains(p) })?.key
       {
 
         comment(message, in: menu)
+        if editor.diagram?.noteText(message) != nil {
+          add("Edit Note…") { editor.startNote(message) }
+        }
         add("Properties…") { editor.properties = .event(message) }
         add("Move To…") {
           editor.event = message

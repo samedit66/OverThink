@@ -194,6 +194,7 @@ final class Editor {
       editingStyle = nil
       selectedConnection = nil
       selectedNote = nil
+      noteEdit = nil
     }
   }
   var selectedConnection: UUID? {
@@ -202,6 +203,7 @@ final class Editor {
   var captionEdit: CaptionEdit?
   var editingDiagram: DiagramEdit?
   var canvasPalette: OverThinkCore.Preview.Palette = .editor
+  var noteEdit: NoteEdit?
   var sectionEdit: SectionEdit?
   var creation: Creation?
   var selectedNote: UUID?
@@ -483,7 +485,8 @@ final class Editor {
     }
   }
   func refresh() {
-    guard let file, !dirty, sectionEdit == nil, action == nil, properties == nil, renaming == nil,
+    guard let file, !dirty, noteEdit == nil, sectionEdit == nil, action == nil, properties == nil,
+      renaming == nil,
       editingDiagram == nil
     else { return }
     locked = file.isLocked

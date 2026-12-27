@@ -73,7 +73,7 @@ extension Board {
   ) {
     guard let preview = state.preview, let diagram = state.editor.diagram else { return }
     if diagram.type == .sequence && double {
-      state.editor.properties = .event(id)
+      if !state.editor.startNote(id) { state.editor.properties = .event(id) }
       return
     }
     let target = handle ?? preview.arrowHandle(id, at: p, tolerance: 7 / state.zoom)

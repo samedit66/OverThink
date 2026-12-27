@@ -84,7 +84,12 @@ struct Workspace: View {
             }
           }
           .overlay(alignment: .topLeading) {
-            if let draft = editor.captionEdit, !editor.readOnly {
+            if let draft = editor.noteEdit,
+              let rect = editor.preview?.noteFrames[draft.id]
+                ?? editor.preview?.messageFrames[draft.id]
+            {
+              NoteOverlay(editor: editor, draft: draft, rect: rect).id(draft.id)
+            } else if let draft = editor.captionEdit, !editor.readOnly {
               let x = draft.center.x * editor.zoom + editor.offset.width
               let y = draft.center.y * editor.zoom + editor.offset.height
               InlineNameField(

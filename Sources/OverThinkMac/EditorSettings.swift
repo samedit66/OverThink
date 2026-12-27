@@ -102,7 +102,7 @@ struct ToolInset: ViewModifier {
       }
       .overlay(alignment: edge) {
         if !editor.readOnly && editor.creation == nil && editor.renaming == nil
-          && editor.sectionEdit == nil && editor.captionEdit == nil
+          && editor.noteEdit == nil && editor.sectionEdit == nil && editor.captionEdit == nil
         {
           ToolGrid(editor: editor, vertical: position.vertical, canvas: canvas, dragging: $dragging)
             .padding(15)

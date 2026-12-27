@@ -252,3 +252,30 @@ import Testing
     #expect(editor.properties == nil)
   }
 }
+
+@MainActor @Test func inlineNoteKeepsAnchorAndRejectsStaleDrafts() throws {
+  let editor = Editor()
+  defer { editor.discardProject() }
+  for type in [Diagram.Kind.class, .activity, .useCase, .sequence] {
+    let base = try Project.empty().addingDiagram("Test", kind: type)
+    let diagram = base.diagrams[0].id
+    editor.reset(base, file: nil)
+    let project = try base.adding("Owner", kind: editor.defaultElement, in: diagram)
+    let owner = try #require(project.elements(in: project.diagrams[0]).first?.id)
+    let value = try project.addingNote("Before", in: diagram, anchor: owner)
+    editor.reset(value, file: nil)
+    let note = try #require(editor.diagram?.notes?.first)
+    #expect(editor.startNote(note.id))
+    let draft = try #require(editor.noteEdit)
+    #expect(throws: ProjectError.self) { try editor.saveNote(draft, text: " ") }
+    try editor.saveNote(draft, text: "One\nTwo")
+    #expect(editor.diagram?.noteText(note.id) == "One\nTwo")
+    #expect(editor.diagram?.notes?.first?.anchorId == owner)
+    #expect(editor.noteEdit == nil && editor.properties == nil)
+    #expect(editor.startNote(note.id))
+    let stale = try #require(editor.noteEdit)
+    try editor.apply(value)
+    #expect(throws: ProjectError.self) { try editor.saveNote(stale, text: "Lost") }
+    #expect(editor.diagram?.noteText(note.id) == "Before")
+  }
+}

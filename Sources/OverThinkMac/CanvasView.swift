@@ -291,7 +291,7 @@ final class Board: NSView {
       editor.selectObjects([noteID])
       guard !editor.readOnly else { return }
       if e.clickCount == 2 {
-        editor.properties = .note(noteID)
+        editor.startNote(noteID)
       } else {
         beginMove(noteID, at: p, editor: editor)
       }
@@ -348,7 +348,12 @@ final class Board: NSView {
     guard !editor.readOnly else { return }
     if hit == nil { editor.selection = nil }
     if let message = state.preview?.messageFrames.first(where: { $0.value.contains(p) }) {
-      if e.clickCount == 2 { editor.properties = .event(message.key) } else { moving = message.key }
+      editor.selectedConnection = message.key
+      if e.clickCount == 2 {
+        if !editor.startNote(message.key) { editor.properties = .event(message.key) }
+      } else {
+        moving = message.key
+      }
       return
     }
     guard let hit else {
