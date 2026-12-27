@@ -77,11 +77,9 @@ import Testing
         #expect(size.width <= bounds.width && size.height <= bounds.height)
         #expect((vertical ? size.width : size.height) == 40)
         if length == 1050 {
-          #expect(
-            (vertical ? size.height : size.width) >= CGFloat(
-              editor.elementKinds.count + 1
-            )
-              * 32)
+          let count = CGFloat(editor.elementKinds.count + 1)
+          let compactLength = 8 + count * 32 + (count - 1) * 2
+          #expect((vertical ? size.height : size.width) == compactLength)
         }
       }
     }

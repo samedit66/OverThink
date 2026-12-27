@@ -139,10 +139,6 @@ struct ToolGrid: View {
     .onChange(of: vertical) { hovered = nil }
   }
 
-  private var namedElements: Bool {
-    !vertical && (editor.diagram?.type == .class || editor.diagram?.type == .useCase)
-  }
-
   private var buttons: some View {
     let layout =
       vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
@@ -151,18 +147,15 @@ struct ToolGrid: View {
         tool(kind, active: activeElement == kind) {
           if activeElement == kind { editor.placement = nil } else { editor.begin(kind) }
         } label: {
-          HStack(spacing: 6) {
-            if editor.diagram?.type == .class, let type = Classifier.Kind(rawValue: kind) {
-              Text(String(kind.prefix(1)).uppercased())
-                .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
-                .frame(width: 17, height: 17)
-                .background(
-                  Color(nsColor: NSColor(rgb: ClassHeader.standard(type).rawValue)),
-                  in: RoundedRectangle(cornerRadius: 5))
-            } else {
-              Image(systemName: Self.icons[kind] ?? "rectangle")
-            }
-            if namedElements { Text(localized(kind)).font(.system(size: 12)) }
+          if editor.diagram?.type == .class, let type = Classifier.Kind(rawValue: kind) {
+            Text(String(kind.prefix(1)).uppercased())
+              .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+              .frame(width: 17, height: 17)
+              .background(
+                Color(nsColor: NSColor(rgb: ClassHeader.standard(type).rawValue)),
+                in: RoundedRectangle(cornerRadius: 5))
+          } else {
+            Image(systemName: Self.icons[kind] ?? "rectangle")
           }
         }.simultaneousGesture(
           DragGesture(minimumDistance: 5, coordinateSpace: .global)
@@ -195,9 +188,7 @@ struct ToolGrid: View {
       hovered = nil
       action()
     } label: {
-      let named = namedElements
-      label().font(.system(size: 15)).padding(.horizontal, named ? 9 : 0)
-        .frame(width: named ? nil : 32, height: 32)
+      label().font(.system(size: 15)).frame(width: 32, height: 32)
         .background(
           Brand.violet.opacity(active || hovered == kind ? 0.2 : 0),
           in: RoundedRectangle(cornerRadius: 6)
