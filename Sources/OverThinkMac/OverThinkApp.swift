@@ -63,7 +63,8 @@ struct OverThinkApp: App {
           }
         }
     }
-    .defaultSize(width: 1120, height: 720)
+    .windowStyle(.hiddenTitleBar)
+    .defaultSize(width: 1024, height: 680)
     .commands {
       CommandGroup(after: .toolbar) {
         Toggle("Точечная сетка", isOn: $showCanvasGrid)

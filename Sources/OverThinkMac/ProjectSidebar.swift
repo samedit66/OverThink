@@ -4,7 +4,7 @@ struct ProjectSidebar: View {
   @Bindable var editor: Editor
   @AppStorage("sidebarNavigationFraction") private var fraction = 0.4
 
-  @State private var expanded = false
+  @Binding var expanded: Bool
 
   var body: some View {
     GeometryReader { geometry in
@@ -14,7 +14,7 @@ struct ProjectSidebar: View {
       let limits = 145...max(145, height - 180)
       let top = min(max(height * fraction, limits.lowerBound), limits.upperBound)
       VStack(spacing: 0) {
-        if !visible || !expanded {
+        if !visible || !expanded || editor.stylesTab {
           navigation.frame(height: visible ? top : nil)
         }
         if visible && !expanded {
@@ -34,18 +34,18 @@ struct ProjectSidebar: View {
             .environment(\.compactInspector, geometry.size.width < 280)
         }
       }
-      .onChange(of: inspector.hasContent) { if !inspector.hasContent { expanded = false } }
+      .onChange(of: editor.stylesTab) { if editor.stylesTab { expanded = false } }
       .onChange(of: editor.editingDiagram) { if editor.editingDiagram != nil { expanded = false } }
     }
   }
 
   private var navigation: some View {
     VStack(spacing: 0) {
-      Picker("", selection: $editor.stylesTab) {
-        Text("Сессии").tag(false)
-        Text(localized("Styles")).tag(true)
-      }.labelsHidden().pickerStyle(.segmented).buttonSizing(.flexible).padding(8)
       if editor.stylesTab {
+        Button("Сессии", systemImage: "arrow.left") {
+          editor.stylesTab = false
+          editor.editingStyle = nil
+        }.buttonStyle(.plain).padding(10)
         ScrollView { StyleLibrary(editor: editor) }
       } else {
         SessionLibrary(editor: editor)

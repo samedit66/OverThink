@@ -6,7 +6,9 @@ struct Workspace: View {
   @Environment(\.colorScheme) var scheme
   @Environment(\.undoManager) var undo
   @AppStorage("showArrowBar") var showArrowBar = true
-  @AppStorage("sidebarWidth") private var sidebarWidth = 280.0
+  @AppStorage("workspaceSidebarWidth") private var sidebarWidth = 242.0
+  @State private var draggingWidth: CGFloat?
+  @State private var expanded = true
   @AppStorage("character") private var character = "off"
   let reviewCanvas: Editor
   private var canvas: Editor { editor.reviewing ? reviewCanvas : editor }
@@ -23,141 +25,157 @@ struct Workspace: View {
   }
 
   private var layout: some View {
-    NavigationSplitView(columnVisibility: $columns) {
-      VStack(spacing: 0) {
-        if editor.reviewing {
-          ScrollView { DiagramBrowser(editor: reviewCanvas) }.padding(9)
-        } else if editor.project == nil {
-          SessionLibrary(editor: editor)
+    HStack(spacing: 0) {
+      if columns != .detailOnly {
+        VStack(spacing: 0) {
+          if editor.reviewing {
+            ScrollView { DiagramBrowser(editor: reviewCanvas) }.padding(9)
+          } else if editor.project == nil {
+            SessionLibrary(editor: editor)
+          } else {
+            ProjectSidebar(editor: editor, expanded: $expanded)
+          }
+        }
+        .frame(width: sidebarWidth).frame(maxHeight: .infinity).background(Brand.paper)
+        Rectangle().fill(Brand.line).frame(width: 1)
+          .overlay {
+            Color.clear.frame(width: 8).contentShape(Rectangle())
+              .onHover { if $0 { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() } }
+              .gesture(
+                DragGesture(coordinateSpace: .global).onChanged { drag in
+                  if draggingWidth == nil { draggingWidth = sidebarWidth }
+                  sidebarWidth = min(
+                    440, max(225, (draggingWidth ?? sidebarWidth) + drag.translation.width))
+                }.onEnded { _ in draggingWidth = nil })
+          }.zIndex(1)
+      }
+      Group {
+        if editor.showProposals, let library = editor.library {
+          SessionReview(
+            editor: editor, discussion: editor.discussion, item: library, canvas: reviewCanvas
+          ).id(library.id)
+        } else if editor.diagram == nil {
+          Welcome(editor: editor).overlay { Snowfall() }
         } else {
-          ProjectSidebar(editor: editor)
-        }
-      }
-      .onGeometryChange(for: CGFloat.self) {
-        $0.size.width
-      } action: { width in
-        if (225...440).contains(width) { sidebarWidth = width }
-      }
-      .navigationSplitViewColumnWidth(min: 225, ideal: sidebarWidth, max: 440)
-    } detail: {
-      if editor.showProposals, let library = editor.library {
-        SessionReview(
-          editor: editor, discussion: editor.discussion, item: library, canvas: reviewCanvas
-        ).id(library.id)
-      } else if editor.diagram == nil {
-        Welcome(editor: editor).overlay { Snowfall() }
-      } else {
-        SectionCanvas(
-          editor: editor, growth: editor.sectionEdit?.growth ?? 0
-        )
-        .background { CanvasGrid(editor: editor) }.background(Brand.canvas)
-        .overlay(alignment: .topLeading) {
-          if showArrowBar, editor.captionEdit == nil, !editor.readOnly,
-            let id = editor.selectedConnection,
-            let view = editor.diagram, let appearance = view.appearance(id),
-            let points = editor.preview?.connectionPoints(id), !points.isEmpty
-          {
-            let a = points[(points.count - 1) / 2]
-            let b = points[points.count / 2]
-            let p = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
-            ArrowBar(editor: editor, id: id, diagram: view, value: appearance)
+          SectionCanvas(
+            editor: editor, growth: editor.sectionEdit?.growth ?? 0
+          )
+          .background { CanvasGrid(editor: editor) }.background(Brand.canvas)
+          .overlay(alignment: .topLeading) {
+            if showArrowBar, editor.captionEdit == nil, !editor.readOnly,
+              let id = editor.selectedConnection,
+              let view = editor.diagram, let appearance = view.appearance(id),
+              let points = editor.preview?.connectionPoints(id), !points.isEmpty
+            {
+              let a = points[(points.count - 1) / 2]
+              let b = points[points.count / 2]
+              let p = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+              ArrowBar(editor: editor, id: id, diagram: view, value: appearance)
+                .offset(
+                  x: max(
+                    8,
+                    min(editor.viewport.width - 310, p.x * editor.zoom + editor.offset.width - 151)
+                  ),
+                  y: max(
+                    8,
+                    min(editor.viewport.height - 100, p.y * editor.zoom + editor.offset.height - 65)
+                  ))
+            }
+          }
+          .overlay(alignment: .topLeading) {
+            if let draft = editor.captionEdit, !editor.readOnly {
+              let x = draft.center.x * editor.zoom + editor.offset.width
+              let y = draft.center.y * editor.zoom + editor.offset.height
+              InlineNameField(
+                title: localized("Label"),
+                text: Binding(
+                  get: { editor.captionEdit?.text ?? "" },
+                  set: { editor.captionEdit?.text = $0 }),
+                commit: { editor.finishCaption(draft.id) }, cancel: { editor.captionEdit = nil }
+              )
+              .id(draft.id)
+              .frame(width: 200)
               .offset(
-                x: max(
-                  8,
-                  min(editor.viewport.width - 310, p.x * editor.zoom + editor.offset.width - 151)
-                ),
-                y: max(
-                  8,
-                  min(editor.viewport.height - 100, p.y * editor.zoom + editor.offset.height - 65)
-                ))
+                x: max(0, min(editor.viewport.width - 202, x - 100)),
+                y: max(0, min(editor.viewport.height - 32, y - 12)))
+            } else if let creation = editor.creation {
+              CreationOverlay(editor: editor, creation: creation)
+            }
           }
-        }
-        .overlay(alignment: .topLeading) {
-          if let draft = editor.captionEdit, !editor.readOnly {
-            let x = draft.center.x * editor.zoom + editor.offset.width
-            let y = draft.center.y * editor.zoom + editor.offset.height
-            InlineNameField(
-              title: localized("Label"),
-              text: Binding(
-                get: { editor.captionEdit?.text ?? "" },
-                set: { editor.captionEdit?.text = $0 }),
-              commit: { editor.finishCaption(draft.id) }, cancel: { editor.captionEdit = nil }
-            )
-            .id(draft.id)
-            .frame(width: 200)
-            .offset(
-              x: max(0, min(editor.viewport.width - 202, x - 100)),
-              y: max(0, min(editor.viewport.height - 32, y - 12)))
-          } else if let creation = editor.creation {
-            CreationOverlay(editor: editor, creation: creation)
-          }
-        }
 
-        .overlay(alignment: .topLeading) {
-          if let id = editor.renaming,
-            let rect = editor.preview?.frames[id]
-              ?? editor.diagram?.containers?.first(where: { $0.id == id })?.rect
-          {
-            InlineNameField(
-              title: localized("Name"), text: $editor.inlineName,
-              commit: { finishRename(id) }, cancel: { editor.renaming = nil }
-            )
-            .frame(width: max(140, rect.width * editor.zoom))
-            .offset(
-              x: rect.minX * editor.zoom + editor.offset.width,
-              y: rect.minY * editor.zoom + editor.offset.height + 8
-            )
+          .overlay(alignment: .topLeading) {
+            if let id = editor.renaming,
+              let rect = editor.preview?.frames[id]
+                ?? editor.diagram?.containers?.first(where: { $0.id == id })?.rect
+            {
+              InlineNameField(
+                title: localized("Name"), text: $editor.inlineName,
+                commit: { finishRename(id) }, cancel: { editor.renaming = nil }
+              )
+              .frame(width: max(140, rect.width * editor.zoom))
+              .offset(
+                x: rect.minX * editor.zoom + editor.offset.width,
+                y: rect.minY * editor.zoom + editor.offset.height + 8
+              )
+            }
           }
-        }
-        .onChange(of: editor.selection) {
-          if editor.selection != editor.renaming { editor.renaming = nil }
-        }
-        .overlay(alignment: .top) {
-          if editor.placement != nil || editor.connectionTool != nil, !editor.readOnly {
-            HStack {
-              if let kind = editor.connectionTool {
-                Text(localized(kind))
-                Text(editor.connectionPrompt)
-              } else {
-                Text(localized("Click the canvas to place the element"))
-              }
-              Button(localized("Cancel")) { editor.connectionTool = nil }.keyboardShortcut(
-                .cancelAction)
-            }.padding(8).background(.regularMaterial, in: Capsule()).padding(8)
+          .onChange(of: editor.selection) {
+            if editor.selection != editor.renaming { editor.renaming = nil }
           }
-        }
-        .onGeometryChange(for: CGSize.self) {
-          $0.size
-        } action: { size in
-          editor.viewport = size
-          // Only the first measurement replaces the provisional size used on open.
-          // Resizing the window or sidebar must preserve the user's pan and zoom.
-          // AppKit proposes a tiny nonzero size before the split view lays out its columns.
-          if !measuredCanvas, size.width >= 300, size.height >= 240 {
-            measuredCanvas = true
-            if !editor.restoredViewport { editor.fit() }
+          .overlay(alignment: .top) {
+            if editor.placement != nil || editor.connectionTool != nil, !editor.readOnly {
+              HStack {
+                if let kind = editor.connectionTool {
+                  Text(localized(kind))
+                  Text(editor.connectionPrompt)
+                } else {
+                  Text(localized("Click the canvas to place the element"))
+                }
+                Button(localized("Cancel")) { editor.connectionTool = nil }.keyboardShortcut(
+                  .cancelAction)
+              }.padding(8).background(.regularMaterial, in: Capsule()).padding(8)
+            }
           }
-        }
-        .onDisappear { measuredCanvas = false }
-        .overlay {
-          switch character {
-          case "alina": Companion<AlinaPose>(editor: editor)
-          case "litovkin": Companion<LitovkinPose>(editor: editor)
-          default: EmptyView()
+          .onGeometryChange(for: CGSize.self) {
+            $0.size
+          } action: { size in
+            editor.viewport = size
+            // Only the first measurement replaces the provisional size used on open.
+            // Resizing the window or sidebar must preserve the user's pan and zoom.
+            // AppKit proposes a tiny nonzero size before the split view lays out its columns.
+            if !measuredCanvas, size.width >= 300, size.height >= 240 {
+              measuredCanvas = true
+              if !editor.restoredViewport { editor.fit() }
+            }
           }
+          .onDisappear { measuredCanvas = false }
+          .overlay {
+            switch character {
+            case "alina": Companion<AlinaPose>(editor: editor)
+            case "litovkin": Companion<LitovkinPose>(editor: editor)
+            default: EmptyView()
+            }
+          }
+          .modifier(ToolInset(editor: editor))
         }
-        .safeAreaInset(edge: .bottom) {
-          WorkspaceStatusBar(editor: editor)
-        }
-        .modifier(ToolInset(editor: editor))
-      }
+      }.frame(maxWidth: .infinity, maxHeight: .infinity)
     }
   }
 
   private var workspace: some View {
     @Bindable var active = canvas
     return
-      layout
+      VStack(spacing: 0) {
+        WorkspaceHeader(
+          editor: editor, active: active, columns: $columns, expanded: $expanded,
+          sidebarWidth: sidebarWidth)
+        Rectangle().fill(Brand.line).frame(height: 1)
+        layout
+        if editor.diagram != nil && !editor.reviewing {
+          Rectangle().fill(Brand.line).frame(height: 1)
+          WorkspaceStatusBar(editor: editor)
+        }
+      }.ignoresSafeArea(.container, edges: .top).background(Brand.paper)
       .onChange(of: scheme, initial: true) {
         editor.canvasPalette = scheme == .dark ? .dark : .editor
         editor.rebuild()
@@ -169,21 +187,6 @@ struct Workspace: View {
             ?? "OverThink", active.diagram?.name,
         ].compactMap { $0 }.joined(separator: " / ")
       )
-      .toolbar {
-        if editor.project != nil {
-          ReviewButton(editor: editor)
-          Button(localized("Export"), systemImage: "square.and.arrow.up") {
-            active.showExportOptions.toggle()
-          }
-          .help(localized("Export"))
-          .disabled(active.preview == nil)
-          .popover(isPresented: $active.showExportOptions) {
-            ExportPopover(editor: active)
-              .background(Color(nsColor: .windowBackgroundColor))
-              .preferredColorScheme(scheme)
-          }
-        }
-      }
   }
 
   var body: some View {

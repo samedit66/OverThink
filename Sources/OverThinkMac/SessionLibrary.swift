@@ -93,20 +93,23 @@ struct SessionLibrary: View {
   var body: some View {
     VStack(spacing: 6) {
       HStack {
-        TextField("Поиск сессий", text: $search).textFieldStyle(.roundedBorder)
-        Button("Архив", systemImage: "archivebox") { archived.toggle() }
-          .foregroundStyle(archived ? Brand.violet : Color.secondary)
-          .help(archived ? "К активным сессиям" : "Архив")
-        Button("Новая сессия", systemImage: "plus") { editor.newSession() }.help("Новая сессия")
-        Menu("Файлы", systemImage: "ellipsis.circle") {
+        Image(systemName: "magnifyingglass").foregroundStyle(Brand.sub)
+        TextField("Поиск", text: $search).textFieldStyle(.plain)
+      }.padding(.horizontal, 9).frame(height: 34).background(
+        Brand.paper, in: RoundedRectangle(cornerRadius: 7)
+      )
+      .overlay { RoundedRectangle(cornerRadius: 7).stroke(Brand.line) }
+      HStack {
+        Text(archived ? "Архив" : "Сессии").font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(Brand.sub)
+        Spacer()
+        Menu("Файлы", systemImage: "ellipsis") {
           Button(localized("Open…")) { editor.choose() }
           Button("Импортировать в сессию…") { editor.choose(importing: true) }
+          if editor.project != nil { Button(localized("Styles")) { editor.stylesTab = true } }
         }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-      }.labelStyle(.iconOnly).buttonStyle(.plain)
-      if archived {
-        Button("К активным сессиям", systemImage: "chevron.left") { archived = false }
-          .buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .leading)
-      }
+        Button("Новая сессия", systemImage: "plus") { editor.newSession() }.help("Новая сессия")
+      }.labelStyle(.iconOnly).buttonStyle(.plain).frame(height: 30).padding(.horizontal, 6)
       ScrollViewReader { reader in
         ScrollView {
           VStack(alignment: .leading, spacing: 2) {
@@ -137,7 +140,15 @@ struct SessionLibrary: View {
         .onChange(of: editor.library?.id, initial: true) { revealCurrent() }
         .onChange(of: editor.library?.archived) { revealCurrent() }
       }
-    }.padding(.horizontal, 9).padding(.bottom, 6).confirmationDialog(
+      Divider()
+      Button(
+        archived ? "К активным сессиям" : "Архив",
+        systemImage: archived ? "arrow.left" : "archivebox"
+      ) { archived.toggle() }
+      .buttonStyle(.plain).foregroundStyle(Brand.sub).frame(
+        maxWidth: .infinity, alignment: .leading
+      ).padding(6)
+    }.padding(12).background(Brand.side).confirmationDialog(
       "Чат Orca", isPresented: Binding(get: { binding != nil }, set: { if !$0 { binding = nil } }),
       presenting: binding
     ) { item in

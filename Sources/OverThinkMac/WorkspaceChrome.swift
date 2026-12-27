@@ -5,18 +5,23 @@ enum Brand {
   @MainActor static let mark =
     appResources.url(forResource: "Mark", withExtension: "png")
     .flatMap { NSImage(contentsOf: $0) } ?? NSApp.applicationIconImage!
-  static let canvas = Color(
-    nsColor: NSColor(name: nil) { appearance in
-      appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        ? NSColor(srgbRed: 0.094, green: 0.094, blue: 0.106, alpha: 1)
-        : NSColor(srgbRed: 0.98, green: 0.98, blue: 0.99, alpha: 1)
-    })
-  static let violet = Color(
-    nsColor: NSColor(name: nil) { appearance in
-      appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        ? NSColor(srgbRed: 0.75, green: 0.55, blue: 1, alpha: 1)
-        : NSColor(srgbRed: 0.43, green: 0.14, blue: 0.8, alpha: 1)
-    })
+  static func adaptive(_ light: Int, _ dark: Int) -> Color {
+    Color(
+      nsColor: NSColor(name: nil) { appearance in
+        let rgb = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+        return NSColor(
+          srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+          blue: CGFloat(rgb & 255) / 255, alpha: 1)
+      })
+  }
+  static let canvas = adaptive(0xfafafc, 0x18181b)
+  static let paper = adaptive(0xffffff, 0x252529)
+  static let side = adaptive(0xf5f5f8, 0x202024)
+  static let ink = adaptive(0x24242f, 0xf4f3fa)
+  static let sub = adaptive(0x656576, 0xb2b1be)
+  static let line = adaptive(0xdfdfe7, 0x3a393f)
+  static let violet = adaptive(0x6843cc, 0xbca2ff)
+  static let wash = adaptive(0xeae4ff, 0x41355d)
 }
 
 extension View {
@@ -44,7 +49,7 @@ struct ZoomControls: View {
   let editor: Editor
 
   var body: some View {
-    HStack(spacing: 5) {
+    HStack(spacing: 18) {
       Button("Уменьшить", systemImage: "minus") { editor.zoom = max(0.1, editor.zoom / 1.2) }
         .labelStyle(.iconOnly)
       Button("\(Int((editor.zoom * 100).rounded()))%") { editor.fit() }.monospacedDigit().help(
@@ -53,7 +58,8 @@ struct ZoomControls: View {
         .labelStyle(.iconOnly)
       Button(localized("Zoom to Fit"), systemImage: "viewfinder") { editor.fit() }.labelStyle(
         .iconOnly)
-    }.controlSize(.small).fixedSize()
+    }.buttonStyle(.plain).font(.system(size: 11)).foregroundStyle(Brand.sub).controlSize(.small)
+      .fixedSize()
   }
 }
 
@@ -77,8 +83,8 @@ struct ReviewButton: View {
       editor.showProposals.toggle()
     } label: {
       HStack(spacing: 6) {
-        Image(systemName: editor.pendingCount > 0 ? "tray.full.fill" : "tray")
-        Text(title)
+        Image(systemName: "tray")
+        Text("Обсуждения")
         PendingCount(count: editor.pendingCount)
       }
     }.disabled(editor.file == nil).help(title)
@@ -98,10 +104,12 @@ struct WorkspaceStatusBar: View {
       } else if editor.dirty {
         Text(localized("Unsaved changes"))
       } else if editor.file != nil {
-        Label("Сохранено", systemImage: "checkmark")
+        Label(
+          editor.library == nil ? "Сохранено" : "Сохранено · локально", systemImage: "checkmark")
       }
       if editor.abandonedOwner != nil { Button(localized("Unlock…")) { editor.reclaim() } }
       DiagramActions(editor: editor).fixedSize()
+      Spacer(minLength: 0)
       if let warning = editor.preview?.warnings.first {
         Text(diagnostic(warning)).help(diagnostic(warning)).foregroundStyle(.orange)
       } else if let path = editor.library?.worktree {
@@ -112,7 +120,85 @@ struct WorkspaceStatusBar: View {
       }
       Spacer(minLength: 0)
       ZoomControls(editor: editor)
-    }.font(.callout).foregroundStyle(.secondary).lineLimit(1).controlSize(.small)
-      .padding(.horizontal, 12).padding(.vertical, 6).background(.bar)
+    }.font(.system(size: 11)).buttonStyle(.plain).foregroundStyle(Brand.sub).lineLimit(1)
+      .controlSize(.small)
+      .padding(.horizontal, 16).frame(height: 32).background(Brand.paper)
+  }
+}
+
+struct WorkspaceHeader: View {
+  let editor: Editor
+  @Bindable var active: Editor
+  @Binding var columns: NavigationSplitViewVisibility
+  @Binding var expanded: Bool
+  let sidebarWidth: CGFloat
+  private var inspecting: Bool {
+    !editor.reviewing && Inspector(editor: editor, expanded: $expanded).hasContent
+  }
+  var body: some View {
+    HStack(spacing: 6) {
+      HStack(spacing: 8) {
+        Image(systemName: "square.3.layers.3d").font(.system(size: 17, weight: .medium))
+          .foregroundStyle(.white)
+          .frame(width: 27, height: 27).background(
+            LinearGradient(
+              colors: [
+                Color(red: 0.57, green: 0.43, blue: 1), Color(red: 0.37, green: 0.19, blue: 0.84),
+              ], startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 8))
+        Text("OverThink").font(.system(size: 15, weight: .semibold)).tracking(-0.4)
+      }.padding(.leading, 72).frame(width: sidebarWidth - 34, alignment: .leading)
+      Button("Сессии", systemImage: "sidebar.left") {
+        if inspecting && expanded {
+          expanded = false
+          columns = .all
+        } else {
+          columns = columns == .detailOnly ? .all : .detailOnly
+        }
+      }.labelStyle(.iconOnly).frame(width: 29, height: 29).help("Сессии").keyboardShortcut(
+        "s", modifiers: [.command, .control])
+      if editor.project != nil {
+        Text(
+          editor.library?.name ?? editor.file?.url.lastPathComponent ?? editor.project?.name ?? ""
+        ).foregroundStyle(Brand.sub)
+        Text("/").foregroundStyle(Brand.sub)
+        Text(active.diagram?.name ?? "").fontWeight(.semibold).layoutPriority(1)
+      }
+      Spacer(minLength: 4)
+      if editor.project != nil {
+        ReviewButton(editor: editor).fixedSize()
+        Rectangle().fill(Brand.line).frame(width: 1, height: 18).padding(.horizontal, 6)
+        Menu {
+          Button(localized("Export")) { active.showExportOptions = true }.disabled(
+            active.preview == nil)
+          if !editor.reviewing {
+            Button(localized("Styles")) {
+              columns = .all
+              expanded = false
+              editor.stylesTab = true
+            }
+            if inspecting {
+              Button(expanded ? "Вернуть навигацию" : "Развернуть свойства") {
+                columns = .all
+                expanded.toggle()
+              }
+            }
+          }
+        } label: {
+          Image(systemName: "rectangle.split.1x2").font(.system(size: 15)).foregroundStyle(
+            Brand.violet
+          )
+          .frame(width: 29, height: 29).background(
+            Brand.wash, in: RoundedRectangle(cornerRadius: 7))
+        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(
+          "Свойства, стили и экспорт"
+        )
+        .popover(isPresented: $active.showExportOptions) {
+          ExportPopover(editor: active).frame(minWidth: 250)
+        }
+      }
+    }.buttonStyle(.plain).foregroundStyle(Brand.ink).font(.system(size: 13)).lineLimit(1)
+      .padding(.horizontal, 12).frame(height: 50).background(Brand.paper).gesture(
+        WindowDragGesture(), including: .gesture)
   }
 }
