@@ -481,3 +481,7 @@
 "Nested call" = "Вложенный вызов";
 "Delete call tree" = "Удалить вызов с вложенными вызовами";
 "Line pattern" = "Тип линии";
+"Move into package" = "Внести в пакет";
+"Move out of package" = "Вынести из пакета";
+"Keep package" = "Сохранить пакет";
+"No package" = "Без пакета";

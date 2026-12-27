@@ -109,6 +109,7 @@ struct WorkspaceStatusBar: View {
       }
       if editor.abandonedOwner != nil { Button(localized("Unlock…")) { editor.reclaim() } }
       DiagramActions(editor: editor).fixedSize()
+      PackageControl(editor: editor)
       Spacer(minLength: 0)
       if let warning = editor.preview?.warnings.first {
         Text(diagnostic(warning)).help(diagnostic(warning)).foregroundStyle(.orange)

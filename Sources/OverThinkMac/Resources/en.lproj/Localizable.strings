@@ -481,3 +481,7 @@
 "Nested call" = "Nested call";
 "Delete call tree" = "Delete call and nested calls";
 "Line pattern" = "Line pattern";
+"Move into package" = "Move into package";
+"Move out of package" = "Move out of package";
+"Keep package" = "Keep package";
+"No package" = "No package";

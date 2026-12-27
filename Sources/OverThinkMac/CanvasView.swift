@@ -187,6 +187,14 @@ final class Board: NSView {
       }
     }
     drawMarkers(c, state: state)
+    drawPackageDrop(c, state: state)
+  }
+  override func flagsChanged(with event: NSEvent) {
+    super.flagsChanged(with: event)
+    guard var move = movement, let state, state.editor.diagram?.type == .class else { return }
+    move.keepPackage = state.editor.keepPackage || event.modifierFlags.contains(.option)
+    movement = move
+    needsDisplay = true
   }
   func point(_ e: NSEvent) -> CGPoint {
     let p = convert(e.locationInWindow, from: nil)
@@ -230,7 +238,8 @@ final class Board: NSView {
       let amount: CGFloat = e.modifierFlags.contains(.shift) ? 10 : 1
       let dx: CGFloat = e.keyCode == 123 ? -amount : e.keyCode == 124 ? amount : 0
       let dy: CGFloat = e.keyCode == 126 ? -amount : e.keyCode == 125 ? amount : 0
-      let move = CanvasMove(ids, by: CGSize(width: dx, height: dy), from: preview)
+      var move = CanvasMove(ids, by: CGSize(width: dx, height: dy), from: preview)
+      move.keepPackage = editor.keepPackage || e.modifierFlags.contains(.option)
       editor.edit { try move.apply(to: $0, in: current) }
     default: super.keyDown(with: e)
     }
@@ -505,7 +514,9 @@ final class Board: NSView {
       }
       if let ghost {
         let delta = CGSize(width: ghost.minX - original.x, height: ghost.minY - original.y)
-        movement = CanvasMove(ids, by: delta, from: preview)
+        var move = CanvasMove(ids, by: delta, from: preview)
+        move.keepPackage = state.editor.keepPackage || e.modifierFlags.contains(.option)
+        movement = move
       }
       needsDisplay = true
     }
@@ -598,7 +609,8 @@ final class Board: NSView {
     {
       state.editor.linkTarget = target.key
       state.editor.action = "Connect"
-    } else if let movement {
+    } else if var movement {
+      movement.keepPackage = state.editor.keepPackage || e.modifierFlags.contains(.option)
       guard movement.delta != .zero, movement.ids == state.editor.selectedObjects else { return }
       state.editor.edit { try movement.apply(to: $0, in: diagram) }
     } else if !state.editor.group.isEmpty {

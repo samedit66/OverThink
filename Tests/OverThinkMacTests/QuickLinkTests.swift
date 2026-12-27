@@ -37,14 +37,14 @@ import Testing
     editor.discardProject()
   }
 
-  func send(_ type: NSEvent.EventType, _ p: CGPoint) throws {
+  func send(_ type: NSEvent.EventType, _ p: CGPoint, flags: NSEvent.ModifierFlags = []) throws {
     board.state = CanvasView(
       editor: editor, preview: editor.preview, selection: editor.selectedObjects,
       selectedConnection: editor.selectedConnection, zoom: 1.5, offset: .zero)
     let point = board.convert(CGPoint(x: p.x * 1.5, y: p.y * 1.5), to: nil)
     let event = try #require(
       NSEvent.mouseEvent(
-        with: type, location: point, modifierFlags: [], timestamp: 0,
+        with: type, location: point, modifierFlags: flags, timestamp: 0,
         windowNumber: 0, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
     switch type {
     case .mouseMoved: board.mouseMoved(with: event)
@@ -285,4 +285,34 @@ import Testing
   #expect(editor.preview?.containerFrames[box.id]?.minX == 40)
   #expect(editor.diagram?.nodes.first?.container == box.id)
   #expect(editor.diagram?.nodes.first?.x == 70)
+}
+
+@MainActor @Test func dragClassBetweenPackages() throws {
+  let canvas = try LinkCanvas(.class, "class", "class")
+  defer { canvas.close() }
+  let editor = canvas.editor
+  let base = try #require(editor.project)
+  let d = base.diagrams[0].id
+  let left = Container(id: UUID(), name: "Orders", x: 10, y: 10, width: 320, height: 320)
+  let right = Container(id: UUID(), name: "Billing", x: 390, y: 10, width: 320, height: 320)
+  let project = try base.framing(left, in: d).framing(right, in: d)
+  let diagram = project.diagrams[0]
+  let id = diagram.nodes[0].elementId
+  let start = CGPoint(x: 90, y: 82)
+  let end = CGPoint(x: 380, y: 96)
+  for (keep, toggle) in [(false, false), (true, false), (true, true)] {
+    editor.reset(project, file: nil)
+    editor.keepPackage = toggle
+    try canvas.send(.leftMouseDown, start)
+    try canvas.send(.leftMouseDragged, end)
+    let drop = try #require(canvas.board.movement?.packageDrop(for: id, in: diagram))
+    #expect(drop.target?.id == (toggle ? left.id : right.id))
+    if !toggle {
+      let other = try #require(editor.preview?.frames[diagram.nodes[1].elementId])
+      #expect(!drop.landing.intersects(other))
+    }
+    try canvas.send(.leftMouseUp, end, flags: keep && !toggle ? .option : [])
+    #expect(editor.diagram?.nodes.first?.container == (keep ? left.id : right.id))
+    #expect(editor.preview?.frames[id] == (keep ? drop.frame : drop.landing))
+  }
 }
