@@ -509,7 +509,10 @@ final class Editor {
               preview?.frames[$0] != nil || preview?.noteFrames[$0] != nil
                 || preview?.containerFrames[$0] != nil
             })
-          if let connection, preview?.connectionPoints(connection) != nil {
+          if let connection,
+            preview?.connectionPoints(connection) != nil
+              || preview?.messageFrames[connection] != nil
+          {
             selectedConnection = connection
           }
         }
@@ -596,7 +599,9 @@ final class Editor {
     if !group.isEmpty {
       selectObjects(group.filter { preview?.frames[$0] != nil || preview?.noteFrames[$0] != nil })
     }
-    if let selectedConnection, preview?.connectionPoints(selectedConnection) == nil {
+    if let selectedConnection, preview?.connectionPoints(selectedConnection) == nil,
+      preview?.messageFrames[selectedConnection] == nil
+    {
       self.selectedConnection = nil
     }
   }

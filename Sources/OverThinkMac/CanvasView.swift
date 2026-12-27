@@ -154,7 +154,7 @@ final class Board: NSView {
       c.fill(ghost)
       c.stroke(ghost)
     }
-    for id in marqueeIDs ?? state.selection {
+    for id in marqueeIDs ?? state.selection where id != state.editor.noteEdit?.id {
       guard let frame = preview?.frames[id] ?? preview?.noteFrames[id] else { continue }
       c.setStrokeColor(NSColor(Brand.violet).cgColor)
       if state.editor.diagram?.type == .class && preview?.frames[id] != nil {

@@ -183,15 +183,13 @@ extension Project {
       } else if view.sequence?.orderedEvents.contains(where: { $0.id == id && $0.kind == .note })
         == true
       {
-        _ = try view.sequence?.events.editEvent(id) { events, index in events[index].text = text }
+        _ = view.sequence?.events.editEvent(id) { events, index in events[index].text = text }
       } else {
         throw ProjectError("Unknown note")
       }
     }
   }
-}
 
-extension Project {
   package func anchoringNote(_ id: UUID, in diagram: UUID, to target: UUID?, preview: Preview)
     throws -> Project
   {

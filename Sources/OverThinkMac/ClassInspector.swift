@@ -6,6 +6,7 @@ struct ClassInspector: View {
   let project: Project
   let diagram: Diagram
   let item: Classifier
+  @State private var adding: Member.Kind?
 
   private var divider: some View { Rectangle().fill(Brand.line).frame(height: 1) }
 
@@ -30,7 +31,7 @@ struct ClassInspector: View {
     let addTitle = operations ? "Метод" : "Атрибут"
     let title = operations ? (rows.count > 1 ? "Методы" : "Метод") : "Атрибуты"
     let add = {
-      if !editor.startSection(item.id, kind: kind) { editor.properties = .newMember(item.id, kind) }
+      if !editor.startSection(item.id, kind: kind) { adding = kind }
     }
     HStack {
       Text(title).font(.system(size: 12, weight: .semibold))
@@ -57,6 +58,18 @@ struct ClassInspector: View {
           editor.edit { try $0.toggleMember(member.id, of: item.id, in: diagram.id) }
         }
       }
+    }
+    if adding == kind {
+      SignatureField(
+        title: operations ? "method()" : "name: Type", value: "", adding: true,
+        cancel: { adding = nil },
+        submit: { line in
+          guard let current = editor.project else { return }
+          let lines = rows.map(current.signature) + [line]
+          _ = try editor.applyMembers(
+            lines.joined(separator: "\n"), project: current, owner: item.id, operations: operations)
+          adding = nil
+        })
     }
     if !operations || rows.isEmpty {
       Button(addTitle, systemImage: "plus", action: add).font(.system(size: 12)).foregroundStyle(
@@ -117,6 +130,8 @@ struct SignatureField: View {
   let title: String
   let value: String
   var multiline = false
+  var adding = false
+  var cancel: (() -> Void)? = nil
   let submit: (String) throws -> Void
   @State private var draft: String?
   @State private var failure: String?
@@ -140,11 +155,13 @@ struct SignatureField: View {
     }
     .background { if draft != nil { CommitOnOutsideClick.validating(save) } }
     .onSubmit { if save() { focused = false } }
+    .task { if adding { focused = true } }
     .onExitCommand {
       reset()
+      cancel?()
       focused = false
     }
-    .onChange(of: focused) { if !focused { _ = save() } }
+    .onChange(of: focused) { if !focused && save() { cancel?() } }
     .onChange(of: value) { reset() }
     if let failure { Text(failure).foregroundStyle(.red).font(.caption) }
   }

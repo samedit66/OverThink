@@ -199,6 +199,7 @@ extension Scene {
           title, rect.midX, baselineY, 16, true, style?.text ?? palette.foreground,
           italic: item.kind == .abstract)
       }
+      classTitles[item.id] = shapes.last?.frame
       let spare =
         rect.height - header - extra - (edit?.growth ?? 0)
         - sections.reduce(0.0) { $0 + Compartment.height($1.rows.count) }

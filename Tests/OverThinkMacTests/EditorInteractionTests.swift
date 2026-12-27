@@ -236,13 +236,14 @@ import Testing
   let id = try #require(project.diagrams[0].nodes.first?.elementId)
   editor.reset(try project.addingMembers("-id: UUID\n+pay()", to: id), file: nil)
   let frame = try #require(editor.preview?.frames[id])
-  for scale: CGFloat in [0.8, 1, 2] {
+  for scale: CGFloat in [0.4, 0.8, 1, 2] {
     let input = CreationOverlay.classField(
       frame: frame, origin: CGPoint(x: 40, y: 20), scale: scale,
-      viewport: CGSize(width: 900, height: 600), centerY: 25)
-    #expect(input.minX >= 40 + 30 * scale)
+      viewport: CGSize(width: 900, height: 600),
+      title: try #require(editor.preview?.classTitleFrame(id)))
+    #expect(input.minX >= 40 + 40 * scale)
     #expect(input.maxX < 40 + frame.width * scale)
-    #expect(input.midY == 20 + 25 * scale)
+    #expect(abs(input.midY - (20 + 25 * scale)) <= 3 * scale)
   }
   for kind in [Member.Kind.attribute, .operation] {
     #expect(editor.startSection(id, kind: kind))
@@ -278,4 +279,22 @@ import Testing
     #expect(throws: ProjectError.self) { try editor.saveNote(stale, text: "Lost") }
     #expect(editor.diagram?.noteText(note.id) == "Before")
   }
+}
+
+@MainActor @Test func editSequenceNoteWithoutChangingParticipants() throws {
+  let editor = Editor()
+  defer { editor.discardProject() }
+  let base = try Project.empty().addingDiagram("Test", kind: .sequence)
+  let sheet = base.diagrams[0].id
+  let withOwner = try base.adding("Client", kind: "participant", in: sheet)
+  let owner = try #require(withOwner.diagrams[0].sequence?.participants.first?.id)
+  let project = try withOwner.connecting(owner, owner, kind: "note", label: "First", in: sheet)
+  editor.reset(project, file: nil)
+  let id = try #require(editor.diagram?.sequence?.orderedEvents.first?.id)
+  #expect(editor.startNote(id))
+  let draft = try #require(editor.noteEdit)
+  try editor.saveNote(draft, text: "Second")
+  #expect(editor.diagram?.noteText(id) == "Second")
+  #expect(editor.diagram?.sequence?.orderedEvents.first?.to == owner)
+  #expect(editor.selectedConnection == id)
 }

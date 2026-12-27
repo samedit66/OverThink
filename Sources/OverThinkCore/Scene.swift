@@ -202,6 +202,7 @@ enum Shape {
 struct Scene {
   var palette: Preview.Palette = .document
   var shapes: [Shape] = []
+  var classTitles: [UUID: CGRect] = [:]
   var compartments: [UUID: [Compartment]] = [:]
   var containerFrames: [UUID: CGRect] = [:]
   var noteFrames: [UUID: CGRect] = [:]

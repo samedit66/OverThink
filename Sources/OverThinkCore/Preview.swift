@@ -11,6 +11,7 @@ struct Box {
 public struct Preview {
   private var scene = Scene()
   private var drawing: [(frame: CGRect, line: CTLine?)] = []
+  package func classTitleFrame(_ id: UUID) -> CGRect? { scene.classTitles[id] }
   package var compartments: [UUID: [Compartment]] { scene.compartments }
   package var containerFrames: [UUID: CGRect] { scene.containerFrames }
   package var noteFrames: [UUID: CGRect] { scene.noteFrames }

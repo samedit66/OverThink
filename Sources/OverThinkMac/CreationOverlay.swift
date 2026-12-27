@@ -38,7 +38,7 @@ struct CreationOverlay: View {
     let input =
       classifier
       ? Self.classField(
-        frame: frame, origin: origin, scale: scale, viewport: viewport, centerY: title.midY)
+        frame: frame, origin: origin, scale: scale, viewport: viewport, title: title)
       : CGRect(
         x: max(4, min(viewport.width - width - 4, origin.x + title.midX * scale - width / 2)),
         y: max(4, min(viewport.height - 30, origin.y + title.midY * scale - 13)), width: width,
@@ -64,13 +64,14 @@ struct CreationOverlay: View {
   }
 
   static func classField(
-    frame: CGRect, origin: CGPoint, scale: CGFloat, viewport: CGSize, centerY: CGFloat
+    frame: CGRect, origin: CGPoint, scale: CGFloat, viewport: CGSize, title: CGRect
   ) -> CGRect {
-    let width = min(max(1, viewport.width - 8), max(88, (frame.width - 44) * scale))
+    let inset = max(4, min(42, title.minX - frame.minX - 2))
+    let width = min(max(1, viewport.width - 8), max(1, (frame.width - inset - 8) * scale))
     let x = origin.x + (frame.maxX - 8) * scale - width
     return CGRect(
       x: max(4, min(viewport.width - width - 4, x)),
-      y: max(4, min(viewport.height - 30, origin.y + centerY * scale - 13)), width: width,
+      y: max(4, min(viewport.height - 30, origin.y + title.midY * scale - 13)), width: width,
       height: 26)
   }
 }
