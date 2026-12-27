@@ -60,3 +60,28 @@ import Testing
   #expect(frame.maxY <= editor.viewport.height - (edge == .bottom ? 64 : 16))
   if edge == .top { #expect(frame.minY <= 65) }
 }
+
+@MainActor @Test func floatingPaletteFitsEveryDiagramAndEdge() throws {
+  for kind in [Diagram.Kind.class, .activity, .sequence, .useCase] {
+    let editor = Editor()
+    defer { editor.discardProject() }
+    editor.reset(try Project.empty().addingDiagram("Test", kind: kind), file: nil)
+    for vertical in [false, true] {
+      let grid = ToolGrid(
+        editor: editor, vertical: vertical, canvas: .zero, dragging: GestureState(initialValue: nil)
+      )
+      let host = NSHostingController(rootView: grid)
+      for length: CGFloat in [300, 1050] {
+        let bounds = CGSize(width: vertical ? 60 : length, height: vertical ? length : 60)
+        let size = host.sizeThatFits(in: bounds)
+        #expect(size.width <= bounds.width && size.height <= bounds.height)
+        #expect((vertical ? size.width : size.height) == 40)
+        if length == 1050 {
+          #expect(
+            (vertical ? size.height : size.width) >= CGFloat(
+              editor.elementKinds.count + editor.connectionKinds.count + 2) * 32)
+        }
+      }
+    }
+  }
+}
