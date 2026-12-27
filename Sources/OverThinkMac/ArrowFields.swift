@@ -296,31 +296,7 @@ struct ArrowBar: View {
       if diagram.type != .sequence {
         RoutePicker(editor: editor, id: id, diagram: diagram)
       }
-      if diagram.type == .class,
-        let edge = editor.project?.document.model.relations.first(where: { $0.id == id })
-      {
-        Menu {
-          Picker(
-            localized("Type"),
-            selection: Binding(
-              get: { edge.kind },
-              set: { kind in
-                editor.edit { project in
-                  var copy = project.document
-                  guard let index = copy.model.relations.firstIndex(where: { $0.id == id }) else {
-                    return project
-                  }
-                  copy.model.relations[index].kind = kind
-                  return try Project(document: copy)
-                }
-              })
-          ) {
-            ForEach(Relation.Kind.allCases, id: \.self) { Text(localized($0.rawValue)).tag($0) }
-          }.pickerStyle(.inline)
-        } label: {
-          Image(systemName: "arrow.up.right")
-        }.fixedSize().help(localized(edge.kind.rawValue))
-      }
+      typeMenu
       Button {
         popup = true
       } label: {
@@ -361,11 +337,18 @@ struct ArrowBar: View {
       } label: {
         Image(systemName: "line.diagonal")
       }.fixedSize()
+      if canReverse {
+        Button {
+          editor.reverse(id)
+        } label: {
+          Image(systemName: "arrow.left.arrow.right")
+        }.help(localized("Reverse"))
+      }
       Button {
-        editor.reverse(id)
+        editor.removeConnection(id)
       } label: {
-        Image(systemName: "arrow.left.arrow.right")
-      }.help(localized("Reverse"))
+        Image(systemName: "trash")
+      }.help(localized(diagram.type == .sequence ? "Delete" : "Remove from Diagram"))
       Menu {
         if diagram.type != .sequence { Button(localized("Reset route")) { editor.resetRoute(id) } }
         Button(localized("Properties…")) {
@@ -381,6 +364,69 @@ struct ArrowBar: View {
       .regularMaterial, in: RoundedRectangle(cornerRadius: 10)
     ).shadow(color: .black.opacity(0.1), radius: 4, y: 2)
   }
+  private var canReverse: Bool {
+    guard let project = editor.project, let link = project.links[id],
+      let from = project.subjects[link.from], let to = project.subjects[link.to]
+    else { return true }
+    return UseLink.allows(link.kind, from: to, to: from)
+  }
+
+  @ViewBuilder private var typeMenu: some View {
+    if let project = editor.project {
+      if diagram.type == .class,
+        let edge = project.document.model.relations.first(where: { $0.id == id })
+      {
+        kindPicker(edge.kind, choices: Relation.Kind.allCases) { kind in
+          editor.edit { project in
+            var copy = project.document
+            guard let index = copy.model.relations.firstIndex(where: { $0.id == id }) else {
+              return project
+            }
+            copy.model.relations[index].kind = kind
+            return try Project(document: copy)
+          }
+        }
+      } else if let link = project.links[id], let from = project.subjects[link.from],
+        let to = project.subjects[link.to]
+      {
+        let choices = UseLink.Kind.allCases.filter { UseLink.allows($0, from: from, to: to) }
+        if choices.count > 1 {
+          kindPicker(link.kind, choices: choices) { kind in
+            var changed = link
+            changed.kind = kind
+            changed.point = nil
+            changed.condition = nil
+            editor.edit { try $0.updating(changed) }
+          }
+        }
+      } else if let event = diagram.sequence?.orderedEvents.first(where: { $0.id == id }) {
+        let choices: [SequenceDiagram.Event.Kind] = [.synchronous, .asynchronous, .reply]
+        if choices.contains(event.kind) {
+          kindPicker(event.kind, choices: choices) { kind in
+            var changed = event
+            changed.kind = kind
+            editor.edit { try $0.updatingEvent(changed, in: diagram.id) }
+          }
+        }
+      }
+    }
+  }
+
+  private func kindPicker<Kind: Hashable & RawRepresentable>(
+    _ current: Kind, choices: [Kind], set: @escaping (Kind) -> Void
+  ) -> some View where Kind.RawValue == String {
+    Menu {
+      Picker(
+        localized("Type"),
+        selection: Binding(get: { current }, set: { if current != $0 { set($0) } })
+      ) {
+        ForEach(choices, id: \.self) { Text(localized($0.rawValue)).tag($0) }
+      }.pickerStyle(.inline)
+    } label: {
+      Image(systemName: "arrow.up.right")
+    }.fixedSize().help(localized(current.rawValue))
+  }
+
   func change(_ body: (inout Style) -> Void) {
     var next = value
     body(&next.local)
