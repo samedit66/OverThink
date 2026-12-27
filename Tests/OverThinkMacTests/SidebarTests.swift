@@ -122,3 +122,45 @@ import Testing
     }
   }
 }
+
+@MainActor @Test func classMenuFitsCanvasAndKeepsArrowAccessible() throws {
+  #expect(Set(ClassArrowMenu.kinds) == Set(Relation.Kind.allCases))
+  let area = CGRect(x: 8, y: 64, width: 850, height: 480)
+  let anchor = CGPoint(x: 440, y: 260)
+  let obstacle = CGRect(x: 310, y: 102, width: 210, height: 140)
+  let size = CGSize(width: 310, height: 118)
+  let origin = ClassArrowMenu.origin(near: anchor, size: size, within: area, avoiding: [obstacle])
+  let rect = CGRect(origin: origin, size: size)
+  #expect(area.contains(rect))
+  #expect(!rect.intersects(obstacle))
+  #expect(!rect.contains(anchor))
+  let narrow = CGRect(x: 8, y: 64, width: 724, height: 388)
+  let expanded = CGSize(width: 310, height: 250)
+  let nodes = [
+    CGRect(x: 25, y: 178, width: 176, height: 102), CGRect(x: 530, y: 178, width: 176, height: 102),
+  ]
+  let placed = ClassArrowMenu.origin(
+    near: CGPoint(x: 365, y: 229), size: expanded, within: narrow, avoiding: nodes)
+  #expect(!nodes.contains { $0.intersects(CGRect(origin: placed, size: expanded)) })
+  for p in [CGPoint.zero, CGPoint(x: 910, y: 700)] {
+    let clamped = ClassArrowMenu.origin(near: p, size: size, within: area, avoiding: [])
+    #expect(area.contains(CGRect(origin: clamped, size: size)))
+  }
+  let editor = Editor()
+  defer { editor.discardProject() }
+  let empty = try Project.empty().addingDiagram("Demo", kind: .class)
+  let sheet = empty.diagrams[0].id
+  let project = try empty.adding("Customer", kind: "class", in: sheet).adding(
+    "Order", kind: "class", in: sheet)
+  editor.reset(project, file: nil)
+  try editor.connect(
+    project, from: editor.elements[0].id, to: editor.elements[1].id, kind: "directedAssociation",
+    diagram: sheet)
+  let edge = try #require(editor.project?.document.model.relations.first)
+  let diagram = try #require(editor.diagram)
+  let menu = ClassArrowMenu(editor: editor, diagram: diagram, edge: edge, anchor: anchor)
+  let host = NSHostingController(rootView: menu)
+  let fit = host.sizeThatFits(in: editor.viewport)
+  #expect(fit.width == 310)
+  #expect(fit.height <= 135)
+}

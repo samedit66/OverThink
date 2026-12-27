@@ -165,3 +165,17 @@ import Testing
   #expect(editor.diagram?.relations.count == 2)
   #expect(editor.diagram?.route(first).source?.side == .right)
 }
+
+@MainActor @Test func classBorderDragSkipsTypeDialog() throws {
+  let canvas = try LinkCanvas(.class, "class", "interface")
+  defer { canvas.close() }
+  canvas.editor.selection = nil
+  let start = CGPoint(x: canvas.start.x - 3, y: canvas.start.y + 22)
+  try canvas.send(.leftMouseDown, start)
+  try canvas.send(.leftMouseDragged, canvas.end)
+  try canvas.send(.leftMouseUp, canvas.end)
+  #expect(canvas.editor.action == nil)
+  let id = try #require(canvas.editor.selectedConnection)
+  #expect(canvas.editor.project?.document.model.relations.first?.kind == .directedAssociation)
+  #expect(canvas.editor.diagram?.route(id).source?.side == .right)
+}

@@ -261,7 +261,7 @@ struct ArrowPlacement: View {
   }
 }
 
-private struct CaptionField: View {
+struct CaptionField: View {
   let editor: Editor
   let id: UUID
   let diagram: UUID
@@ -373,20 +373,7 @@ struct ArrowBar: View {
 
   @ViewBuilder private var typeMenu: some View {
     if let project = editor.project {
-      if diagram.type == .class,
-        let edge = project.document.model.relations.first(where: { $0.id == id })
-      {
-        kindPicker(edge.kind, choices: Relation.Kind.allCases) { kind in
-          editor.edit { project in
-            var copy = project.document
-            guard let index = copy.model.relations.firstIndex(where: { $0.id == id }) else {
-              return project
-            }
-            copy.model.relations[index].kind = kind
-            return try Project(document: copy)
-          }
-        }
-      } else if let link = project.links[id], let from = project.subjects[link.from],
+      if let link = project.links[id], let from = project.subjects[link.from],
         let to = project.subjects[link.to]
       {
         let choices = UseLink.Kind.allCases.filter { UseLink.allows($0, from: from, to: to) }

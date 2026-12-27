@@ -72,7 +72,7 @@ struct Workspace: View {
           )
           .background { CanvasGrid(editor: editor) }.background(Brand.canvas)
           .overlay(alignment: .topLeading) {
-            if showArrowBar, editor.captionEdit == nil, !editor.readOnly,
+            if editor.captionEdit == nil, !editor.readOnly,
               let id = editor.selectedConnection,
               let view = editor.diagram, let appearance = view.appearance(id),
               let points = editor.preview?.connectionPoints(id), !points.isEmpty
@@ -80,16 +80,24 @@ struct Workspace: View {
               let a = points[(points.count - 1) / 2]
               let b = points[points.count / 2]
               let p = CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
-              ArrowBar(editor: editor, id: id, diagram: view, value: appearance)
-                .offset(
-                  x: max(
-                    8,
-                    min(editor.viewport.width - 310, p.x * editor.zoom + editor.offset.width - 151)
-                  ),
-                  y: max(
-                    8,
-                    min(editor.viewport.height - 100, p.y * editor.zoom + editor.offset.height - 65)
-                  ))
+              if view.type == .class,
+                let edge = editor.project?.document.model.relations.first(where: { $0.id == id })
+              {
+                ClassArrowMenu(editor: editor, diagram: view, edge: edge, anchor: p).id(id)
+              } else if showArrowBar {
+                ArrowBar(editor: editor, id: id, diagram: view, value: appearance)
+                  .offset(
+                    x: max(
+                      8,
+                      min(
+                        editor.viewport.width - 310, p.x * editor.zoom + editor.offset.width - 151)
+                    ),
+                    y: max(
+                      8,
+                      min(
+                        editor.viewport.height - 100, p.y * editor.zoom + editor.offset.height - 65)
+                    ))
+              }
             }
           }
           .overlay(alignment: .topLeading) {
