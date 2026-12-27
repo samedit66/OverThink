@@ -31,6 +31,8 @@ extension Editor {
     let next: Project
     if kind == Relation.Kind.directedAssociation.rawValue {
       next = try project.addingClassArrow(from: from, to: to, in: diagram)
+    } else if let type = UseLink.Kind(rawValue: kind), type != .controlFlow {
+      next = try project.addingUseCaseArrow(from: from, to: to, kind: type, in: diagram)
     } else {
       next = try project.connecting(
         from, to, kind: kind, label: label, in: diagram,

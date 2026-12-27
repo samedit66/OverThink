@@ -313,3 +313,28 @@ import Testing
   #expect(project.relations[id]?.fromEnd == nil)
   #expect(project.relations[id]?.toEnd?.role == "owner")
 }
+
+@Test func useCaseMenuRejectsCyclesAndKeepsParallelArrowsIndependent() throws {
+  var project = try Project.empty().addingDiagram("Shop", kind: .useCase)
+  let sheet = project.diagrams[0].id
+  for name in ["Order", "Pay", "Check"] {
+    project = try project.adding(name, kind: "useCase", in: sheet)
+  }
+  let nodes = project.diagrams[0].nodes.map(\.elementId)
+  let a = nodes[0]
+  let b = nodes[1]
+  let c = nodes[2]
+  #expect(project.linkKinds(from: a, to: b) == [.include, .extend, .generalization])
+  project = try project.addingUseCaseArrow(from: a, to: b, kind: .include, in: sheet)
+    .addingUseCaseArrow(from: b, to: c, kind: .include, in: sheet)
+  #expect(project.linkKinds(from: c, to: a) == [.extend, .generalization])
+  let first = try #require(project.diagrams[0].relations.first)
+  #expect(project.linkKinds(from: b, to: a, excluding: first).contains(.include))
+  project = try project.addingUseCaseArrow(from: a, to: b, kind: .include, in: sheet)
+  let last = try #require(project.diagrams[0].relations.last)
+  var edge = try #require(project.links[last])
+  edge.kind = .extend
+  project = try project.updating(edge)
+  #expect(project.links[first]?.kind == .include)
+  #expect(project.links[last]?.kind == .extend)
+}

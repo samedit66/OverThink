@@ -52,11 +52,8 @@ extension Board {
     else { return nil }
     switch diagram.type {
     case .class: return "directedAssociation"
-    case .activity: return editor.accepts(id, kind: "controlFlow") ? "controlFlow" : nil
-    case .useCase:
-      guard let a = project.subjects[link.source], let b = project.subjects[id] else { return nil }
-      if a.actor != b.actor { return "association" }
-      return a.actor ? "generalization" : "include"
+    case .activity, .useCase:
+      return project.linkKinds(from: link.source, to: id).first?.rawValue
     case .sequence:
       guard let y = link.messageY, let preview = state.preview, let frame = preview.frames[id],
         y > frame.maxY, y <= (preview.lifelineEnds[id] ?? frame.maxY)
