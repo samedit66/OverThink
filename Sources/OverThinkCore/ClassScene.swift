@@ -167,6 +167,9 @@ extension Scene {
       }
       boxes.append(Box(item: item, rect: rect))
       frames[item.id] = rect
+      let roomy =
+        caption.isEmpty
+        && measure(title, 18, true, italic: item.kind == .abstract) + 60 <= rect.width
       let compact = sections.isEmpty && inner.isEmpty
       let center = compact ? rect.midY : rect.minY + header / 2
       let border = palette == .dark ? "#484751" : "#DFDFE7"
@@ -178,7 +181,7 @@ extension Scene {
       } else {
         classCard(
           item, color: preset ?? .standard(item.kind), rect: rect,
-          header: compact ? rect.height : header, border: border)
+          header: compact ? rect.height : header, border: border, roomy: roomy)
       }
       if !caption.isEmpty {
         centered(
@@ -189,13 +192,16 @@ extension Scene {
       if style == nil {
         shapes.append(
           .text(
-            title, CGPoint(x: rect.minX + 37, y: baselineY), size: 16,
+            title, CGPoint(x: rect.minX + (roomy ? 47 : 32), y: baselineY), size: roomy ? 18 : 16,
             bold: true, ink: palette.foreground, italic: item.kind == .abstract))
       } else {
         centered(
           title, rect.midX, baselineY, 16, true, style?.text ?? palette.foreground,
           italic: item.kind == .abstract)
       }
+      let spare =
+        rect.height - header - extra - (edit?.growth ?? 0)
+        - sections.reduce(0.0) { $0 + Compartment.height($1.rows.count) }
       var baseline = rect.minY + header
       for (index, section) in sections.enumerated() {
         let editing = edit?.kind == section.kind
@@ -203,6 +209,7 @@ extension Scene {
           index == sections.count - 1
           ? rect.maxY - extra
           : baseline + Compartment.height(section.rows.count) + (editing ? edit?.growth ?? 0 : 0)
+            + (style == nil && index == 0 ? max(0, spare) * 0.75 : 0)
         compartments[item.id, default: []].append(
           Compartment(
             kind: section.kind,
@@ -220,9 +227,17 @@ extension Scene {
         }
         baseline += Compartment.inset
         for member in section.rows {
+          let label = project.diagramLabel(member)
+          let spaced =
+            member.visibility == nil || member.kind == .literal
+            ? label : label.prefix(1) + " " + label.dropFirst()
+          let large =
+            style == nil
+            && measure(String(spaced), 15, italic: member.abstractOperation) + 28 <= rect.width
           shapes.append(
             .text(
-              project.diagramLabel(member), CGPoint(x: rect.minX + 14, y: baseline + 16),
+              large ? String(spaced) : label, CGPoint(x: rect.minX + 14, y: baseline + 16),
+              size: large ? 15 : 14,
               ink: style?.text
                 ?? (style == nil && member.kind == .operation
                   ? (palette == .dark ? "#B2B1BE" : "#656576") : palette.foreground),
@@ -280,7 +295,8 @@ extension Scene {
 
   // Keep the existing frame and compartment boundaries for hit testing and routing.
   private mutating func classCard(
-    _ item: Classifier, color: ClassHeader, rect: CGRect, header: CGFloat, border: String
+    _ item: Classifier, color: ClassHeader, rect: CGRect, header: CGFloat, border: String,
+    roomy: Bool
   ) {
     let dark = palette == .dark
     let tint = color.tint(dark: dark)
@@ -302,7 +318,9 @@ extension Scene {
           fill: tint, stroke: tint, width: 0, radius: 0))
     }
     shapes.append(.box(rect, fill: nil, stroke: border, width: 1.25, radius: 10))
-    let icon = CGRect(x: rect.minX + 10, y: top.midY - 10, width: 20, height: 20)
+    let side: CGFloat = roomy ? 22 : 18
+    let icon = CGRect(
+      x: rect.minX + (roomy ? 14 : 8), y: top.midY - side / 2, width: side, height: side)
     shapes.append(.box(icon, fill: badge, stroke: badge, width: 0, radius: 5))
     centered(
       letter, icon.midX, icon.midY + 4, 12, true, "#FFFFFF")
@@ -340,7 +358,12 @@ extension Scene {
       let route =
         source != edge.from || target != edge.to
         ? nil : diagram.routes?.first { $0.relationId == id }
-      let edgeStyle = route?.resolved(project)
+      let edgeStyle =
+        route?.resolved(project)
+        ?? (edge.kind == .association
+          ? Style(
+            stroke: palette == .dark ? "#9B9BA8" : "#77798B",
+            text: palette == .dark ? "#B2B1BE" : "#656576") : nil)
       let cached = route?.points.isEmpty != false ? move?.path(id, from: source, to: target) : nil
       // Anchored paths use their own constrained search, or the stationary path during a drag.
       let pinned =
