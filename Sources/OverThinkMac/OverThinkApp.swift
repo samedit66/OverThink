@@ -407,7 +407,7 @@ final class Editor {
     zoom = min(1, width / max(1, b.width), height / max(1, b.height))
     offset = CGSize(
       width: 16 + left + (width - b.width * zoom) / 2 - b.minX * zoom,
-      height: 16 + top + (height - b.height * zoom) / 2 - b.minY * zoom)
+      height: 16 + top + max(0, (height - b.height * zoom) / 2 - top * 2 / 3) - b.minY * zoom)
   }
   func canReplace() -> Bool {
     guard dirty else { return true }

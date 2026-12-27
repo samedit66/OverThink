@@ -53,7 +53,7 @@ struct Inspector: View {
               } label: {
                 Text(item.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
               }
-              .menuStyle(.borderlessButton).menuIndicator(.hidden).help(
+              .menuStyle(.borderlessButton).menuIndicator(.hidden).tint(Brand.ink).help(
                 "Все свойства и действия класса")
               Spacer(minLength: 0)
               Button(localized("Deselect"), systemImage: "xmark") { editor.selection = nil }

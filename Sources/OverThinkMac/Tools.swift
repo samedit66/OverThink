@@ -159,7 +159,7 @@ struct ToolGrid: View {
         Image(systemName: "text.bubble")
       }
       .accessibilityLabel(editor.library == nil ? "Заметка" : "Комментарий")
-      tool(localized("Undo"), active: false) {
+      tool("Отменить правку", active: false) {
         editor.undoManager?.undo()
       } label: {
         Image(systemName: "arrow.uturn.backward")

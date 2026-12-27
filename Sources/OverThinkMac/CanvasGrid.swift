@@ -24,7 +24,7 @@ struct CanvasGrid: View {
             dots.addEllipse(in: CGRect(x: column - 0.9, y: row - 0.9, width: 1.8, height: 1.8))
           }
         }
-        context.fill(dots, with: .color(.secondary.opacity(0.28)))
+        context.fill(dots, with: .color(Brand.adaptive(0xdad7e9, 0x3c3948)))
       }.allowsHitTesting(false).accessibilityHidden(true)
     }
   }

@@ -9,6 +9,7 @@ struct Workspace: View {
   @AppStorage("workspaceSidebarWidth") private var sidebarWidth = 242.0
   @State private var draggingWidth: CGFloat?
   @State private var expanded = true
+  @State private var hideInspector = false
   @AppStorage("character") private var character = "off"
   let reviewCanvas: Editor
   private var canvas: Editor { editor.reviewing ? reviewCanvas : editor }
@@ -33,7 +34,7 @@ struct Workspace: View {
           } else if editor.project == nil {
             SessionLibrary(editor: editor)
           } else {
-            ProjectSidebar(editor: editor, expanded: $expanded)
+            ProjectSidebar(editor: editor, expanded: $expanded, hideInspector: hideInspector)
           }
         }
         .frame(width: sidebarWidth).frame(maxHeight: .infinity).background(Brand.paper)
@@ -150,10 +151,14 @@ struct Workspace: View {
           }
           .onDisappear { measuredCanvas = false }
           .overlay {
-            switch character {
-            case "alina": Companion<AlinaPose>(editor: editor)
-            case "litovkin": Companion<LitovkinPose>(editor: editor)
-            default: EmptyView()
+            if hideInspector || columns == .detailOnly
+              || !Inspector(editor: editor, expanded: $expanded).hasContent
+            {
+              switch character {
+              case "alina": Companion<AlinaPose>(editor: editor)
+              case "litovkin": Companion<LitovkinPose>(editor: editor)
+              default: EmptyView()
+              }
             }
           }
           .modifier(ToolInset(editor: editor))
@@ -168,7 +173,7 @@ struct Workspace: View {
       VStack(spacing: 0) {
         WorkspaceHeader(
           editor: editor, active: active, columns: $columns, expanded: $expanded,
-          sidebarWidth: sidebarWidth)
+          hideInspector: $hideInspector, sidebarWidth: sidebarWidth)
         Rectangle().fill(Brand.line).frame(height: 1)
         layout
         if editor.diagram != nil && !editor.reviewing {
@@ -210,6 +215,10 @@ struct Workspace: View {
           self.previousColumns = nil
         }
       }
+      .onChange(of: Inspector(editor: editor, expanded: $expanded).target?.id) {
+        hideInspector = false
+      }
+      .onChange(of: editor.editingStyle) { hideInspector = false }
       .onChange(of: editor.project != nil) { columns = .all }
       .sheet(
         isPresented: Binding(

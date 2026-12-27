@@ -131,6 +131,7 @@ struct WorkspaceHeader: View {
   @Bindable var active: Editor
   @Binding var columns: NavigationSplitViewVisibility
   @Binding var expanded: Bool
+  @Binding var hideInspector: Bool
   let sidebarWidth: CGFloat
   private var inspecting: Bool {
     !editor.reviewing && Inspector(editor: editor, expanded: $expanded).hasContent
@@ -149,7 +150,7 @@ struct WorkspaceHeader: View {
         Text("OverThink").font(.system(size: 15, weight: .semibold)).tracking(-0.4)
       }.padding(.leading, 72).frame(width: sidebarWidth - 34, alignment: .leading)
       Button("Сессии", systemImage: "sidebar.left") {
-        if inspecting && expanded {
+        if inspecting && expanded && !hideInspector && columns != .detailOnly {
           expanded = false
           columns = .all
         } else {
@@ -168,34 +169,40 @@ struct WorkspaceHeader: View {
       if editor.project != nil {
         ReviewButton(editor: editor).fixedSize()
         Rectangle().fill(Brand.line).frame(width: 1, height: 18).padding(.horizontal, 6)
-        Menu {
-          Button(localized("Export")) { active.showExportOptions = true }.disabled(
-            active.preview == nil)
-          if !editor.reviewing {
-            Button(localized("Styles")) {
-              columns = .all
-              expanded = false
-              editor.stylesTab = true
-            }
-            if inspecting {
-              Button(expanded ? "Вернуть навигацию" : "Развернуть свойства") {
+        let shown = inspecting && columns != .detailOnly && !hideInspector
+        Button {
+          if editor.reviewing {
+            active.showExportOptions = true
+          } else if inspecting {
+            columns = .all
+            hideInspector = shown
+          } else if !editor.readOnly {
+            editor.properties = .diagram
+          }
+        } label: {
+          Image(systemName: editor.reviewing ? "square.and.arrow.up" : "rectangle.split.1x2").font(
+            .system(size: 15)
+          )
+          .foregroundStyle(shown ? Brand.violet : Brand.ink).frame(width: 29, height: 29)
+          .background(shown ? Brand.wash : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+          .contentShape(Rectangle())
+        }.help(editor.reviewing ? localized("Export") : "Свойства")
+          .accessibilityLabel(editor.reviewing ? localized("Export") : "Свойства")
+          .accessibilityAddTraits(shown ? .isSelected : [])
+          .contextMenu {
+            Button(localized("Export")) { active.showExportOptions = true }.disabled(
+              active.preview == nil)
+            if !editor.reviewing {
+              Button(localized("Styles")) {
                 columns = .all
-                expanded.toggle()
+                expanded = false
+                editor.stylesTab = true
               }
             }
           }
-        } label: {
-          Image(systemName: "rectangle.split.1x2").font(.system(size: 15)).foregroundStyle(
-            Brand.violet
-          )
-          .frame(width: 29, height: 29).background(
-            Brand.wash, in: RoundedRectangle(cornerRadius: 7))
-        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(
-          "Свойства, стили и экспорт"
-        )
-        .popover(isPresented: $active.showExportOptions) {
-          ExportPopover(editor: active).frame(minWidth: 250)
-        }
+          .popover(isPresented: $active.showExportOptions) {
+            ExportPopover(editor: active).frame(minWidth: 250)
+          }
       }
     }.buttonStyle(.plain).foregroundStyle(Brand.ink).font(.system(size: 13)).lineLimit(1)
       .padding(.horizontal, 12).frame(height: 50).background(Brand.paper).gesture(

@@ -5,16 +5,17 @@ struct ProjectSidebar: View {
   @AppStorage("sidebarNavigationFraction") private var fraction = 0.4
 
   @Binding var expanded: Bool
+  let hideInspector: Bool
 
   var body: some View {
     GeometryReader { geometry in
       let inspector = Inspector(editor: editor, expanded: $expanded)
-      let visible = inspector.hasContent && editor.sectionEdit == nil
+      let visible = !hideInspector && inspector.hasContent && editor.sectionEdit == nil
       let height = geometry.size.height
       let limits = 145...max(145, height - 180)
       let top = min(max(height * fraction, limits.lowerBound), limits.upperBound)
       VStack(spacing: 0) {
-        if !visible || !expanded || editor.stylesTab {
+        if !visible || !expanded {
           navigation.frame(height: visible ? top : nil)
         }
         if visible && !expanded {
