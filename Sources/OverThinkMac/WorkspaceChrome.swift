@@ -1,7 +1,15 @@
 import OverThinkCore
 import SwiftUI
 
-enum Brand {
+@Observable @MainActor final class Brand {
+  static let current = Brand()
+  var theme = Theme.system
+  static func themed(
+    _ key: KeyPath<OverThinkCore.Preview.Palette.Colors, String>, _ fallback: Color
+  ) -> Color {
+    guard let colors = current.theme.palette(.light).colors else { return fallback }
+    return Color(nsColor: NSColor(rgb: colors[keyPath: key]))
+  }
   @MainActor static let mark =
     appResources.url(forResource: "Mark", withExtension: "png")
     .flatMap { NSImage(contentsOf: $0) } ?? NSApp.applicationIconImage!
@@ -14,14 +22,16 @@ enum Brand {
           blue: CGFloat(rgb & 255) / 255, alpha: 1)
       })
   }
-  static let canvas = adaptive(0xfafafc, 0x18181b)
-  static let paper = adaptive(0xffffff, 0x252529)
-  static let side = adaptive(0xf5f5f8, 0x202024)
-  static let ink = adaptive(0x24242f, 0xf4f3fa)
-  static let sub = adaptive(0x656576, 0xb2b1be)
-  static let line = adaptive(0xdfdfe7, 0x3a393f)
-  static let violet = adaptive(0x6843cc, 0xbca2ff)
-  static let wash = adaptive(0xeae4ff, 0x41355d)
+  static var canvas: Color { themed(\.background, adaptive(0xfafafc, 0x18181b)) }
+  static var paper: Color { themed(\.paper, adaptive(0xffffff, 0x252529)) }
+  static var side: Color { themed(\.surface, adaptive(0xf5f5f8, 0x202024)) }
+  static var ink: Color { themed(\.foreground, adaptive(0x24242f, 0xf4f3fa)) }
+  static var sub: Color { themed(\.secondary, adaptive(0x656576, 0xb2b1be)) }
+  static var line: Color { themed(\.border, adaptive(0xdfdfe7, 0x3a393f)) }
+  static var violet: Color { themed(\.accent, adaptive(0x6843cc, 0xbca2ff)) }
+  static var wash: Color {
+    current.theme.effect == nil ? adaptive(0xeae4ff, 0x41355d) : violet.opacity(0.16)
+  }
 }
 
 extension View {

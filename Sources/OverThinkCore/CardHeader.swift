@@ -18,7 +18,7 @@ struct CardHeader {
 }
 
 extension Scene {
-  var cardBorder: String { palette == .dark ? "#484751" : "#DFDFE7" }
+  var cardBorder: String { palette.colors?.border ?? (palette.isDark ? "#484751" : "#DFDFE7") }
 
   mutating func drawCard(
     _ card: CardHeader, letter: String, color: ClassHeader, rect: CGRect,
@@ -27,9 +27,10 @@ extension Scene {
     let center = rect.minY + header / 2
     let titleCenter = center + (card.caption.isEmpty ? 0 : 9)
     let border = style?.stroke ?? cardBorder
-    let dark = palette == .dark
-    let tint = style?.fill ?? color.tint(dark: dark)
-    let badge = dark && color == .violet ? palette.accent : color.rawValue
+    let dark = palette.isDark
+    let tint = style?.fill ?? palette.headerTint(color)
+    let badge =
+      palette.colors?.badge(color) ?? (dark && color == .violet ? palette.accent : color.rawValue)
     let top = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: header)
     shapes.append(.box(rect, fill: palette.surface, stroke: border, width: 1, radius: 10))
     shapes.append(.box(top, fill: tint, stroke: tint, width: 0, radius: 10))
@@ -46,7 +47,8 @@ extension Scene {
       x: rect.minX + CardHeader.inset, y: titleCenter - side / 2, width: side, height: side)
     shapes.append(.box(icon, fill: badge, stroke: badge, width: 0, radius: 5))
     centered(
-      letter, icon.midX, icon.midY + 4, 12, true, "#FFFFFF")
+      letter, icon.midX, icon.midY + 4, 12, true,
+      dark && palette.colors != nil ? palette.background : "#FFFFFF")
 
     if !card.caption.isEmpty {
       centered(card.caption, rect.midX, center - 8, 13, false, style?.text ?? palette.accent)

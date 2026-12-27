@@ -213,7 +213,7 @@ extension Scene {
         shapes.append(
           .path(
             [CGPoint(x: rect.minX, y: baseline), CGPoint(x: rect.maxX, y: baseline)],
-            stroke: style?.stroke ?? (palette == .dark ? style?.text : nil)
+            stroke: style?.stroke ?? (palette.isDark ? style?.text : nil)
               ?? (style == nil ? border : palette.foreground),
             width: 1))
         if editing {
@@ -235,7 +235,7 @@ extension Scene {
               size: large ? 15 : 14,
               ink: style?.text
                 ?? (style == nil && member.kind == .operation
-                  ? (palette == .dark ? "#B2B1BE" : "#656576") : palette.foreground),
+                  ? (palette.secondary) : palette.foreground),
               italic: member.abstractOperation,
               underlined: member.kind != .literal && member.isStatic == true))
           baseline += Compartment.rowHeight
@@ -324,8 +324,8 @@ extension Scene {
         route?.resolved(project)
         ?? (edge.kind == .association
           ? Style(
-            stroke: palette == .dark ? "#9B9BA8" : "#77798B",
-            text: palette == .dark ? "#B2B1BE" : "#656576") : nil)
+            stroke: palette.colors?.wire ?? (palette.isDark ? "#9B9BA8" : "#77798B"),
+            text: palette.secondary) : nil)
       let cached = route?.points.isEmpty != false ? move?.path(id, from: source, to: target) : nil
       // Anchored paths use their own constrained search, or the stationary path during a drag.
       let pinned =

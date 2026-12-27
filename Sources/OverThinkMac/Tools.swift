@@ -152,7 +152,10 @@ struct ToolGrid: View {
               .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
               .frame(width: 17, height: 17)
               .background(
-                Color(nsColor: NSColor(rgb: ClassHeader.standard(type).rawValue)),
+                Color(
+                  nsColor: NSColor(
+                    rgb: editor.canvasPalette.colors?.badge(.standard(type))
+                      ?? ClassHeader.standard(type).rawValue)),
                 in: RoundedRectangle(cornerRadius: 5))
           } else {
             Image(systemName: Self.icons[kind] ?? "rectangle")

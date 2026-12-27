@@ -3,6 +3,7 @@ import SwiftUI
 
 struct Workspace: View {
   @Bindable var editor: Editor
+  @AppStorage("theme") private var theme = Theme.system
   @Environment(\.colorScheme) var scheme
   @Environment(\.undoManager) var undo
   @AppStorage("showArrowBar") var showArrowBar = true
@@ -211,8 +212,8 @@ struct Workspace: View {
           WorkspaceStatusBar(editor: editor)
         }
       }.ignoresSafeArea(.container, edges: .top).background(Brand.paper)
-      .onChange(of: scheme, initial: true) {
-        editor.canvasPalette = scheme == .dark ? .dark : .editor
+      .onChange(of: theme.palette(scheme), initial: true) {
+        editor.canvasPalette = theme.palette(scheme)
         editor.rebuild()
       }
       .frame(minWidth: 820, minHeight: 500)

@@ -40,10 +40,11 @@ struct OverThinkApp: App {
         .preferredColorScheme(theme.scheme)
         // Native pop-up buttons also resolve their labels against the app appearance.
         .onChange(of: theme, initial: true) {
+          Brand.current.theme = theme
           switch theme {
           case .system: NSApp.appearance = nil
-          case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
-          case .light: NSApp.appearance = NSAppearance(named: .aqua)
+          case .dark, .starStruck, .blood: NSApp.appearance = NSAppearance(named: .darkAqua)
+          case .light, .icedOut: NSApp.appearance = NSAppearance(named: .aqua)
           }
         }
         .tint(Brand.violet)

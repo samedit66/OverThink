@@ -9,11 +9,33 @@ enum Theme: String, CaseIterable {
   case system = "System theme"
   case light = "Light"
   case dark = "Dark"
+  case icedOut = "Iced Out"
+  case starStruck = "Star Struck"
+  case blood = "Blood"
+  func palette(_ scheme: ColorScheme) -> OverThinkCore.Preview.Palette {
+    switch self {
+    case .icedOut: .icedOut
+    case .starStruck: .starStruck
+    case .blood: .blood
+    case .light: .editor
+    case .dark: .dark
+    case .system: scheme == .dark ? .dark : .editor
+    }
+  }
+  var effect: String? {
+    switch self {
+    case .icedOut: "Crystal shimmer"
+    case .starStruck: "Falling stars"
+    case .blood: "Ruby pulse"
+    default: nil
+    }
+  }
+  var effectKey: String { "themeEffect." + rawValue }
   var scheme: ColorScheme? {
     switch self {
     case .system: nil
-    case .light: .light
-    case .dark: .dark
+    case .light, .icedOut: .light
+    case .dark, .starStruck, .blood: .dark
     }
   }
 }

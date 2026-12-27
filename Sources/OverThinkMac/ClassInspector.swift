@@ -88,7 +88,10 @@ struct ClassInspector: View {
     } else {
       HStack(spacing: 6) {
         ForEach(ClassHeader.allCases, id: \.self) { color in
-          let rgb = Int(color.rawValue.dropFirst(), radix: 16) ?? 0
+          let rgb =
+            Int(
+              (editor.canvasPalette.colors?.badge(color) ?? color.rawValue).dropFirst(), radix: 16)
+            ?? 0
           Button {
             if color != selected {
               editor.edit {

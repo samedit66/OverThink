@@ -6,6 +6,7 @@ struct SessionReview: View {
   @Bindable var discussion: Discussion
   let item: LibrarySession
   @Bindable var canvas: Editor
+  @AppStorage("theme") private var theme = Theme.system
   @Environment(\.colorScheme) private var scheme
   @State private var measuredCanvas = false
   private enum Page { case inbox, proposal, questions, thread, history }
@@ -99,8 +100,8 @@ struct SessionReview: View {
     } message: { _ in
       Text("Подтверждения нет. Если сообщение уже в чате, повтор создаст дубликат.")
     }
-    .onChange(of: scheme, initial: true) {
-      canvas.canvasPalette = scheme == .dark ? .dark : .editor
+    .onChange(of: theme.palette(scheme), initial: true) {
+      canvas.canvasPalette = theme.palette(scheme)
       canvas.rebuild()
     }
     .onChange(of: canvas.error) {

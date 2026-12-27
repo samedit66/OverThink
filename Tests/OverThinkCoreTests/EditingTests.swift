@@ -124,6 +124,17 @@ import Testing
     let normal = try Preview(project: project, diagram: diagram)
     let editor = try Preview(project: project, diagram: diagram, palette: .editor)
     let dark = try Preview(project: project, diagram: diagram, palette: .dark)
+    let original = try project.export(diagram, format: "svg").data
+    for theme in [Preview.Palette.icedOut, .starStruck, .blood] {
+      let themed = try Preview(project: project, diagram: diagram, palette: theme)
+      #expect(normal.frames == themed.frames)
+      #expect(normal.bounds == themed.bounds)
+      #expect(normal.connectionPaths == themed.connectionPaths)
+      let svg = String(decoding: try themed.render(format: "svg"), as: UTF8.self)
+      #expect(svg.contains(theme.foreground))
+      #expect(svg.contains("#49217E"))
+      #expect(try project.export(diagram, format: "svg").data == original)
+    }
     #expect(normal.frames == dark.frames)
     #expect(normal.bounds == dark.bounds)
     let darkSVG = String(decoding: try dark.render(format: "svg"), as: UTF8.self)

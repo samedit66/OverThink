@@ -62,8 +62,8 @@ extension Scene {
       let x = r.minX
       let y = r.minY
       if diagram.type == .class {
-        let dark = palette == .dark
-        let border = style?.stroke ?? (dark ? "#666A78" : "#B9C1D0")
+        let dark = palette.isDark
+        let border = style?.stroke ?? palette.colors?.wire ?? (dark ? "#666A78" : "#B9C1D0")
         let top = CGPoint(x: x, y: y + 28)
         let outline = ArrowGeometry.rounded(
           [
@@ -74,7 +74,7 @@ extension Scene {
         background.append(
           .path(
             group.packageTab(in: r), stroke: border,
-            fill: style?.fill ?? ClassHeader.blue.tint(dark: dark), width: style?.lineWidth ?? 1.25)
+            fill: style?.fill ?? palette.headerTint(.blue), width: style?.lineWidth ?? 1.25)
         )
       } else {
         background.append(

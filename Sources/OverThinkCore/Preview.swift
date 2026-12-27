@@ -51,6 +51,7 @@ public struct Preview {
     }
   }
 
+  package var connectionPaths: [UUID: [CGPoint]] { scene.arrowPaths }
   package func connectionPoints(_ id: UUID) -> [CGPoint]? {
     scene.arrowPaths[id]
   }

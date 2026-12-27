@@ -15,6 +15,7 @@ struct CanvasGrid: View {
     if enabled {
       let spacing = Self.spacing(zoom: editor.zoom)
       let origin = editor.offset
+      let dot = Brand.themed(\.grid, Brand.adaptive(0xdad7e9, 0x3c3948))
       Canvas { context, size in
         let x = origin.width.truncatingRemainder(dividingBy: spacing)
         let y = origin.height.truncatingRemainder(dividingBy: spacing)
@@ -24,7 +25,7 @@ struct CanvasGrid: View {
             dots.addEllipse(in: CGRect(x: column - 0.9, y: row - 0.9, width: 1.8, height: 1.8))
           }
         }
-        context.fill(dots, with: .color(Brand.adaptive(0xdad7e9, 0x3c3948)))
+        context.fill(dots, with: .color(dot))
       }.allowsHitTesting(false).accessibilityHidden(true)
     }
   }

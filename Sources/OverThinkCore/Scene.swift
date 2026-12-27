@@ -5,13 +5,13 @@ import Foundation
 let ink = "#19171E"
 extension Preview {
   public enum Palette {
-    case document, editor, dark
-    var surface: String { self == .dark ? "#2C2C2E" : "#FFFFFF" }
-    var background: String { self == .dark ? "#1C1C1E" : "#FFFFFF" }
-    var container: String { self == .dark ? "#242328" : "#FAF8FF" }
+    case document, editor, dark, icedOut, starStruck, blood
+    var surface: String { colors?.surface ?? (isDark ? "#2C2C2E" : "#FFFFFF") }
+    var background: String { colors?.background ?? (isDark ? "#1C1C1E" : "#FFFFFF") }
+    var container: String { colors?.paper ?? (isDark ? "#242328" : "#FAF8FF") }
 
     func readable(_ style: Style?) -> Style? {
-      guard self == .dark, var style, style.text == nil, let fill = style.fill,
+      guard isDark, var style, style.text == nil, let fill = style.fill,
         let rgb = Int(fill.dropFirst(), radix: 16)
       else { return style }
       let brightness = (rgb >> 16) * 299 + ((rgb >> 8) & 255) * 587 + (rgb & 255) * 114
@@ -19,12 +19,14 @@ extension Preview {
       return style
     }
 
-    var foreground: String { self == .dark ? "#F2F2F7" : ink }
-    var accent: String { self == .dark ? "#BF8CFF" : "#6E24CC" }
-    package var fill: String { self == .dark ? "#403052" : "#F1EAFE" }
-    var noteFill: String { self == .dark ? "#493D1C" : "#FFF2B0" }
-    var noteStroke: String { self == .dark ? "#E7C466" : "#C6A341" }
-    var lifeline: String { self == .dark ? "#AAA3B4" : "#827C8B" }
+    var foreground: String { colors?.foreground ?? (isDark ? "#F2F2F7" : ink) }
+    var accent: String { colors?.accent ?? (isDark ? "#BF8CFF" : "#6E24CC") }
+    package var fill: String {
+      colors != nil ? headerTint(.violet) : isDark ? "#403052" : "#F1EAFE"
+    }
+    var noteFill: String { isDark ? "#493D1C" : "#FFF2B0" }
+    var noteStroke: String { isDark ? "#E7C466" : "#C6A341" }
+    var lifeline: String { colors?.wire ?? (isDark ? "#AAA3B4" : "#827C8B") }
   }
 }
 
